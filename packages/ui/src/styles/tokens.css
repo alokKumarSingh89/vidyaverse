@@ -1,0 +1,34 @@
+:root {
+  /* Brand */
+  --vv-primary: #4f46e5;
+  --vv-primary-hover: #4338ca;
+  --vv-primary-soft: #eef2ff;
+
+  /* Neutral surfaces */
+  --vv-canvas: #f8fafc;
+  --vv-surface: #ffffff;
+  --vv-surface-muted: #f1f5f9;
+
+  /* Typography */
+  --vv-heading: #0f172a;
+  --vv-text: #334155;
+  --vv-muted: #64748b;
+
+  /* Borders */
+  --vv-border: #e2e8f0;
+  --vv-border-strong: #cbd5e1;
+
+  /* Semantic */
+  --vv-success: #0f766e;
+  --vv-success-soft: #f0fdfa;
+
+  --vv-warning: #b45309;
+  --vv-warning-soft: #fffbeb;
+
+  --vv-danger: #dc2626;
+  --vv-danger-soft: #fef2f2;
+
+  /* Elevation */
+  --vv-shadow-card: 0 2px 8px rgb(15 23 42 / 4%);
+  --vv-shadow-panel: 0 12px 32px rgb(15 23 42 / 8%);
+}

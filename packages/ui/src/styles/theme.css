@@ -1,0 +1,30 @@
+@import './tokens.css';
+
+@theme inline {
+  --color-primary: var(--vv-primary);
+  --color-primary-hover: var(--vv-primary-hover);
+  --color-primary-soft: var(--vv-primary-soft);
+
+  --color-canvas: var(--vv-canvas);
+  --color-surface: var(--vv-surface);
+  --color-surface-muted: var(--vv-surface-muted);
+
+  --color-heading: var(--vv-heading);
+  --color-body: var(--vv-text);
+  --color-muted: var(--vv-muted);
+
+  --color-line: var(--vv-border);
+  --color-line-strong: var(--vv-border-strong);
+
+  --color-success: var(--vv-success);
+  --color-success-soft: var(--vv-success-soft);
+
+  --color-warning: var(--vv-warning);
+  --color-warning-soft: var(--vv-warning-soft);
+
+  --color-danger: var(--vv-danger);
+  --color-danger-soft: var(--vv-danger-soft);
+
+  --shadow-card: var(--vv-shadow-card);
+  --shadow-panel: var(--vv-shadow-panel);
+}
