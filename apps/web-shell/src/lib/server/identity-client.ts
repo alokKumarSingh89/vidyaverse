@@ -1,121 +1,155 @@
 import 'server-only';
-export type IdentityHealthResult =
-  | {
-      service: 'identity';
-      status: 'operational';
-      latencyMs: number;
-      checkedAt: string;
-      uptimeSeconds: number;
-    }
-  | {
-      service: 'identity';
-      status: 'unavailable';
-      latencyMs: number;
-      checkedAt: string;
-      reason:
-        | 'CONFIGURATION_ERROR'
-        | 'TIMEOUT'
-        | 'CONNECTION_ERROR'
-        | 'UPSTREAM_ERROR'
-        | 'INVALID_RESPONSE';
-    };
 
-interface IdentityHealthResponse {
-  status: 'ok';
+export type ComponentHealth = {
+  status: 'operational' | 'unavailable' | 'unknown';
+  latencyMs: number | null;
+};
+
+export interface SystemHealthResult {
   service: 'identity';
-  timestamp: string;
-  uptimeSeconds: number;
+
+  status: 'operational' | 'degraded' | 'unavailable';
+
+  checkedAt: string;
+
+  components: {
+    application: ComponentHealth;
+    database: ComponentHealth;
+  };
 }
 
-function isHealthResponse(value: unknown): value is IdentityHealthResponse {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-
-  const data = value as Record<string, unknown>;
-
-  return (
-    data.status === 'ok' &&
-    data.service === 'identity' &&
-    typeof data.timestamp === 'string' &&
-    Number.isFinite(Date.parse(data.timestamp)) &&
-    typeof data.uptimeSeconds === 'number' &&
-    Number.isInteger(data.uptimeSeconds) &&
-    data.uptimeSeconds >= 0
-  );
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }
 
-export async function getIdentityHealth(): Promise<IdentityHealthResult> {
+async function requestHealth(
+  path: string,
+  timeoutMs: number,
+): Promise<{
+  status: number;
+  data: unknown;
+  latencyMs: number;
+} | null> {
   const startedAt = performance.now();
 
-  function unavailable(
-    reason: Extract<IdentityHealthResult, { status: 'unavailable' }>['reason'],
-  ): IdentityHealthResult {
-    return {
-      service: 'identity',
-      status: 'unavailable',
-      latencyMs: Math.round(performance.now() - startedAt),
-      checkedAt: new Date().toISOString(),
-      reason,
-    };
-  }
-
-  const baseUrl = process.env.IDENTITY_SERVICE_URL;
-
-  const timeoutMs = Number(process.env.IDENTITY_SERVICE_TIMEOUT_MS ?? 3000);
-
-  if (!baseUrl || !Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30000) {
-    return unavailable('CONFIGURATION_ERROR');
-  }
-
-  let endpoint: URL;
-
   try {
-    endpoint = new URL('/api/v1/health/live', baseUrl);
+    const baseUrl = process.env.IDENTITY_SERVICE_URL;
 
-    if (!['http:', 'https:'].includes(endpoint.protocol)) {
-      return unavailable('CONFIGURATION_ERROR');
+    if (!baseUrl) {
+      return null;
     }
-  } catch {
-    return unavailable('CONFIGURATION_ERROR');
-  }
 
-  const signal = AbortSignal.timeout(timeoutMs);
+    const url = new URL(path, baseUrl);
 
-  try {
-    const response = await fetch(endpoint, {
+    if (!['http:', 'https:'].includes(url.protocol)) {
+      return null;
+    }
+
+    const response = await fetch(url, {
       method: 'GET',
+
       cache: 'no-store',
-      signal,
+
       redirect: 'error',
+
+      signal: AbortSignal.timeout(timeoutMs),
+
       headers: {
         Accept: 'application/json',
       },
     });
 
-    if (!response.ok) {
-      return unavailable('UPSTREAM_ERROR');
-    }
-
-    let data: unknown;
-
-    try {
-      data = await response.json();
-    } catch {
-      return unavailable(signal.aborted ? 'TIMEOUT' : 'INVALID_RESPONSE');
-    }
-    if (!isHealthResponse(data)) {
-      return unavailable('INVALID_RESPONSE');
-    }
+    const data: unknown = await response.json();
 
     return {
-      service: 'identity',
-      status: 'operational',
+      status: response.status,
+      data,
       latencyMs: Math.round(performance.now() - startedAt),
-      checkedAt: new Date().toISOString(),
-      uptimeSeconds: data.uptimeSeconds,
     };
   } catch {
-    return unavailable(signal.aborted ? 'TIMEOUT' : 'CONNECTION_ERROR');
+    return null;
   }
+}
+
+export async function getIdentityHealth(): Promise<SystemHealthResult> {
+  const configuredTimeout = Number(process.env.IDENTITY_SERVICE_TIMEOUT_MS ?? 8000);
+
+  const timeoutMs =
+    Number.isInteger(configuredTimeout) && configuredTimeout >= 100 && configuredTimeout <= 30000
+      ? configuredTimeout
+      : 8000;
+
+  const [liveness, readiness] = await Promise.all([
+    requestHealth('/api/v1/health/live', timeoutMs),
+
+    requestHealth('/api/v1/health/ready', timeoutMs),
+  ]);
+
+  const application: ComponentHealth = {
+    status: 'unavailable',
+    latencyMs: liveness?.latencyMs ?? null,
+  };
+
+  const database: ComponentHealth = {
+    status: 'unknown',
+    latencyMs: null,
+  };
+
+  if (
+    liveness?.status === 200 &&
+    isRecord(liveness.data) &&
+    liveness.data.status === 'ok' &&
+    liveness.data.service === 'identity'
+  ) {
+    application.status = 'operational';
+  }
+
+  if (
+    readiness &&
+    isRecord(readiness.data) &&
+    readiness.data.service === 'identity' &&
+    isRecord(readiness.data.checks) &&
+    isRecord(readiness.data.checks.database)
+  ) {
+    const check = readiness.data.checks.database;
+
+    if (readiness.status === 200 && readiness.data.status === 'ok' && check.status === 'up') {
+      database.status = 'operational';
+    } else if (
+      readiness.status === 503 &&
+      readiness.data.status === 'unavailable' &&
+      check.status === 'down'
+    ) {
+      database.status = 'unavailable';
+    }
+
+    if (
+      database.status !== 'unknown' &&
+      typeof check.latencyMs === 'number' &&
+      Number.isFinite(check.latencyMs) &&
+      check.latencyMs >= 0
+    ) {
+      database.latencyMs = check.latencyMs;
+    }
+  }
+
+  const status =
+    application.status !== 'operational'
+      ? 'unavailable'
+      : database.status === 'operational'
+        ? 'operational'
+        : 'degraded';
+
+  return {
+    service: 'identity',
+
+    status,
+
+    checkedAt: new Date().toISOString(),
+
+    components: {
+      application,
+      database,
+    },
+  };
 }

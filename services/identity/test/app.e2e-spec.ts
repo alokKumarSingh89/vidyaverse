@@ -49,4 +49,23 @@ describe('Identity Service (e2e)', () => {
   it('should require the configured API prefix', async () => {
     await request(app.getHttpServer()).get('/health/live').expect(404);
   });
+  it('GET /api/v1/health/ready should return 200', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/health/ready')
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      status: 'ok',
+
+      service: 'identity',
+
+      checks: {
+        database: {
+          status: 'up',
+
+          latencyMs: expect.any(Number),
+        },
+      },
+    });
+  });
 });

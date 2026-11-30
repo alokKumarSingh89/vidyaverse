@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,23 +6,64 @@ import { ServiceStatus } from './service-status';
 
 const operationalResponse = {
   service: 'identity',
+
   status: 'operational',
-  latencyMs: 15,
-  checkedAt: '2026-11-28T03:30:00.000Z',
-  uptimeSeconds: 120,
+
+  checkedAt: '2026-11-30T01:00:00.000Z',
+
+  components: {
+    application: {
+      status: 'operational',
+      latencyMs: 10,
+    },
+
+    database: {
+      status: 'operational',
+      latencyMs: 3,
+    },
+  },
+};
+
+const degradedResponse = {
+  ...operationalResponse,
+
+  status: 'degraded',
+
+  components: {
+    application: {
+      status: 'operational',
+      latencyMs: 10,
+    },
+
+    database: {
+      status: 'unavailable',
+      latencyMs: 2000,
+    },
+  },
 };
 
 const unavailableResponse = {
-  service: 'identity',
+  ...operationalResponse,
+
   status: 'unavailable',
-  latencyMs: 3000,
-  checkedAt: '2026-11-28T03:30:00.000Z',
-  reason: 'TIMEOUT',
+
+  components: {
+    application: {
+      status: 'unavailable',
+      latencyMs: null,
+    },
+
+    database: {
+      status: 'unknown',
+      latencyMs: null,
+    },
+  },
 };
 
 function createResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
+
     headers: {
       'Content-Type': 'application/json',
     },
@@ -34,47 +75,109 @@ describe('ServiceStatus', () => {
     vi.unstubAllGlobals();
   });
 
-  it('displays operational status', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(createResponse(operationalResponse)));
+  it('displays healthy application and database', async () => {
+    vi.stubGlobal(
+      'fetch',
+
+      vi.fn().mockResolvedValue(createResponse(operationalResponse)),
+    );
 
     render(<ServiceStatus />);
 
-    expect(await screen.findByText('Connected')).toBeInTheDocument();
+    const application = within(
+      screen.getByRole('region', {
+        name: 'Identity Service status',
+      }),
+    );
 
-    expect(screen.getByText('15 ms')).toBeInTheDocument();
+    const database = within(
+      screen.getByRole('region', {
+        name: 'PostgreSQL status',
+      }),
+    );
 
-    expect(screen.getByText('120 seconds')).toBeInTheDocument();
+    expect(await application.findByText('Connected')).toBeInTheDocument();
+
+    expect(await database.findByText('Connected')).toBeInTheDocument();
+
+    expect(database.getByText('3 ms')).toBeInTheDocument();
   });
 
-  it('handles an unavailable backend', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(createResponse(unavailableResponse, 503)));
+  it('reports database failure independently', async () => {
+    vi.stubGlobal(
+      'fetch',
+
+      vi.fn().mockResolvedValue(createResponse(degradedResponse, 503)),
+    );
 
     render(<ServiceStatus />);
 
-    expect(await screen.findByText('TIMEOUT')).toBeInTheDocument();
+    const application = within(
+      screen.getByRole('region', {
+        name: 'Identity Service status',
+      }),
+    );
+
+    const database = within(
+      screen.getByRole('region', {
+        name: 'PostgreSQL status',
+      }),
+    );
+
+    expect(await application.findByText('Connected')).toBeInTheDocument();
+
+    expect(await database.findByText('Connection failed')).toBeInTheDocument();
   });
 
-  it('handles a failed browser request', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network error')));
+  it('reports unknown database status when Identity is unavailable', async () => {
+    vi.stubGlobal(
+      'fetch',
+
+      vi.fn().mockResolvedValue(createResponse(unavailableResponse, 503)),
+    );
+
+    render(<ServiceStatus />);
+
+    const database = within(
+      screen.getByRole('region', {
+        name: 'PostgreSQL status',
+      }),
+    );
+
+    expect(await database.findByText('Not determined')).toBeInTheDocument();
+  });
+
+  it('handles a failed BFF request', async () => {
+    vi.stubGlobal(
+      'fetch',
+
+      vi.fn().mockRejectedValue(new Error('Network failure')),
+    );
 
     render(<ServiceStatus />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Unable to contact the diagnostic endpoint.',
+      'Unable to contact the diagnostic endpoint',
     );
   });
 
-  it('recovers after refreshing service status', async () => {
+  it('recovers after refreshing', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(createResponse(unavailableResponse, 503))
+      .mockResolvedValueOnce(createResponse(degradedResponse, 503))
       .mockResolvedValueOnce(createResponse(operationalResponse));
 
     vi.stubGlobal('fetch', fetchMock);
 
     render(<ServiceStatus />);
 
-    expect(await screen.findByText('TIMEOUT')).toBeInTheDocument();
+    const database = within(
+      screen.getByRole('region', {
+        name: 'PostgreSQL status',
+      }),
+    );
+
+    expect(await database.findByText('Connection failed')).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole('button', {
@@ -82,7 +185,7 @@ describe('ServiceStatus', () => {
       }),
     );
 
-    expect(await screen.findByText('Connected')).toBeInTheDocument();
+    expect(await database.findByText('Connected')).toBeInTheDocument();
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });

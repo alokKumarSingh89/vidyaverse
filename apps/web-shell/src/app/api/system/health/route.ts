@@ -8,10 +8,12 @@ export async function GET(): Promise<Response> {
       status: 404,
     });
   }
+
   const health = await getIdentityHealth();
 
   return NextResponse.json(health, {
     status: health.status === 'operational' ? 200 : 503,
+
     headers: {
       'Cache-Control': 'no-store',
     },
