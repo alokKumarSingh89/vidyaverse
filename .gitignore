@@ -50,3 +50,5 @@ temp/
 
 # Uploaded student documents
 uploads/
+
+services/*/src/generated/prisma/

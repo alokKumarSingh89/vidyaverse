@@ -18,7 +18,11 @@
     "test:e2e": "turbo run test:e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "pnpm lint && pnpm typecheck && pnpm test"
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "infra:up": "docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/compose.yml up -d --wait",
+    "infra:down": "docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/compose.yml down",
+    "infra:logs": "docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/compose.yml logs -f",
+    "infra:ps": "docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/compose.yml ps"
   },
   "devDependencies": {
     "prettier": "3.10.1",
