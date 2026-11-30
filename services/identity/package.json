@@ -30,7 +30,9 @@
     "db:status": "prisma migrate status",
     "db:studio": "prisma studio",
     "db:test:deploy": "node --env-file=.env.test ./node_modules/prisma/build/index.js migrate deploy",
-    "test:integration": "vitest run --config vitest.config.integration.ts"
+    "test:integration": "vitest run --config vitest.config.integration.ts",
+    "db:seed": "prisma db seed",
+    "db:test:seed": "node --env-file=.env.test --import tsx prisma/seed.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
@@ -39,6 +41,7 @@
     "@nestjs/platform-express": "^12.0.1",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "argon2": "0.45.2",
     "pg": "8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
@@ -60,6 +63,7 @@
     "prisma": "7.10.1",
     "source-map-support": "^0.5.21",
     "supertest": "^7.0.0",
+    "tsx": "4.23.15",
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
     "vitest": "^4.1.2"
