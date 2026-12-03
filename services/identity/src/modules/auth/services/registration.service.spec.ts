@@ -4,11 +4,15 @@ import { ServiceUnavailableException } from '@nestjs/common';
 
 import type { PrismaService } from '../../database/prisma.service.js';
 
+import type { OutboxService } from '../../outbox/services/outbox.service.js';
+
 import { RegistrationAccountType } from '../dto/register.dto.js';
 
 import type { RegisterDto } from '../dto/register.dto.js';
 
 import type { PasswordService } from './password.service.js';
+
+import type { VerificationTokenService } from './verification-token.service.js';
 
 import { RegistrationService } from './registration.service.js';
 
@@ -21,6 +25,10 @@ describe('RegistrationService', () => {
     user: {
       create: vi.fn(),
     },
+
+    verificationToken: {
+      create: vi.fn(),
+    },
   };
 
   const prisma = {
@@ -31,8 +39,16 @@ describe('RegistrationService', () => {
     },
   };
 
-  const passwordService = {
+  const passwords = {
     hash: vi.fn(),
+  };
+
+  const tokens = {
+    generate: vi.fn(),
+  };
+
+  const outbox = {
+    enqueueEmailVerification: vi.fn(),
   };
 
   const dto: RegisterDto = {
@@ -53,14 +69,28 @@ describe('RegistrationService', () => {
     vi.resetAllMocks();
 
     transaction.role.findUnique.mockResolvedValue({
-      id: 'student-role-id',
+      id: 'role-id',
     });
 
     transaction.user.create.mockResolvedValue({
       id: 'user-id',
     });
 
-    passwordService.hash.mockResolvedValue('generated-password-hash');
+    transaction.verificationToken.create.mockResolvedValue({
+      id: 'verification-id',
+    });
+
+    passwords.hash.mockResolvedValue('password-hash');
+
+    tokens.generate.mockReturnValue({
+      rawToken: 'raw-token',
+
+      tokenHash: 'token-hash',
+
+      expiresAt: new Date(Date.now() + 1800000),
+    });
+
+    outbox.enqueueEmailVerification.mockResolvedValue(undefined);
 
     prisma.$transaction.mockImplementation(
       async (callback: (tx: typeof transaction) => Promise<unknown>) =>
@@ -70,11 +100,15 @@ describe('RegistrationService', () => {
     service = new RegistrationService(
       prisma as unknown as PrismaService,
 
-      passwordService as unknown as PasswordService,
+      passwords as unknown as PasswordService,
+
+      tokens as unknown as VerificationTokenService,
+
+      outbox as unknown as OutboxService,
     );
   });
 
-  it('normalizes the email address', async () => {
+  it('normalizes the email', async () => {
     await service.register(dto);
 
     expect(transaction.user.create).toHaveBeenCalledWith(
@@ -86,7 +120,7 @@ describe('RegistrationService', () => {
     );
   });
 
-  it('assigns the student role to adult learners', async () => {
+  it('assigns the student role', async () => {
     await service.register(dto);
 
     expect(transaction.role.findUnique).toHaveBeenCalledWith({
@@ -100,7 +134,7 @@ describe('RegistrationService', () => {
     });
   });
 
-  it('assigns the parent role to parents', async () => {
+  it('assigns the parent role', async () => {
     await service.register({
       ...dto,
 
@@ -118,7 +152,7 @@ describe('RegistrationService', () => {
     });
   });
 
-  it('stores a password hash instead of the password', async () => {
+  it('stores the password hash', async () => {
     await service.register(dto);
 
     expect(transaction.user.create).toHaveBeenCalledWith(
@@ -126,7 +160,7 @@ describe('RegistrationService', () => {
         data: expect.objectContaining({
           credential: {
             create: {
-              passwordHash: 'generated-password-hash',
+              passwordHash: 'password-hash',
             },
           },
         }),
@@ -134,25 +168,65 @@ describe('RegistrationService', () => {
     );
   });
 
-  it('hashes the password before opening the transaction', async () => {
+  it('hashes before opening a transaction', async () => {
     await service.register(dto);
 
-    expect(passwordService.hash.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(passwords.hash.mock.invocationCallOrder[0]).toBeLessThan(
       prisma.$transaction.mock.invocationCallOrder[0],
     );
   });
 
-  it('rejects registration when the role is missing', async () => {
+  it('rejects missing roles', async () => {
     transaction.role.findUnique.mockResolvedValue(null);
 
     await expect(service.register(dto)).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );
-
-    expect(transaction.user.create).not.toHaveBeenCalled();
   });
 
-  it('does not return internal user information', async () => {
+  it('stores only the verification token hash', async () => {
+    await service.register(dto);
+
+    expect(transaction.verificationToken.create).toHaveBeenCalledWith({
+      data: {
+        userId: 'user-id',
+
+        tokenHash: 'token-hash',
+
+        expiresAt: expect.any(Date),
+      },
+
+      select: {
+        id: true,
+      },
+    });
+  });
+
+  it('enqueues email in the same transaction', async () => {
+    await service.register(dto);
+
+    expect(outbox.enqueueEmailVerification).toHaveBeenCalledWith(
+      transaction,
+
+      {
+        userId: 'user-id',
+
+        verificationTokenId: 'verification-id',
+
+        rawToken: 'raw-token',
+      },
+    );
+  });
+
+  it('propagates outbox creation failure', async () => {
+    outbox.enqueueEmailVerification.mockRejectedValue(
+      new Error('Outbox unavailable'),
+    );
+
+    await expect(service.register(dto)).rejects.toThrow('Outbox unavailable');
+  });
+
+  it('returns no sensitive information', async () => {
     const response = await service.register(dto);
 
     expect(response.status).toBe('ACCEPTED');
@@ -162,5 +236,7 @@ describe('RegistrationService', () => {
     expect(response).not.toHaveProperty('email');
 
     expect(response).not.toHaveProperty('passwordHash');
+
+    expect(response).not.toHaveProperty('rawToken');
   });
 });

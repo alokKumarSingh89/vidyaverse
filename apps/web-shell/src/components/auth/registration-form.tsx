@@ -181,7 +181,8 @@ export function RegistrationForm() {
         </p>
 
         <p className="mt-3 text-sm text-muted">
-          Email verification is not yet available in this development version.
+          If a new account was created, a verification email will be processed shortly. Check the
+          local Mailpit inbox.
         </p>
 
         <Link

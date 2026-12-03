@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 
+import { ConfigModule } from '@nestjs/config';
+
 import { DatabaseModule } from '../database/database.module.js';
+
+import { OutboxModule } from '../outbox/outbox.module.js';
 
 import { AuthController } from './auth.controller.js';
 
@@ -8,12 +12,24 @@ import { PasswordService } from './services/password.service.js';
 
 import { RegistrationService } from './services/registration.service.js';
 
+import { VerificationTokenService } from './services/verification-token.service.js';
+
+import { EmailVerificationService } from './services/email-verification.service.js';
+
 @Module({
-  imports: [DatabaseModule],
+  imports: [ConfigModule, DatabaseModule, OutboxModule],
 
   controllers: [AuthController],
 
-  providers: [PasswordService, RegistrationService],
+  providers: [
+    PasswordService,
+
+    RegistrationService,
+
+    VerificationTokenService,
+
+    EmailVerificationService,
+  ],
 
   exports: [PasswordService],
 })

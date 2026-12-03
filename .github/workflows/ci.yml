@@ -196,20 +196,16 @@ jobs:
             console.log("Isolated test database verified");
           '
 
-      - name: Configure Identity test environment
-        working-directory: services/identity
+      - name: Configure test environment
         run: |
-          cat > .env.test <<EOF
+          cat > services/identity/.env.test <<EOF
           NODE_ENV=test
-          HOST=127.0.0.1
-          PORT=3001
-          DATABASE_URL=${DATABASE_URL}
-          DATABASE_POOL_MAX=5
-          DATABASE_POOL_IDLE_TIMEOUT_MS=1000
-          DATABASE_CONNECTION_TIMEOUT_MS=5000
-          DATABASE_QUERY_TIMEOUT_MS=2000
+          DATABASE_URL=$DATABASE_URL
+          REGISTRATION_ENABLED=true
+          OUTBOX_WORKER_ENABLED=false
+          OUTBOX_ENCRYPTION_KEY=$OUTBOX_ENCRYPTION_KEY
+          EMAIL_VERIFICATION_TTL_MINUTES=30
           EOF
-
       - name: Validate Prisma schema
         run: pnpm --filter @vidyaverse/identity db:validate
 

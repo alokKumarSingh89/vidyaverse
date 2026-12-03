@@ -21,6 +21,7 @@ services:
       test:
         - CMD-SHELL
         - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+
       interval: 5s
       timeout: 5s
       retries: 10
@@ -29,8 +30,28 @@ services:
     networks:
       - vidyaverse_network
 
+  mailpit:
+    image: axllent/mailpit:v1.27
+
+    restart: unless-stopped
+
+    ports:
+      - '127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025'
+      - '127.0.0.1:${MAILPIT_WEB_PORT:-8025}:8025'
+
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: 1000
+
+    volumes:
+      - mailpit_data:/data
+
+    networks:
+      - vidyaverse_network
+
 volumes:
   postgres_data:
+  mailpit_data:
 
 networks:
   vidyaverse_network:
