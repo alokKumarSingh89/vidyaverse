@@ -6,9 +6,13 @@ import { DatabaseModule } from '../database/database.module.js';
 
 import { OutboxModule } from '../outbox/outbox.module.js';
 
+import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
+
 import { AuthController } from './auth.controller.js';
 
 import { PasswordService } from './services/password.service.js';
+
+import { HashConcurrencyService } from './services/hash-concurrency.service.js';
 
 import { RegistrationService } from './services/registration.service.js';
 
@@ -17,11 +21,13 @@ import { VerificationTokenService } from './services/verification-token.service.
 import { EmailVerificationService } from './services/email-verification.service.js';
 
 @Module({
-  imports: [ConfigModule, DatabaseModule, OutboxModule],
+  imports: [ConfigModule, DatabaseModule, OutboxModule, RateLimitModule],
 
   controllers: [AuthController],
 
   providers: [
+    HashConcurrencyService,
+
     PasswordService,
 
     RegistrationService,

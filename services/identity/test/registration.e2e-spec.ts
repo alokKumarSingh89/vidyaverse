@@ -17,6 +17,8 @@ import { configureApplication } from '../src/config/app.configuration.js';
 import { PrismaService } from '../src/modules/database/prisma.service.js';
 
 import { seedAuthorization } from '../prisma/seed/authorization.seed.js';
+import { RateLimitService } from '../src/modules/rate-limit/services/rate-limit.service.js';
+import { createRateLimitMock } from './helpers/rate-limit.mock.js';
 
 describe('Registration API', () => {
   let app: INestApplication;
@@ -40,7 +42,10 @@ describe('Registration API', () => {
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(RateLimitService)
+      .useValue(createRateLimitMock())
+      .compile();
 
     app = module.createNestApplication();
 

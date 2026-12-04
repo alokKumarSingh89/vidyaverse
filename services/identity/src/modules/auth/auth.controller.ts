@@ -6,10 +6,17 @@ import {
   Inject,
   NotFoundException,
   Post,
+  UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
 
 import { ConfigService } from '@nestjs/config';
+
+import { RATE_LIMIT_POLICIES } from '../rate-limit/constants/rate-limit.constants.js';
+
+import { RateLimit } from '../rate-limit/decorators/rate-limit.decorator.js';
+
+import { RateLimitGuard } from '../rate-limit/guards/rate-limit.guard.js';
 
 import { RegisterDto } from './dto/register.dto.js';
 
@@ -24,6 +31,7 @@ import { EmailVerificationService } from './services/email-verification.service.
 import type { EmailVerificationResponse } from './services/email-verification.service.js';
 
 @Controller('auth')
+@UseGuards(RateLimitGuard)
 export class AuthController {
   constructor(
     @Inject(RegistrationService)
@@ -44,6 +52,7 @@ export class AuthController {
 
   @Post('register')
   @HttpCode(HttpStatus.ACCEPTED)
+  @RateLimit(RATE_LIMIT_POLICIES.REGISTRATION)
   register(
     @Body(
       new ValidationPipe({
@@ -59,6 +68,7 @@ export class AuthController {
 
         validationError: {
           target: false,
+
           value: false,
         },
       }),
@@ -72,6 +82,7 @@ export class AuthController {
 
   @Post('verify-email')
   @HttpCode(HttpStatus.OK)
+  @RateLimit(RATE_LIMIT_POLICIES.VERIFY_EMAIL)
   verifyEmail(
     @Body(
       new ValidationPipe({
@@ -87,6 +98,7 @@ export class AuthController {
 
         validationError: {
           target: false,
+
           value: false,
         },
       }),

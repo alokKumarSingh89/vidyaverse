@@ -19,6 +19,7 @@ import { PasswordService } from '../src/modules/auth/services/password.service.j
 import { RegistrationAccountType } from '../src/modules/auth/dto/register.dto.js';
 
 import { seedAuthorization } from '../prisma/seed/authorization.seed.js';
+import { RateLimitService } from '../src/modules/rate-limit/services/rate-limit.service.js';
 
 describe('Registration integration', () => {
   let module: TestingModule;
@@ -40,7 +41,22 @@ describe('Registration integration', () => {
   beforeAll(async () => {
     module = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(RateLimitService)
+      .useValue({
+        consume: async () => ({
+          allowed: true,
+
+          limit: 100,
+
+          remaining: 99,
+
+          retryAfterSeconds: 0,
+
+          resetAfterSeconds: 60,
+        }),
+      })
+      .compile();
 
     await module.init();
 

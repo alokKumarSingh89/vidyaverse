@@ -48,16 +48,35 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     if (response.status === 429) {
-      return authJson(
+      const retryAfter = response.headers.get('Retry-After');
+
+      const seconds = Number(retryAfter);
+
+      const validSeconds =
+        retryAfter !== null && Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 3600
+          ? seconds
+          : 60;
+
+      const rejectedResponse = authJson(
         {
           message: 'Too many requests. Please try again later.',
+
+          retryAfterSeconds: validSeconds,
         },
 
         429,
       );
+
+      rejectedResponse.headers.set(
+        'Retry-After',
+
+        String(validSeconds),
+      );
+
+      return rejectedResponse;
     }
   } catch {
-    // Do not expose upstream errors.
+    // Never expose upstream errors.
   }
 
   return authJson(

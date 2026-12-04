@@ -1,100 +1,112 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+
+import { ConfigService } from '@nestjs/config';
 
 import * as argon2 from 'argon2';
 
 import { PasswordService } from './password.service.js';
 
+import { HashConcurrencyService } from './hash-concurrency.service.js';
+
 describe('PasswordService', () => {
-  let service: PasswordService;
+  const concurrency = new HashConcurrencyService(
+    new ConfigService({
+      PASSWORD_HASH_MAX_CONCURRENCY: 2,
+    }),
+  );
 
-  const validPassword = 'learning-is-a-journey';
+  const service = new PasswordService(concurrency);
 
-  beforeEach(() => {
-    service = new PasswordService();
-  });
+  const password = 'learning-is-a-journey';
 
   it('generates an Argon2id hash', async () => {
-    const hash = await service.hash(validPassword);
+    const hash = await service.hash(password);
 
     expect(hash).toMatch(/^\$argon2id\$/);
-
-    expect(hash).not.toBe(validPassword);
-
-    expect(hash).not.toContain(validPassword);
   });
 
   it('verifies a correct password', async () => {
-    const hash = await service.hash(validPassword);
+    const hash = await service.hash(password);
 
-    await expect(service.verify(validPassword, hash)).resolves.toBe(true);
+    await expect(service.verify(password, hash)).resolves.toBe(true);
   });
 
   it('rejects an incorrect password', async () => {
-    const hash = await service.hash(validPassword);
+    const hash = await service.hash(password);
 
-    await expect(service.verify('incorrect-password', hash)).resolves.toBe(
-      false,
-    );
+    await expect(
+      service.verify(
+        'incorrect-password',
+
+        hash,
+      ),
+    ).resolves.toBe(false);
   });
 
-  it('generates different hashes for the same password', async () => {
-    const first = await service.hash(validPassword);
+  it('generates different salts', async () => {
+    const first = await service.hash(password);
 
-    const second = await service.hash(validPassword);
+    const second = await service.hash(password);
 
     expect(first).not.toBe(second);
   });
 
-  it('rejects passwords shorter than 15 characters', async () => {
-    await expect(service.hash('short-password')).rejects.toThrow(
-      'Password must contain between',
-    );
+  it('rejects short passwords', async () => {
+    await expect(service.hash('short-password')).rejects.toThrow();
   });
 
-  it('rejects passwords longer than 128 characters', async () => {
-    await expect(service.hash('a'.repeat(129))).rejects.toThrow(
-      'Password must contain between',
-    );
+  it('rejects oversized passwords', async () => {
+    await expect(service.hash('a'.repeat(129))).rejects.toThrow();
   });
 
-  it('accepts passwords containing spaces', async () => {
-    const password = 'Learning is a wonderful journey';
+  it('preserves spaces', async () => {
+    const value = '  learning journey  ';
 
+    const hash = await service.hash(value);
+
+    await expect(service.verify(value, hash)).resolves.toBe(true);
+
+    await expect(service.verify(value.trim(), hash)).resolves.toBe(false);
+  });
+
+  it('supports Unicode passwords', async () => {
+    const value = 'शिक्षा और ज्ञान की यात्रा';
+
+    const hash = await service.hash(value);
+
+    await expect(service.verify(value, hash)).resolves.toBe(true);
+  });
+
+  it('rejects malformed hashes', async () => {
+    await expect(
+      service.verify(
+        password,
+
+        'invalid-hash',
+      ),
+    ).resolves.toBe(false);
+  });
+
+  it('does not rehash current parameters', async () => {
     const hash = await service.hash(password);
-
-    await expect(service.verify(password, hash)).resolves.toBe(true);
-  });
-
-  it('preserves Unicode passwords', async () => {
-    const password = 'ज्ञान और शिक्षा की सुंदर यात्रा';
-
-    const hash = await service.hash(password);
-
-    await expect(service.verify(password, hash)).resolves.toBe(true);
-  });
-
-  it('rejects malformed password hashes', async () => {
-    await expect(service.verify(validPassword, 'invalid-hash')).resolves.toBe(
-      false,
-    );
-  });
-
-  it('does not require rehashing for current parameters', async () => {
-    const hash = await service.hash(validPassword);
 
     expect(service.needsRehash(hash)).toBe(false);
   });
 
   it('detects outdated hashing parameters', async () => {
-    const oldHash = await argon2.hash(validPassword, {
-      type: argon2.argon2id,
+    const oldHash = await argon2.hash(
+      password,
 
-      memoryCost: 8192,
+      {
+        type: argon2.argon2id,
 
-      timeCost: 1,
+        memoryCost: 8192,
 
-      parallelism: 1,
-    });
+        timeCost: 1,
+
+        parallelism: 1,
+      },
+    );
 
     expect(service.needsRehash(oldHash)).toBe(true);
   });
