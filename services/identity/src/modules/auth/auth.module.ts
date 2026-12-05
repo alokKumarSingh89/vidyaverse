@@ -20,6 +20,8 @@ import { VerificationTokenService } from './services/verification-token.service.
 
 import { EmailVerificationService } from './services/email-verification.service.js';
 
+import { ResendVerificationService } from './services/resend-verification.service.js';
+
 @Module({
   imports: [ConfigModule, DatabaseModule, OutboxModule, RateLimitModule],
 
@@ -35,6 +37,8 @@ import { EmailVerificationService } from './services/email-verification.service.
     VerificationTokenService,
 
     EmailVerificationService,
+
+    ResendVerificationService,
   ],
 
   exports: [PasswordService],

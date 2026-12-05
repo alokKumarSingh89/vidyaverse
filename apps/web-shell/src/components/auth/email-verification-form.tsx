@@ -190,6 +190,13 @@ export function EmailVerificationForm() {
         <Link href="/" className={buttonClass}>
           Return to home
         </Link>
+
+        <Link
+          href="/resend-verification"
+          className="inline-flex items-center text-sm font-medium text-primary hover:text-primary-hover"
+        >
+          Request another verification email
+        </Link>
       </section>
     );
   }
