@@ -12,6 +12,8 @@ import { SessionRenewalService } from './services/session-renewal.service.js';
 
 import { SessionExpirationService } from './services/session-expiration.service.js';
 
+import { SessionMaintenanceService } from './services/session-maintenance.service.js';
+
 @Module({
   imports: [DatabaseModule],
 
@@ -21,6 +23,7 @@ import { SessionExpirationService } from './services/session-expiration.service.
     SessionRevocationService,
     SessionRenewalService,
     SessionExpirationService,
+    SessionMaintenanceService,
   ],
 
   exports: [
@@ -29,6 +32,7 @@ import { SessionExpirationService } from './services/session-expiration.service.
     SessionRevocationService,
     SessionRenewalService,
     SessionExpirationService,
+    SessionMaintenanceService,
   ],
 })
 export class SessionModule {}
