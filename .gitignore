@@ -67,3 +67,5 @@ services/*/src/generated/prisma/
 # Security scan reports
 results.sarif
 gitleaks-report.json
+
+services/*/tsconfig.build.tsbuildinfo

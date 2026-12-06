@@ -1,56 +1,62 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { performance } from 'node:perf_hooks';
 
 import { PrismaService } from '../database/prisma.service.js';
+import { RedisHealthIndicator } from './indicators/redis-health.indicator.js';
 
-export interface ReadinessResponse {
-  status: 'ok' | 'unavailable';
-
-  service: 'identity';
-
-  timestamp: string;
-
-  checks: {
-    database: {
-      status: 'up' | 'down';
-      latencyMs: number;
-    };
-  };
-}
+import type {
+  DependencyHealth,
+  ReadinessResponse,
+} from './types/readiness.types.js';
 
 @Injectable()
 export class ReadinessService {
   constructor(
     @Inject(PrismaService)
     private readonly prisma: PrismaService,
+
+    @Inject(RedisHealthIndicator)
+    private readonly redisHealth: RedisHealthIndicator,
   ) {}
 
-  async getReadiness(): Promise<ReadinessResponse> {
-    const startedAt = performance.now();
+  async check(): Promise<ReadinessResponse> {
+    const [database, redis] = await Promise.all([
+      this.checkDatabase(),
+      this.redisHealth.check(),
+    ]);
 
-    let databaseStatus: 'up' | 'down';
+    const isReady = database.status === 'up' && redis.status === 'up';
+
+    return {
+      status: isReady ? 'ok' : 'error',
+      service: 'identity',
+      timestamp: new Date().toISOString(),
+      checks: {
+        database,
+        redis,
+      },
+    };
+  }
+
+  private async checkDatabase(): Promise<DependencyHealth> {
+    const startedAt = performance.now();
 
     try {
       await this.prisma.checkConnection();
 
-      databaseStatus = 'up';
+      return {
+        status: 'up',
+        latencyMs: this.getLatency(startedAt),
+      };
     } catch {
-      databaseStatus = 'down';
+      return {
+        status: 'down',
+        latencyMs: this.getLatency(startedAt),
+      };
     }
+  }
 
-    return {
-      status: databaseStatus === 'up' ? 'ok' : 'unavailable',
-
-      service: 'identity',
-
-      timestamp: new Date().toISOString(),
-
-      checks: {
-        database: {
-          status: databaseStatus,
-
-          latencyMs: Math.round(performance.now() - startedAt),
-        },
-      },
-    };
+  private getLatency(startedAt: number): number {
+    return Math.round(performance.now() - startedAt);
   }
 }

@@ -1,21 +1,28 @@
 import { NextResponse } from 'next/server';
 
-import { getIdentityHealth } from '@/lib/server/identity-client';
+import { getIdentitySystemHealth } from '@/lib/server/identity-client';
 
-export async function GET(): Promise<Response> {
+export async function GET() {
+  const headers = {
+    'Cache-Control': 'no-store',
+  };
+
   if (process.env.NODE_ENV !== 'development') {
-    return new Response(null, {
-      status: 404,
-    });
+    return NextResponse.json(
+      {
+        message: 'Not found',
+      },
+      {
+        status: 404,
+        headers,
+      },
+    );
   }
 
-  const health = await getIdentityHealth();
+  const result = await getIdentitySystemHealth();
 
-  return NextResponse.json(health, {
-    status: health.status === 'operational' ? 200 : 503,
-
-    headers: {
-      'Cache-Control': 'no-store',
-    },
+  return NextResponse.json(result, {
+    status: result.status === 'operational' ? 200 : 503,
+    headers,
   });
 }

@@ -1,192 +1,142 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ServiceStatus } from './service-status';
 
-const operationalResponse = {
-  service: 'identity',
+import { useSystemHealth } from '@/hooks/use-system-health';
 
-  status: 'operational',
+vi.mock('@/hooks/use-system-health', () => ({
+  useSystemHealth: vi.fn(),
+}));
 
-  checkedAt: '2026-11-30T01:00:00.000Z',
+const refresh = vi.fn(async () => {});
+const setAutoRefresh = vi.fn();
 
-  components: {
-    application: {
-      status: 'operational',
-      latencyMs: 10,
-    },
-
-    database: {
-      status: 'operational',
-      latencyMs: 3,
-    },
-  },
-};
-
-const degradedResponse = {
-  ...operationalResponse,
-
-  status: 'degraded',
-
-  components: {
-    application: {
-      status: 'operational',
-      latencyMs: 10,
-    },
-
-    database: {
-      status: 'unavailable',
-      latencyMs: 2000,
+const healthyState: ReturnType<typeof useSystemHealth> = {
+  data: {
+    status: 'operational',
+    service: 'identity',
+    checkedAt: '2026-12-06T05:00:00.000Z',
+    components: {
+      application: {
+        status: 'operational',
+        latencyMs: 4,
+      },
+      database: {
+        status: 'operational',
+        latencyMs: 3,
+      },
+      redis: {
+        status: 'operational',
+        latencyMs: 1,
+      },
     },
   },
+  loading: false,
+  error: null,
+  autoRefresh: true,
+  setAutoRefresh,
+  refresh,
 };
-
-const unavailableResponse = {
-  ...operationalResponse,
-
-  status: 'unavailable',
-
-  components: {
-    application: {
-      status: 'unavailable',
-      latencyMs: null,
-    },
-
-    database: {
-      status: 'unknown',
-      latencyMs: null,
-    },
-  },
-};
-
-function createResponse(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), {
-    status,
-
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  });
-}
 
 describe('ServiceStatus', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    vi.mocked(useSystemHealth).mockReturnValue(healthyState);
   });
 
-  it('displays healthy application and database', async () => {
-    vi.stubGlobal(
-      'fetch',
-
-      vi.fn().mockResolvedValue(createResponse(operationalResponse)),
-    );
-
+  it('renders all infrastructure components', () => {
     render(<ServiceStatus />);
 
-    const application = within(
-      screen.getByRole('region', {
-        name: 'Identity Service status',
-      }),
-    );
+    expect(screen.getByText('Identity API')).toBeInTheDocument();
 
-    const database = within(
-      screen.getByRole('region', {
-        name: 'PostgreSQL status',
-      }),
-    );
+    expect(screen.getByText('PostgreSQL')).toBeInTheDocument();
 
-    expect(await application.findByText('Connected')).toBeInTheDocument();
-
-    expect(await database.findByText('Connected')).toBeInTheDocument();
-
-    expect(database.getByText('3 ms')).toBeInTheDocument();
+    expect(screen.getByText('Redis')).toBeInTheDocument();
   });
 
-  it('reports database failure independently', async () => {
-    vi.stubGlobal(
-      'fetch',
-
-      vi.fn().mockResolvedValue(createResponse(degradedResponse, 503)),
-    );
-
+  it('renders the healthy system status', () => {
     render(<ServiceStatus />);
 
-    const application = within(
-      screen.getByRole('region', {
-        name: 'Identity Service status',
-      }),
-    );
-
-    const database = within(
-      screen.getByRole('region', {
-        name: 'PostgreSQL status',
-      }),
-    );
-
-    expect(await application.findByText('Connected')).toBeInTheDocument();
-
-    expect(await database.findByText('Connection failed')).toBeInTheDocument();
+    expect(screen.getByText('All systems operational')).toBeInTheDocument();
   });
 
-  it('reports unknown database status when Identity is unavailable', async () => {
-    vi.stubGlobal(
-      'fetch',
-
-      vi.fn().mockResolvedValue(createResponse(unavailableResponse, 503)),
-    );
-
+  it('renders dependency latency', () => {
     render(<ServiceStatus />);
 
-    const database = within(
-      screen.getByRole('region', {
-        name: 'PostgreSQL status',
-      }),
-    );
-
-    expect(await database.findByText('Not determined')).toBeInTheDocument();
+    expect(screen.getByText('3 ms response time')).toBeInTheDocument();
   });
 
-  it('handles a failed BFF request', async () => {
-    vi.stubGlobal(
-      'fetch',
-
-      vi.fn().mockRejectedValue(new Error('Network failure')),
-    );
-
+  it('supports manual refresh', () => {
     render(<ServiceStatus />);
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Unable to contact the diagnostic endpoint',
-    );
-  });
-
-  it('recovers after refreshing', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(createResponse(degradedResponse, 503))
-      .mockResolvedValueOnce(createResponse(operationalResponse));
-
-    vi.stubGlobal('fetch', fetchMock);
-
-    render(<ServiceStatus />);
-
-    const database = within(
-      screen.getByRole('region', {
-        name: 'PostgreSQL status',
-      }),
-    );
-
-    expect(await database.findByText('Connection failed')).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Refresh status',
+        name: 'Refresh',
       }),
     );
 
-    expect(await database.findByText('Connected')).toBeInTheDocument();
+    expect(refresh).toHaveBeenCalledOnce();
+  });
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+  it('supports disabling automatic refresh', () => {
+    render(<ServiceStatus />);
+
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    expect(setAutoRefresh).toHaveBeenCalledWith(false);
+  });
+
+  it('disables refresh while loading', () => {
+    vi.mocked(useSystemHealth).mockReturnValue({
+      ...healthyState,
+      loading: true,
+    });
+
+    render(<ServiceStatus />);
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Refreshing...',
+      }),
+    ).toBeDisabled();
+  });
+
+  it('reports degraded infrastructure', () => {
+    vi.mocked(useSystemHealth).mockReturnValue({
+      ...healthyState,
+      data: {
+        ...healthyState.data!,
+        status: 'degraded',
+        components: {
+          ...healthyState.data!.components,
+          redis: {
+            status: 'unavailable',
+            latencyMs: 1000,
+          },
+        },
+      },
+    });
+
+    render(<ServiceStatus />);
+
+    expect(screen.getByText('Infrastructure degraded')).toBeInTheDocument();
+
+    expect(screen.getByText('Unavailable')).toBeInTheDocument();
+  });
+
+  it('identifies stale health information', () => {
+    vi.mocked(useSystemHealth).mockReturnValue({
+      ...healthyState,
+      error: 'Unable to refresh system health.',
+    });
+
+    render(<ServiceStatus />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Displaying last known results.');
+
+    expect(screen.getByText('Current health unconfirmed')).toBeInTheDocument();
   });
 });

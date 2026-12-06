@@ -1,69 +1,70 @@
 import 'server-only';
 
-export type ComponentHealth = {
-  status: 'operational' | 'unavailable' | 'unknown';
-  latencyMs: number | null;
-};
+import { performance } from 'node:perf_hooks';
 
-export interface SystemHealthResult {
-  service: 'identity';
+import { parseLiveness, parseReadiness, unknownHealth } from './identity-health.parser';
 
-  status: 'operational' | 'degraded' | 'unavailable';
+import type { IdentitySystemHealth, ComponentHealth, SystemStatus } from './identity-health.types';
 
-  checkedAt: string;
+interface HealthHttpResult {
+  statusCode: number;
+  body: unknown;
+  latencyMs: number;
+}
 
-  components: {
-    application: ComponentHealth;
-    database: ComponentHealth;
+function getConfiguration() {
+  const baseUrl = process.env.IDENTITY_SERVICE_URL;
+
+  const timeoutMs = Number(process.env.IDENTITY_SERVICE_TIMEOUT_MS ?? 8000);
+
+  if (!baseUrl) {
+    throw new Error('Identity service URL is not configured');
+  }
+
+  const url = new URL(baseUrl);
+
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash
+  ) {
+    throw new Error('Invalid identity service URL');
+  }
+
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30000) {
+    throw new Error('Invalid identity service timeout');
+  }
+
+  return {
+    baseUrl: url.origin,
+    timeoutMs,
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-async function requestHealth(
-  path: string,
-  timeoutMs: number,
-): Promise<{
-  status: number;
-  data: unknown;
-  latencyMs: number;
-} | null> {
+async function requestHealth(path: 'live' | 'ready'): Promise<HealthHttpResult | null> {
   const startedAt = performance.now();
 
   try {
-    const baseUrl = process.env.IDENTITY_SERVICE_URL;
+    const { baseUrl, timeoutMs } = getConfiguration();
 
-    if (!baseUrl) {
-      return null;
-    }
-
-    const url = new URL(path, baseUrl);
-
-    if (!['http:', 'https:'].includes(url.protocol)) {
-      return null;
-    }
-
-    const response = await fetch(url, {
+    const response = await fetch(`${baseUrl}/api/v1/health/${path}`, {
       method: 'GET',
-
       cache: 'no-store',
-
       redirect: 'error',
-
       signal: AbortSignal.timeout(timeoutMs),
-
       headers: {
         Accept: 'application/json',
       },
     });
 
-    const data: unknown = await response.json();
+    const body: unknown = await response.json();
 
     return {
-      status: response.status,
-      data,
+      statusCode: response.status,
+      body,
       latencyMs: Math.round(performance.now() - startedAt),
     };
   } catch {
@@ -71,85 +72,42 @@ async function requestHealth(
   }
 }
 
-export async function getIdentityHealth(): Promise<SystemHealthResult> {
-  const configuredTimeout = Number(process.env.IDENTITY_SERVICE_TIMEOUT_MS ?? 8000);
-
-  const timeoutMs =
-    Number.isInteger(configuredTimeout) && configuredTimeout >= 100 && configuredTimeout <= 30000
-      ? configuredTimeout
-      : 8000;
-
-  const [liveness, readiness] = await Promise.all([
-    requestHealth('/api/v1/health/live', timeoutMs),
-
-    requestHealth('/api/v1/health/ready', timeoutMs),
-  ]);
+export async function getIdentitySystemHealth(): Promise<IdentitySystemHealth> {
+  const [live, ready] = await Promise.all([requestHealth('live'), requestHealth('ready')]);
 
   const application: ComponentHealth = {
-    status: 'unavailable',
-    latencyMs: liveness?.latencyMs ?? null,
+    status: live?.statusCode === 200 && parseLiveness(live.body) ? 'operational' : 'unavailable',
+
+    latencyMs: live?.latencyMs ?? null,
   };
 
-  const database: ComponentHealth = {
-    status: 'unknown',
-    latencyMs: null,
-  };
+  const dependencies =
+    ready && [200, 503].includes(ready.statusCode)
+      ? parseReadiness(ready.body)
+      : {
+          database: unknownHealth(),
+          redis: unknownHealth(),
+        };
 
-  if (
-    liveness?.status === 200 &&
-    isRecord(liveness.data) &&
-    liveness.data.status === 'ok' &&
-    liveness.data.service === 'identity'
+  let status: SystemStatus = 'degraded';
+
+  if (application.status !== 'operational') {
+    status = 'unavailable';
+  } else if (
+    ready?.statusCode === 200 &&
+    dependencies.database.status === 'operational' &&
+    dependencies.redis.status === 'operational'
   ) {
-    application.status = 'operational';
+    status = 'operational';
   }
-
-  if (
-    readiness &&
-    isRecord(readiness.data) &&
-    readiness.data.service === 'identity' &&
-    isRecord(readiness.data.checks) &&
-    isRecord(readiness.data.checks.database)
-  ) {
-    const check = readiness.data.checks.database;
-
-    if (readiness.status === 200 && readiness.data.status === 'ok' && check.status === 'up') {
-      database.status = 'operational';
-    } else if (
-      readiness.status === 503 &&
-      readiness.data.status === 'unavailable' &&
-      check.status === 'down'
-    ) {
-      database.status = 'unavailable';
-    }
-
-    if (
-      database.status !== 'unknown' &&
-      typeof check.latencyMs === 'number' &&
-      Number.isFinite(check.latencyMs) &&
-      check.latencyMs >= 0
-    ) {
-      database.latencyMs = check.latencyMs;
-    }
-  }
-
-  const status =
-    application.status !== 'operational'
-      ? 'unavailable'
-      : database.status === 'operational'
-        ? 'operational'
-        : 'degraded';
 
   return {
-    service: 'identity',
-
     status,
-
+    service: 'identity',
     checkedAt: new Date().toISOString(),
-
     components: {
       application,
-      database,
+      ...dependencies,
     },
   };
 }

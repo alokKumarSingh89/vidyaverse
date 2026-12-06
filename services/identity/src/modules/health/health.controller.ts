@@ -1,14 +1,9 @@
-import {
-  Controller,
-  Get,
-  Inject,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Controller, Get, HttpStatus, Inject, Res } from '@nestjs/common';
 
+import type { Response } from 'express';
 import { HealthService } from './health.service.js';
 import type { LivenessResponse } from './health.service.js';
 import { ReadinessService } from './readiness.service.js';
-import type { ReadinessResponse } from './readiness.service.js';
 
 @Controller('health')
 export class HealthController {
@@ -24,13 +19,15 @@ export class HealthController {
   }
 
   @Get('ready')
-  async getReadiness(): Promise<ReadinessResponse> {
-    const readiness = await this.readinessService.getReadiness();
+  async readiness(@Res({ passthrough: true }) response: Response) {
+    const result = await this.readinessService.check();
 
-    if (readiness.status === 'unavailable') {
-      throw new ServiceUnavailableException(readiness);
-    }
+    response.status(
+      result.status === 'ok' ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE,
+    );
 
-    return readiness;
+    response.setHeader('Cache-Control', 'no-store');
+
+    return result;
   }
 }
