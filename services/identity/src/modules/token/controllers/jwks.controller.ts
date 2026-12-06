@@ -2,6 +2,8 @@ import { Controller, Get, Headers, Inject, Res } from '@nestjs/common';
 
 import type { Response } from 'express';
 
+import { Public } from '../../authentication/decorators/public.decorator.js';
+
 import { JWKS_POLICY } from '../constants/jwks.constants.js';
 
 import { JwksService } from '../services/jwks.service.js';
@@ -10,17 +12,17 @@ function normalizeEtag(value: string): string {
   return value.trim().replace(/^W\//, '');
 }
 
-function matchesEtag(header: string | undefined, etag: string): boolean {
-  if (!header) {
+function matchesEtag(ifNoneMatch: string | undefined, etag: string): boolean {
+  if (!ifNoneMatch) {
     return false;
   }
 
-  return header.split(',').some((candidate) => {
-    const normalized = candidate.trim();
+  const normalizedEtag = normalizeEtag(etag);
 
-    return (
-      normalized === '*' || normalizeEtag(normalized) === normalizeEtag(etag)
-    );
+  return ifNoneMatch.split(',').some((candidate) => {
+    const value = candidate.trim();
+
+    return value === '*' || normalizeEtag(value) === normalizedEtag;
   });
 }
 
@@ -28,9 +30,10 @@ function matchesEtag(header: string | undefined, etag: string): boolean {
 export class JwksController {
   constructor(
     @Inject(JwksService)
-    private readonly jwksService: JwksService,
+    private readonly jwks: JwksService,
   ) {}
 
+  @Public()
   @Get(JWKS_POLICY.endpoint)
   getJwks(
     @Headers('if-none-match')
@@ -39,7 +42,7 @@ export class JwksController {
     @Res()
     response: Response,
   ): void {
-    const document = this.jwksService.getDocument();
+    const document = this.jwks.getDocument();
 
     response.setHeader(
       'Cache-Control',
