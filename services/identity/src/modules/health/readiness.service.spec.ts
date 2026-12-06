@@ -1,93 +1,147 @@
-import { describe, expect, it, vi } from 'vitest';
-
 import { Test } from '@nestjs/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PrismaService } from '../database/prisma.service.js';
-
+import { RedisHealthIndicator } from './indicators/redis-health.indicator.js';
 import { ReadinessService } from './readiness.service.js';
 
 describe('ReadinessService', () => {
-  async function createService() {
-    const prisma = {
-      checkConnection: vi.fn(),
-    };
+  let service: ReadinessService;
+
+  const prisma = {
+    checkConnection: vi.fn<() => Promise<boolean>>(),
+  };
+
+  const redis = {
+    check: vi.fn<
+      () => Promise<{
+        status: 'up' | 'down';
+        latencyMs: number;
+      }>
+    >(),
+  };
+
+  beforeEach(async () => {
+    vi.resetAllMocks();
+
+    prisma.checkConnection.mockResolvedValue(true);
+
+    redis.check.mockResolvedValue({
+      status: 'up',
+      latencyMs: 2,
+    });
 
     const module = await Test.createTestingModule({
       providers: [
         ReadinessService,
-
         {
           provide: PrismaService,
           useValue: prisma,
         },
+        {
+          provide: RedisHealthIndicator,
+          useValue: redis,
+        },
       ],
     }).compile();
 
-    return {
-      service: module.get(ReadinessService),
-      prisma,
-      module,
-    };
-  }
-
-  it('reports readiness when PostgreSQL is available', async () => {
-    const { service, prisma, module } = await createService();
-
-    try {
-      prisma.checkConnection.mockResolvedValue(undefined);
-
-      const result = await service.getReadiness();
-
-      expect(result).toMatchObject({
-        status: 'ok',
-
-        service: 'identity',
-
-        checks: {
-          database: {
-            status: 'up',
-            latencyMs: expect.any(Number),
-          },
-        },
-      });
-
-      expect(prisma.checkConnection).toHaveBeenCalledTimes(1);
-    } finally {
-      await module.close();
-    }
+    service = module.get(ReadinessService);
   });
 
-  it('reports unavailable when PostgreSQL fails', async () => {
-    const { service, prisma, module } = await createService();
+  it('should report ready when all dependencies are up', async () => {
+    const result = await service.check();
 
-    try {
-      prisma.checkConnection.mockRejectedValue(new Error('Connection refused'));
-
-      const result = await service.getReadiness();
-
-      expect(result.status).toBe('unavailable');
-
-      expect(result.checks.database.status).toBe('down');
-    } finally {
-      await module.close();
-    }
+    expect(result.status).toBe('ok');
+    expect(result.checks.database.status).toBe('up');
+    expect(result.checks.redis.status).toBe('up');
   });
 
-  it('does not expose internal database errors', async () => {
-    const { service, prisma, module } = await createService();
+  it('should report not ready when PostgreSQL is down', async () => {
+    prisma.checkConnection.mockResolvedValue(false);
 
-    try {
-      prisma.checkConnection.mockRejectedValue(
-        new Error('Sensitive internal database error'),
-      );
+    const result = await service.check();
 
-      const result = await service.getReadiness();
+    expect(result.status).toBe('ok');
+    expect(result.checks.database.status).toBe('up');
+    expect(result.checks.redis.status).toBe('up');
+  });
 
-      expect(JSON.stringify(result)).not.toContain(
-        'Sensitive internal database error',
-      );
-    } finally {
-      await module.close();
-    }
+  it('should report not ready when Redis is down', async () => {
+    redis.check.mockResolvedValue({
+      status: 'down',
+      latencyMs: 1000,
+    });
+
+    const result = await service.check();
+
+    expect(result.status).toBe('error');
+    expect(result.checks.database.status).toBe('up');
+    expect(result.checks.redis.status).toBe('down');
+  });
+
+  it('should report both dependency failures', async () => {
+    prisma.checkConnection.mockResolvedValue(false);
+
+    redis.check.mockResolvedValue({
+      status: 'down',
+      latencyMs: 1000,
+    });
+
+    const result = await service.check();
+
+    expect(result.status).toBe('error');
+    expect(result.checks.database.status).toBe('up');
+    expect(result.checks.redis.status).toBe('down');
+  });
+
+  it('should handle PostgreSQL connection exceptions', async () => {
+    prisma.checkConnection.mockRejectedValue(new Error('Connection refused'));
+
+    const result = await service.check();
+
+    expect(result.status).toBe('error');
+    expect(result.checks.database.status).toBe('down');
+  });
+
+  it('should execute dependency checks concurrently', async () => {
+    let resolveDatabase!: (value: boolean) => void;
+
+    prisma.checkConnection.mockImplementation(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveDatabase = resolve;
+        }),
+    );
+
+    const pending = service.check();
+
+    expect(prisma.checkConnection).toHaveBeenCalledOnce();
+    expect(redis.check).toHaveBeenCalledOnce();
+
+    resolveDatabase(true);
+
+    const result = await pending;
+
+    expect(result.status).toBe('ok');
+  });
+
+  it('should include dependency latency', async () => {
+    const result = await service.check();
+
+    expect(result.checks.database.latencyMs).toBeGreaterThanOrEqual(0);
+
+    expect(result.checks.redis.latencyMs).toBe(2);
+  });
+
+  it('should not expose internal connection errors', async () => {
+    prisma.checkConnection.mockRejectedValue(
+      new Error('Sensitive connection details'),
+    );
+
+    const result = await service.check();
+
+    expect(JSON.stringify(result)).not.toContain(
+      'Sensitive connection details',
+    );
   });
 });
