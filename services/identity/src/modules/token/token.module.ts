@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 
 import { ConfigModule, ConfigService } from '@nestjs/config';
 
+import { JwksController } from './controllers/jwks.controller.js';
+
 import { PemSigningKeyProvider } from './providers/pem-signing-key.provider.js';
 
 import {
@@ -10,6 +12,8 @@ import {
 } from './providers/signing-key.provider.js';
 
 import { AccessTokenService } from './services/access-token.service.js';
+
+import { JwksService } from './services/jwks.service.js';
 
 import {
   ACCESS_TOKEN_OPTIONS,
@@ -20,6 +24,8 @@ import { validateAccessTokenOptions } from './utils/access-token-claims.util.js'
 
 @Module({
   imports: [ConfigModule],
+
+  controllers: [JwksController],
 
   providers: [
     {
@@ -64,6 +70,8 @@ import { validateAccessTokenOptions } from './utils/access-token-claims.util.js'
     },
 
     AccessTokenService,
+
+    JwksService,
   ],
 
   exports: [AccessTokenService],

@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto';
 
 import { Inject, Injectable } from '@nestjs/common';
 
-import { decodeProtectedHeader, errors, jwtVerify, SignJWT } from 'jose';
+import { errors, jwtVerify, SignJWT } from 'jose';
 
 import { TOKEN_POLICY } from '../constants/token.constants.js';
-
+import { decodeAccessTokenHeader } from '../utils/jwt-header.util.js';
 import { InvalidAccessTokenError } from '../errors/invalid-access-token.error.js';
 
 import {
@@ -97,7 +97,7 @@ export class AccessTokenService {
     this.assertTokenFormat(token);
 
     try {
-      const header = decodeProtectedHeader(token);
+      const header = decodeAccessTokenHeader(token);
 
       if (
         header.alg !== TOKEN_POLICY.algorithm ||
