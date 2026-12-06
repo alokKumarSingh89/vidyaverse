@@ -12,6 +12,8 @@ import { RefreshTokenIssuanceService } from './services/refresh-token-issuance.s
 
 import { RefreshTokenRotationService } from './services/refresh-token-rotation.service.js';
 
+import { RefreshTokenMaintenanceService } from './services/refresh-token-maintenance.service.js';
+
 @Module({
   imports: [DatabaseModule, SessionModule],
 
@@ -23,8 +25,16 @@ import { RefreshTokenRotationService } from './services/refresh-token-rotation.s
     RefreshTokenIssuanceService,
 
     RefreshTokenRotationService,
+
+    RefreshTokenMaintenanceService,
   ],
 
-  exports: [RefreshTokenIssuanceService, RefreshTokenRotationService],
+  exports: [
+    RefreshTokenIssuanceService,
+
+    RefreshTokenRotationService,
+
+    RefreshTokenMaintenanceService,
+  ],
 })
 export class RefreshTokenModule {}

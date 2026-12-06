@@ -265,6 +265,7 @@ model RefreshTokenFamily {
   tokens  RefreshToken[]
 
   @@index([status, expiresAt])
+  @@index([status, updatedAt])
   @@map("refresh_token_families")
 }
 
