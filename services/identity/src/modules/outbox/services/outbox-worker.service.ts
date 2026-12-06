@@ -19,13 +19,26 @@ import {
   OUTBOX_POLICY,
 } from '../constants/outbox.constants.js';
 
-import { OutboxEncryptionService } from './outbox-encryption.service.js';
+import {
+  OUTBOX_ERROR_CODE,
+  OUTBOX_FAILURE_KIND,
+  OutboxProcessingError,
+} from '../errors/outbox-processing.error.js';
 
-import type { EncryptedValue } from './outbox-encryption.service.js';
+import type { OutboxFailure } from '../errors/outbox-processing.error.js';
 
 import { calculateRetryDelay } from '../utils/retry-delay.util.js';
 
 import { LeaseHeartbeat } from '../utils/lease-heartbeat.util.js';
+
+import {
+  classifyOutboxFailure,
+  classifySmtpFailure,
+} from '../utils/failure-classifier.util.js';
+
+import { OutboxEncryptionService } from './outbox-encryption.service.js';
+
+import type { EncryptedValue } from './outbox-encryption.service.js';
 
 interface ClaimedEvent {
   event: OutboxEvent;
@@ -43,13 +56,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function invalidPayload(): OutboxProcessingError {
+  return new OutboxProcessingError(
+    OUTBOX_FAILURE_KIND.PERMANENT,
+
+    OUTBOX_ERROR_CODE.INVALID_EVENT_PAYLOAD,
+  );
+}
+
 function parsePayload(payload: unknown): VerificationPayload {
   if (
     !isRecord(payload) ||
     typeof payload.verificationTokenId !== 'string' ||
     !isRecord(payload.encryptedToken)
   ) {
-    throw new Error('Invalid outbox payload');
+    throw invalidPayload();
+  }
+
+  const uuidPattern =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  if (!uuidPattern.test(payload.verificationTokenId)) {
+    throw invalidPayload();
   }
 
   const encrypted = payload.encryptedToken;
@@ -58,9 +86,12 @@ function parsePayload(payload: unknown): VerificationPayload {
     encrypted.version !== 1 ||
     typeof encrypted.iv !== 'string' ||
     typeof encrypted.ciphertext !== 'string' ||
-    typeof encrypted.authTag !== 'string'
+    typeof encrypted.authTag !== 'string' ||
+    !encrypted.iv ||
+    !encrypted.ciphertext ||
+    !encrypted.authTag
   ) {
-    throw new Error('Invalid encrypted token');
+    throw invalidPayload();
   }
 
   return {
@@ -174,17 +205,13 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
 
     heartbeat.start();
 
-    let dispatchSucceeded = false;
+    let failure: OutboxFailure | undefined;
 
     try {
       await this.dispatch(claimed.event);
-
-      dispatchSucceeded = true;
-    } catch {
-      this.logger.warn(`Outbox dispatch failed for event ${claimed.event.id}`);
+    } catch (error: unknown) {
+      failure = classifyOutboxFailure(error);
     } finally {
-      // Ensure no heartbeat remains active while
-      // finalizing the processing result.
       await heartbeat.stop();
     }
 
@@ -193,17 +220,22 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
         `Outbox ownership unconfirmed for event ${claimed.event.id}`,
       );
 
-      // Leave recovery to a future worker.
       return true;
     }
 
-    // Database failures during finalization must not
-    // be treated as ordinary SMTP delivery failures.
-    if (dispatchSucceeded) {
+    if (!failure) {
       await this.markPublished(claimed);
-    } else {
-      await this.markFailedOrRetry(claimed);
+
+      return true;
     }
+
+    if (failure.kind === OUTBOX_FAILURE_KIND.INFRASTRUCTURE) {
+      await this.recordInfrastructureFailure(claimed, failure);
+
+      return true;
+    }
+
+    await this.markFailedOrRetry(claimed, failure);
 
     return true;
   }
@@ -226,7 +258,10 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
         lock_id = NULL,
         locked_until = NULL,
         payload = '{}'::jsonb,
-        last_error = 'Processing attempts exhausted',
+        last_error = COALESCE(
+          event.last_error,
+          'PROCESSING_ATTEMPTS_EXHAUSTED'
+        ),
         updated_at = clock_timestamp()
       FROM exhausted
       WHERE event.id = exhausted.id
@@ -297,47 +332,58 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
 
     return {
       event,
-
       lockId,
     };
   }
 
   private async renewLease(claimed: ClaimedEvent): Promise<boolean> {
     const updated = await this.prisma.$executeRaw`
-      UPDATE outbox_events
-      SET
-        locked_until =
-          clock_timestamp() +
-          (
-            ${OUTBOX_POLICY.leaseDurationMs}::double precision
-            * INTERVAL '1 millisecond'
-          ),
-        updated_at = clock_timestamp()
-      WHERE id = ${claimed.event.id}::uuid
-        AND lock_id = ${claimed.lockId}::uuid
-        AND status = 'PROCESSING'
-        AND locked_until > clock_timestamp()
-    `;
+        UPDATE outbox_events
+        SET
+          locked_until =
+            clock_timestamp() +
+            (
+              ${OUTBOX_POLICY.leaseDurationMs}::double precision
+              * INTERVAL '1 millisecond'
+            ),
+          updated_at = clock_timestamp()
+        WHERE id = ${claimed.event.id}::uuid
+          AND lock_id = ${claimed.lockId}::uuid
+          AND status = 'PROCESSING'
+          AND locked_until > clock_timestamp()
+      `;
 
     return updated === 1;
   }
 
   private async dispatch(event: OutboxEvent): Promise<void> {
     if (event.eventType !== OUTBOX_EVENT_TYPE.EMAIL_VERIFICATION_REQUESTED) {
-      throw new Error('Unsupported event type');
+      throw new OutboxProcessingError(
+        OUTBOX_FAILURE_KIND.PERMANENT,
+
+        OUTBOX_ERROR_CODE.UNSUPPORTED_EVENT_TYPE,
+      );
     }
 
     const payload = parsePayload(event.payload);
 
-    const verification = await this.prisma.verificationToken.findUnique({
-      where: {
-        id: payload.verificationTokenId,
-      },
+    const verification = await this.prisma.verificationToken
+      .findUnique({
+        where: {
+          id: payload.verificationTokenId,
+        },
 
-      include: {
-        user: true,
-      },
-    });
+        include: {
+          user: true,
+        },
+      })
+      .catch(() => {
+        throw new OutboxProcessingError(
+          OUTBOX_FAILURE_KIND.INFRASTRUCTURE,
+
+          OUTBOX_ERROR_CODE.DATABASE_UNAVAILABLE,
+        );
+      });
 
     if (
       !verification ||
@@ -348,39 +394,61 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
       verification.user.status !== UserStatus.PENDING_VERIFICATION ||
       !verification.user.email
     ) {
-      // Obsolete events require no email delivery.
+      // Obsolete events require no delivery.
       return;
     }
 
-    const token = this.encryption.decrypt(
-      payload.encryptedToken,
+    let token: string;
 
-      payload.verificationTokenId,
-    );
+    try {
+      token = this.encryption.decrypt(
+        payload.encryptedToken,
 
-    await this.email.sendVerificationEmail(
-      verification.user.email,
+        payload.verificationTokenId,
+      );
+    } catch {
+      // A wrong encryption key or corrupted
+      // ciphertext requires investigation.
+      throw new OutboxProcessingError(
+        OUTBOX_FAILURE_KIND.INFRASTRUCTURE,
 
-      token,
-    );
+        OUTBOX_ERROR_CODE.TOKEN_DECRYPTION_FAILED,
+      );
+    }
+
+    try {
+      await this.email.sendVerificationEmail(
+        verification.user.email,
+
+        token,
+      );
+    } catch (error: unknown) {
+      const failure = classifySmtpFailure(error);
+
+      throw new OutboxProcessingError(
+        failure.kind,
+
+        failure.code,
+      );
+    }
   }
 
   private async markPublished(claimed: ClaimedEvent): Promise<void> {
     const updated = await this.prisma.$executeRaw`
-      UPDATE outbox_events
-      SET
-        status = 'PUBLISHED',
-        published_at = clock_timestamp(),
-        lock_id = NULL,
-        locked_until = NULL,
-        last_error = NULL,
-        payload = '{}'::jsonb,
-        updated_at = clock_timestamp()
-      WHERE id = ${claimed.event.id}::uuid
-        AND lock_id = ${claimed.lockId}::uuid
-        AND status = 'PROCESSING'
-        AND locked_until > clock_timestamp()
-    `;
+        UPDATE outbox_events
+        SET
+          status = 'PUBLISHED',
+          published_at = clock_timestamp(),
+          lock_id = NULL,
+          locked_until = NULL,
+          last_error = NULL,
+          payload = '{}'::jsonb,
+          updated_at = clock_timestamp()
+        WHERE id = ${claimed.event.id}::uuid
+          AND lock_id = ${claimed.lockId}::uuid
+          AND status = 'PROCESSING'
+          AND locked_until > clock_timestamp()
+      `;
 
     if (updated !== 1) {
       this.logger.warn(
@@ -389,51 +457,91 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async markFailedOrRetry(claimed: ClaimedEvent): Promise<void> {
+  private async recordInfrastructureFailure(
+    claimed: ClaimedEvent,
+
+    failure: OutboxFailure,
+  ): Promise<void> {
+    this.logger.error(
+      `Outbox infrastructure failure: event=${claimed.event.id} code=${failure.code}`,
+    );
+
+    // Preserve the payload and processing lease.
+    // Another worker can recover the event after
+    // lease expiration.
+    const updated = await this.prisma.$executeRaw`
+        UPDATE outbox_events
+        SET
+          last_error = ${failure.code},
+          updated_at = clock_timestamp()
+        WHERE id = ${claimed.event.id}::uuid
+          AND lock_id = ${claimed.lockId}::uuid
+          AND status = 'PROCESSING'
+          AND locked_until > clock_timestamp()
+      `;
+
+    if (updated !== 1) {
+      this.logger.warn(
+        `Outbox infrastructure update skipped: ownership lost for event ${claimed.event.id}`,
+      );
+    }
+  }
+
+  private async markFailedOrRetry(
+    claimed: ClaimedEvent,
+
+    failure: OutboxFailure = {
+      kind: OUTBOX_FAILURE_KIND.TRANSIENT,
+
+      code: OUTBOX_ERROR_CODE.SMTP_UNKNOWN_FAILURE,
+    },
+  ): Promise<void> {
     const exhausted = claimed.event.attempts >= OUTBOX_POLICY.maximumAttempts;
 
-    const retryDelayMs = exhausted
-      ? 0
-      : calculateRetryDelay(claimed.event.attempts);
+    const permanent = failure.kind === OUTBOX_FAILURE_KIND.PERMANENT;
+
+    const terminal = exhausted || permanent;
 
     let updated: number;
 
-    if (exhausted) {
+    if (terminal) {
       updated = await this.prisma.$executeRaw`
-        UPDATE outbox_events
-        SET
-          status = 'FAILED',
-          available_at = clock_timestamp(),
-          lock_id = NULL,
-          locked_until = NULL,
-          last_error = 'Email event processing failed',
-          payload = '{}'::jsonb,
-          updated_at = clock_timestamp()
-        WHERE id = ${claimed.event.id}::uuid
-          AND lock_id = ${claimed.lockId}::uuid
-          AND status = 'PROCESSING'
-          AND locked_until > clock_timestamp()
-      `;
+          UPDATE outbox_events
+          SET
+            status = 'FAILED',
+            available_at = clock_timestamp(),
+            lock_id = NULL,
+            locked_until = NULL,
+            last_error = ${failure.code},
+            payload = '{}'::jsonb,
+            updated_at = clock_timestamp()
+          WHERE id = ${claimed.event.id}::uuid
+            AND lock_id = ${claimed.lockId}::uuid
+            AND status = 'PROCESSING'
+            AND locked_until > clock_timestamp()
+        `;
     } else {
+      const retryDelayMs = calculateRetryDelay(claimed.event.attempts);
+
       updated = await this.prisma.$executeRaw`
-        UPDATE outbox_events
-        SET
-          status = 'PENDING',
-          available_at =
-            clock_timestamp() +
-            (
-              ${retryDelayMs}::double precision
-              * INTERVAL '1 millisecond'
-            ),
-          lock_id = NULL,
-          locked_until = NULL,
-          last_error = 'Email event processing failed',
-          updated_at = clock_timestamp()
-        WHERE id = ${claimed.event.id}::uuid
-          AND lock_id = ${claimed.lockId}::uuid
-          AND status = 'PROCESSING'
-          AND locked_until > clock_timestamp()
-      `;
+          UPDATE outbox_events
+          SET
+            status = 'PENDING',
+            available_at =
+              clock_timestamp() +
+              (
+                ${retryDelayMs}::double precision
+                * INTERVAL '1 millisecond'
+              ),
+            lock_id = NULL,
+            locked_until = NULL,
+            last_error = ${failure.code},
+            updated_at = clock_timestamp()
+          WHERE id = ${claimed.event.id}::uuid
+            AND lock_id = ${claimed.lockId}::uuid
+            AND status = 'PROCESSING'
+            AND locked_until > clock_timestamp()
+        `;
     }
 
     if (updated !== 1) {
@@ -444,10 +552,10 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    const status = exhausted ? OutboxStatus.FAILED : OutboxStatus.PENDING;
+    const status = terminal ? OutboxStatus.FAILED : OutboxStatus.PENDING;
 
     this.logger.warn(
-      `Outbox event ${claimed.event.id} transitioned to ${status}; attempt ${claimed.event.attempts}`,
+      `Outbox event=${claimed.event.id} status=${status} attempt=${claimed.event.attempts} code=${failure.code}`,
     );
   }
 }

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
 
 import type { INestApplication } from '@nestjs/common';
 
@@ -34,9 +34,17 @@ import {
   OUTBOX_POLICY,
 } from '../src/modules/outbox/constants/outbox.constants.js';
 
+import { OUTBOX_ERROR_CODE } from '../src/modules/outbox/errors/outbox-processing.error.js';
+
 import { LeaseHeartbeat } from '../src/modules/outbox/utils/lease-heartbeat.util.js';
 
 import { createDeferred } from './helpers/deferred.js';
+
+type WorkerInternals = {
+  markPublished: (
+    claimed: Parameters<OutboxWorkerService['markPublished']>[0],
+  ) => Promise<void>;
+};
 
 function assertTestEnvironment(): void {
   const databaseUrl = process.env.DATABASE_URL;
@@ -150,11 +158,17 @@ describe('Outbox reliability integration', () => {
   async function createVerificationEvent(
     options: {
       attempts?: number;
+
+      eventType?: string;
+
+      expired?: boolean;
     } = {},
   ) {
     const email = `outbox-${randomUUID()}@example.test`;
 
-    const rawToken = 'integration-test-verification-token';
+    const rawToken = randomBytes(32).toString('base64url');
+
+    const tokenHash = createHash('sha256').update(rawToken).digest('hex');
 
     const user = await prisma.user.create({
       data: {
@@ -172,10 +186,11 @@ describe('Outbox reliability integration', () => {
       data: {
         userId: user.id,
 
-        tokenHash:
-          randomUUID().replaceAll('-', '') + randomUUID().replaceAll('-', ''),
+        tokenHash,
 
-        expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+        expiresAt: new Date(
+          options.expired ? Date.now() - 60_000 : Date.now() + 30 * 60_000,
+        ),
       },
     });
 
@@ -183,7 +198,8 @@ describe('Outbox reliability integration', () => {
 
     const event = await prisma.outboxEvent.create({
       data: {
-        eventType: OUTBOX_EVENT_TYPE.EMAIL_VERIFICATION_REQUESTED,
+        eventType:
+          options.eventType ?? OUTBOX_EVENT_TYPE.EMAIL_VERIFICATION_REQUESTED,
 
         aggregateId: user.id,
 
@@ -228,8 +244,6 @@ describe('Outbox reliability integration', () => {
   }
 
   async function claimEvent() {
-    // White-box integration test of the
-    // internal database ownership mechanism.
     const claimed = await worker['claimNext']();
 
     if (!claimed) {
@@ -249,6 +263,22 @@ describe('Outbox reliability integration', () => {
       WHERE id = ${eventId}::uuid
     `;
   }
+
+  async function makeEventAvailable(eventId: string): Promise<void> {
+    await prisma.$executeRaw`
+      UPDATE outbox_events
+      SET
+        available_at =
+          clock_timestamp() -
+          INTERVAL '1 second'
+      WHERE id = ${eventId}::uuid
+        AND status = 'PENDING'
+    `;
+  }
+
+  // -----------------------------------
+  // Successful processing
+  // -----------------------------------
 
   it('publishes an event after successful email delivery', async () => {
     const fixture = await createVerificationEvent();
@@ -272,8 +302,14 @@ describe('Outbox reliability integration', () => {
 
     expect(updated.lockedUntil).toBeNull();
 
+    expect(updated.lastError).toBeNull();
+
     expect(updated.payload).toEqual({});
   });
+
+  // -----------------------------------
+  // Transient failures
+  // -----------------------------------
 
   it('preserves encrypted payload after a retryable email failure', async () => {
     const fixture = await createVerificationEvent();
@@ -302,9 +338,8 @@ describe('Outbox reliability integration', () => {
 
     expect(updated.publishedAt).toBeNull();
 
-    expect(updated.lastError).toBe('Email event processing failed');
+    expect(updated.lastError).toBe(OUTBOX_ERROR_CODE.SMTP_UNKNOWN_FAILURE);
 
-    // Allow a small local clock difference.
     const clockToleranceMs = 1000;
 
     expect(updated.availableAt.getTime()).toBeGreaterThanOrEqual(
@@ -314,6 +349,72 @@ describe('Outbox reliability integration', () => {
     expect(updated.availableAt.getTime()).toBeLessThanOrEqual(
       completedAt + OUTBOX_POLICY.initialRetryDelayMs + clockToleranceMs,
     );
+  });
+
+  it('retries a temporary SMTP response', async () => {
+    const fixture = await createVerificationEvent();
+
+    sendVerificationEmail.mockRejectedValueOnce({
+      responseCode: 421,
+
+      message: 'Temporary provider outage',
+    });
+
+    await worker.processOnce();
+
+    const updated = await getEvent(fixture.event.id);
+
+    expect(updated.status).toBe(OutboxStatus.PENDING);
+
+    expect(updated.attempts).toBe(1);
+
+    expect(updated.lastError).toBe(OUTBOX_ERROR_CODE.SMTP_TEMPORARY_FAILURE);
+
+    expect(updated.payload).toEqual(fixture.event.payload);
+  });
+
+  it('retries a network timeout', async () => {
+    const fixture = await createVerificationEvent();
+
+    sendVerificationEmail.mockRejectedValueOnce({
+      code: 'ETIMEDOUT',
+    });
+
+    await worker.processOnce();
+
+    const updated = await getEvent(fixture.event.id);
+
+    expect(updated.status).toBe(OutboxStatus.PENDING);
+
+    expect(updated.lastError).toBe(OUTBOX_ERROR_CODE.SMTP_NETWORK_FAILURE);
+
+    expect(updated.payload).toEqual(fixture.event.payload);
+  });
+
+  it('successfully processes an event after a transient failure', async () => {
+    const fixture = await createVerificationEvent();
+
+    sendVerificationEmail.mockRejectedValueOnce({
+      responseCode: 451,
+    });
+
+    await worker.processOnce();
+
+    await makeEventAvailable(fixture.event.id);
+
+    await worker.processOnce();
+
+    const updated = await getEvent(fixture.event.id);
+
+    expect(updated.status).toBe(OutboxStatus.PUBLISHED);
+
+    expect(updated.attempts).toBe(2);
+
+    expect(updated.lastError).toBeNull();
+
+    expect(updated.payload).toEqual({});
+
+    expect(sendVerificationEmail).toHaveBeenCalledTimes(2);
   });
 
   it('marks the final failed attempt as terminal and removes secrets', async () => {
@@ -333,6 +434,8 @@ describe('Outbox reliability integration', () => {
 
     expect(updated.attempts).toBe(OUTBOX_POLICY.maximumAttempts);
 
+    expect(updated.lastError).toBe(OUTBOX_ERROR_CODE.SMTP_UNKNOWN_FAILURE);
+
     expect(updated.payload).toEqual({});
 
     expect(updated.lockId).toBeNull();
@@ -342,13 +445,358 @@ describe('Outbox reliability integration', () => {
     expect(await worker.processOnce()).toBe(false);
   });
 
+  // -----------------------------------
+  // Permanent failures
+  // -----------------------------------
+
+  it('immediately fails a permanent SMTP rejection', async () => {
+    const fixture = await createVerificationEvent();
+
+    sendVerificationEmail.mockRejectedValueOnce({
+      responseCode: 550,
+
+      message: 'Recipient rejected',
+    });
+
+    await worker.processOnce();
+
+    const updated = await getEvent(fixture.event.id);
+
+    expect(updated.status).toBe(OutboxStatus.FAILED);
+
+    expect(updated.attempts).toBe(1);
+
+    expect(updated.lastError).toBe(OUTBOX_ERROR_CODE.SMTP_PERMANENT_FAILURE);
+
+    expect(updated.payload).toEqual({});
+
+    expect(updated.lockId).toBeNull();
+
+    expect(updated.lockedUntil).toBeNull();
+
+    expect(await worker.processOnce()).toBe(false);
+
+    expect(sendVerificationEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('immediately fails unsupported event types', async () => {
+    const fixture = await createVerificationEvent({
+      eventType: 'identity.unsupported.event.v1',
+    });
+
+    await worker.processOnce();
+
+    const updated = await getEvent(fixture.event.id);
+
+    expect(updated.status).toBe(OutboxStatus.FAILED);
+
+    expect(updated.attempts).toBe(1);
+
+    expect(updated.lastError).toBe(OUTBOX_ERROR_CODE.UNSUPPORTED_EVENT_TYPE);
+
+    expect(updated.payload).toEqual({});
+
+    expect(sendVerificationEmail).not.toHaveBeenCalled();
+  });
+
+  it('immediately fails malformed event payloads', async () => {
+    const fixture = await createVerificationEvent();
+
+    await prisma.outboxEvent.update({
+      where: {
+        id: fixture.event.id,
+      },
+
+      data: {
+        payload: {
+          invalid: true,
+        },
+      },
+    });
+
+    await worker.processOnce();
+
+    const updated = await getEvent(fixture.event.id);
+
+    expect(updated.status).toBe(OutboxStatus.FAILED);
+
+    expect(updated.attempts).toBe(1);
+
+    expect(updated.lastError).toBe(OUTBOX_ERROR_CODE.INVALID_EVENT_PAYLOAD);
+
+    expect(updated.payload).toEqual({});
+
+    expect(sendVerificationEmail).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid verification token identifiers', async () => {
+    const fixture = await createVerificationEvent();
+
+    const encryptedToken = encryption.encrypt(
+      fixture.rawToken,
+      fixture.verification.id,
+    );
+
+    await prisma.outboxEvent.update({
+      where: {
+        id: fixture.event.id,
+      },
+
+      data: {
+        payload: {
+          verificationTokenId: 'not-a-valid-uuid',
+
+          encryptedToken: {
+            version: encryptedToken.version,
+
+            iv: encryptedToken.iv,
+
+            ciphertext: encryptedToken.ciphertext,
+
+            authTag: encryptedToken.authTag,
+          },
+        },
+      },
+    });
+
+    await worker.processOnce();
+
+    const updated = await getEvent(fixture.event.id);
+
+    expect(updated.status).toBe(OutboxStatus.FAILED);
+
+    expect(updated.lastError).toBe(OUTBOX_ERROR_CODE.INVALID_EVENT_PAYLOAD);
+
+    expect(updated.payload).toEqual({});
+
+    expect(sendVerificationEmail).not.toHaveBeenCalled();
+  });
+
+  it('does not persist sensitive provider error messages', async () => {
+    const fixture = await createVerificationEvent();
+
+    sendVerificationEmail.mockRejectedValueOnce({
+      responseCode: 550,
+
+      message: `Rejected ${fixture.user.email}`,
+
+      response: `Sensitive token: ${fixture.rawToken}`,
+    });
+
+    await worker.processOnce();
+
+    const updated = await getEvent(fixture.event.id);
+
+    expect(updated.lastError).toBe(OUTBOX_ERROR_CODE.SMTP_PERMANENT_FAILURE);
+
+    expect(updated.lastError).not.toContain(fixture.user.email!);
+
+    expect(updated.lastError).not.toContain(fixture.rawToken);
+  });
+
+  // -----------------------------------
+  // Infrastructure failures
+  // -----------------------------------
+
+  it('preserves processing state after SMTP authentication failure', async () => {
+    const fixture = await createVerificationEvent();
+
+    sendVerificationEmail.mockRejectedValueOnce({
+      code: 'EAUTH',
+
+      responseCode: 535,
+    });
+
+    await worker.processOnce();
+
+    const updated = await getEvent(fixture.event.id);
+
+    expect(updated.status).toBe(OutboxStatus.PROCESSING);
+
+    expect(updated.attempts).toBe(1);
+
+    expect(updated.lastError).toBe(
+      OUTBOX_ERROR_CODE.SMTP_CONFIGURATION_FAILURE,
+    );
+
+    expect(updated.lockId).not.toBeNull();
+
+    expect(updated.lockedUntil).not.toBeNull();
+
+    expect(updated.payload).toEqual(fixture.event.payload);
+
+    expect(await worker.processOnce()).toBe(false);
+  });
+
+  it('recovers after SMTP configuration is repaired', async () => {
+    const fixture = await createVerificationEvent();
+
+    sendVerificationEmail.mockRejectedValueOnce({
+      code: 'EAUTH',
+
+      responseCode: 535,
+    });
+
+    await worker.processOnce();
+
+    await expireLease(fixture.event.id);
+
+    await worker.processOnce();
+
+    const updated = await getEvent(fixture.event.id);
+
+    expect(updated.status).toBe(OutboxStatus.PUBLISHED);
+
+    expect(updated.attempts).toBe(2);
+
+    expect(updated.lastError).toBeNull();
+
+    expect(updated.payload).toEqual({});
+  });
+
+  it('preserves encrypted payload when token decryption fails', async () => {
+    const fixture = await createVerificationEvent();
+
+    const decryptSpy = vi
+      .spyOn(encryption, 'decrypt')
+      .mockImplementationOnce(() => {
+        throw new Error('Simulated encryption key mismatch');
+      });
+
+    try {
+      await worker.processOnce();
+    } finally {
+      decryptSpy.mockRestore();
+    }
+
+    const updated = await getEvent(fixture.event.id);
+
+    expect(updated.status).toBe(OutboxStatus.PROCESSING);
+
+    expect(updated.lastError).toBe(OUTBOX_ERROR_CODE.TOKEN_DECRYPTION_FAILED);
+
+    expect(updated.payload).toEqual(fixture.event.payload);
+
+    expect(sendVerificationEmail).not.toHaveBeenCalled();
+  });
+
+  it('preserves processing state after a database lookup failure', async () => {
+    const fixture = await createVerificationEvent();
+
+    const lookupSpy = vi
+      .spyOn(prisma.verificationToken, 'findUnique')
+      .mockRejectedValueOnce(new Error('Simulated database lookup failure'));
+
+    try {
+      await worker.processOnce();
+    } finally {
+      lookupSpy.mockRestore();
+    }
+
+    const updated = await getEvent(fixture.event.id);
+
+    expect(updated.status).toBe(OutboxStatus.PROCESSING);
+
+    expect(updated.lastError).toBe(OUTBOX_ERROR_CODE.DATABASE_UNAVAILABLE);
+
+    expect(updated.payload).toEqual(fixture.event.payload);
+
+    expect(sendVerificationEmail).not.toHaveBeenCalled();
+  });
+
+  it('fails exhausted infrastructure events after lease expiration', async () => {
+    const fixture = await createVerificationEvent({
+      attempts: OUTBOX_POLICY.maximumAttempts - 1,
+    });
+
+    sendVerificationEmail.mockRejectedValueOnce({
+      code: 'EAUTH',
+
+      responseCode: 535,
+    });
+
+    await worker.processOnce();
+
+    const processing = await getEvent(fixture.event.id);
+
+    expect(processing.status).toBe(OutboxStatus.PROCESSING);
+
+    await expireLease(fixture.event.id);
+
+    expect(await worker.processOnce()).toBe(false);
+
+    const updated = await getEvent(fixture.event.id);
+
+    expect(updated.status).toBe(OutboxStatus.FAILED);
+
+    expect(updated.attempts).toBe(OUTBOX_POLICY.maximumAttempts);
+
+    expect(updated.lastError).toBe(
+      OUTBOX_ERROR_CODE.SMTP_CONFIGURATION_FAILURE,
+    );
+
+    expect(updated.payload).toEqual({});
+
+    expect(updated.lockId).toBeNull();
+
+    expect(updated.lockedUntil).toBeNull();
+  });
+
+  // -----------------------------------
+  // Obsolete events
+  // -----------------------------------
+
+  it('completes expired verification events without sending email', async () => {
+    const fixture = await createVerificationEvent({
+      expired: true,
+    });
+
+    await worker.processOnce();
+
+    const updated = await getEvent(fixture.event.id);
+
+    expect(updated.status).toBe(OutboxStatus.PUBLISHED);
+
+    expect(updated.lastError).toBeNull();
+
+    expect(updated.payload).toEqual({});
+
+    expect(sendVerificationEmail).not.toHaveBeenCalled();
+  });
+
+  it('completes revoked verification events without sending email', async () => {
+    const fixture = await createVerificationEvent();
+
+    await prisma.verificationToken.update({
+      where: {
+        id: fixture.verification.id,
+      },
+
+      data: {
+        revokedAt: new Date(),
+      },
+    });
+
+    await worker.processOnce();
+
+    const updated = await getEvent(fixture.event.id);
+
+    expect(updated.status).toBe(OutboxStatus.PUBLISHED);
+
+    expect(updated.payload).toEqual({});
+
+    expect(sendVerificationEmail).not.toHaveBeenCalled();
+  });
+
+  // -----------------------------------
+  // Lease renewal
+  // -----------------------------------
+
   it('renews an active PostgreSQL processing lease', async () => {
     const fixture = await createVerificationEvent();
 
     const claimed = await claimEvent();
 
-    // Shorten the existing lease so that
-    // renewal can be verified immediately.
     await prisma.$executeRaw`
       UPDATE outbox_events
       SET
@@ -442,6 +890,10 @@ describe('Outbox reliability integration', () => {
     expect(heartbeat.hasLostOwnership()).toBe(false);
   });
 
+  // -----------------------------------
+  // Ownership protection
+  // -----------------------------------
+
   it('recovers an event abandoned by a crashed worker', async () => {
     const fixture = await createVerificationEvent();
 
@@ -534,13 +986,21 @@ describe('Outbox reliability integration', () => {
     expect(after.status).toBe(OutboxStatus.PROCESSING);
   });
 
+  // -----------------------------------
+  // Finalization failure
+  // -----------------------------------
+
   it('leaves an event recoverable when email succeeds but finalization fails', async () => {
     const fixture = await createVerificationEvent();
 
+    // Strongly typed test-only interface.
+    // No `as never` assertions.
+    const workerInternals = worker as unknown as WorkerInternals;
+
     const publishSpy = vi
-      .spyOn(worker, 'markPublished' as never)
+      .spyOn(workerInternals, 'markPublished')
       .mockRejectedValueOnce(
-        new Error('Simulated database finalization failure') as never,
+        new Error('Simulated database finalization failure'),
       );
 
     try {
@@ -567,8 +1027,6 @@ describe('Outbox reliability integration', () => {
 
     expect(await worker.processOnce()).toBe(true);
 
-    // Demonstrates the unavoidable duplicate
-    // delivery window with ordinary SMTP.
     expect(sendVerificationEmail).toHaveBeenCalledTimes(2);
 
     const recovered = await getEvent(fixture.event.id);
@@ -628,6 +1086,10 @@ describe('Outbox reliability integration', () => {
     }
   });
 
+  // -----------------------------------
+  // Graceful shutdown
+  // -----------------------------------
+
   it('waits for active scheduled processing during shutdown', async () => {
     const fixture = await createVerificationEvent();
 
@@ -647,15 +1109,6 @@ describe('Outbox reliability integration', () => {
       OUTBOX_POLL_INTERVAL_MS: 10,
     });
 
-    const scheduledWorker = new OutboxWorkerService(
-      prisma,
-      workerConfig,
-      app.get(EmailService),
-      encryption,
-    );
-
-    // Override only this manually constructed
-    // worker's configuration.
     vi.spyOn(workerConfig, 'getOrThrow').mockImplementation(((key: string) => {
       if (key === 'OUTBOX_WORKER_ENABLED') {
         return true;
@@ -667,6 +1120,13 @@ describe('Outbox reliability integration', () => {
 
       return config.getOrThrow(key);
     }) as typeof workerConfig.getOrThrow);
+
+    const scheduledWorker = new OutboxWorkerService(
+      prisma,
+      workerConfig,
+      app.get(EmailService),
+      encryption,
+    );
 
     let shutdownCompleted = false;
 
