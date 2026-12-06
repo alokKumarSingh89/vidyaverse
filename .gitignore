@@ -69,3 +69,8 @@ results.sarif
 gitleaks-report.json
 
 services/*/tsconfig.build.tsbuildinfo
+
+# Local cryptographic signing keys
+**/.secrets/
+*.private.pem
+*.key

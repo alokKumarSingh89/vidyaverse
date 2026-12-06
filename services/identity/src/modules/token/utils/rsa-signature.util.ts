@@ -10,34 +10,11 @@ import { TOKEN_POLICY } from '../constants/token.constants.js';
 
 import type { RsaKeyPair } from '../types/signing-key.types.js';
 
-function assertRsaKey(
-  key: KeyObject,
-  expectedType: 'private' | 'public',
-): void {
-  if (key.type !== expectedType) {
-    throw new TypeError(`Expected an RSA ${expectedType} key`);
-  }
-
-  if (key.asymmetricKeyType !== 'rsa') {
-    throw new TypeError('Unsupported asymmetric key type');
-  }
-
-  const modulusLength = key.asymmetricKeyDetails?.modulusLength;
-
-  if (
-    modulusLength === undefined ||
-    modulusLength < TOKEN_POLICY.minimumRsaModulusLength
-  ) {
-    throw new RangeError('RSA key does not meet minimum security requirements');
-  }
-}
+import { assertValidRsaKey } from './signing-key.util.js';
 
 /**
- * Generate an ephemeral RSA key pair for
- * cryptography demonstrations and tests.
- *
- * Do not call this for every request or
- * independently on every production replica.
+ * Generates ephemeral RSA keys for tests
+ * and controlled cryptography demonstrations.
  */
 export function generateRsaKeyPair(): RsaKeyPair {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', {
@@ -56,7 +33,7 @@ export function signRsaSha256(
   message: Uint8Array,
   privateKey: KeyObject,
 ): Buffer {
-  assertRsaKey(privateKey, 'private');
+  assertValidRsaKey(privateKey, 'private');
 
   return sign('sha256', message, {
     key: privateKey,
@@ -70,7 +47,7 @@ export function verifyRsaSha256(
   signature: Uint8Array,
   publicKey: KeyObject,
 ): boolean {
-  assertRsaKey(publicKey, 'public');
+  assertValidRsaKey(publicKey, 'public');
 
   return verify(
     'sha256',
