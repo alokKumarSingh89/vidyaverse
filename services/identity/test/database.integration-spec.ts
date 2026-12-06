@@ -54,7 +54,7 @@ describe('PostgreSQL integration', () => {
   });
 
   it('reports actual database readiness', async () => {
-    const result = await readiness.getReadiness();
+    const result = await readiness.check();
 
     expect(result.status).toBe('ok');
 
