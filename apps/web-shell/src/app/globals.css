@@ -1,0 +1,35 @@
+@import 'tailwindcss';
+@import '@vidyaverse/ui/theme.css';
+
+@theme inline {
+  --font-sans: var(--font-inter), Arial, sans-serif;
+  --font-hindi: var(--font-devanagari), sans-serif;
+}
+
+@layer base {
+  html {
+    @apply scroll-smooth;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-body antialiased;
+  }
+
+  button:not(:disabled) {
+    @apply cursor-pointer;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-4 outline-primary;
+  }
+
+  ::selection {
+    @apply bg-primary-soft text-primary-hover;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

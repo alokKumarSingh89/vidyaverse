@@ -3,3 +3,7 @@ packages:
   - 'services/*'
   - 'packages/*'
   - 'packages/learning-engine/*'
+
+ignoredBuiltDependencies:
+  - sharp
+  - unrs-resolver
