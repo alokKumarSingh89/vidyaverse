@@ -4,6 +4,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 
 import { JwksController } from './controllers/jwks.controller.js';
 
+import { KeyRingSigningKeyProvider } from './providers/key-ring-signing-key.provider.js';
+
 import { PemSigningKeyProvider } from './providers/pem-signing-key.provider.js';
 
 import { TestSigningKeyProvider } from './providers/test-signing-key.provider.js';
@@ -21,6 +23,8 @@ import {
   ACCESS_TOKEN_OPTIONS,
   type AccessTokenOptions,
 } from './types/access-token.types.js';
+
+import { loadKeyRingManifest } from './utils/key-ring-manifest.util.js';
 
 @Module({
   imports: [ConfigModule],
@@ -44,10 +48,20 @@ import {
           throw new Error('Production signing-key provider is not configured');
         }
 
+        const manifestPath = config.get<string>('JWT_KEY_RING_MANIFEST_PATH');
+
+        if (manifestPath !== undefined) {
+          return new KeyRingSigningKeyProvider(
+            loadKeyRingManifest(manifestPath),
+          );
+        }
+
+        const publicKeyPath = config.get<string>('JWT_PUBLIC_KEY_PATH');
+
         return new PemSigningKeyProvider({
           privateKeyPath: config.getOrThrow<string>('JWT_PRIVATE_KEY_PATH'),
 
-          publicKeyPath: config.get<string>('JWT_PUBLIC_KEY_PATH'),
+          ...(publicKeyPath !== undefined ? { publicKeyPath } : {}),
         });
       },
     },
