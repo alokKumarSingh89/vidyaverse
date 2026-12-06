@@ -47,6 +47,8 @@ model User {
   credential         Credential?
   roles              UserRole[]
   verificationTokens VerificationToken[]
+  devices            Device[]
+  sessions           Session[]
 
   @@index([status])
   @@index([createdAt])
@@ -154,4 +156,77 @@ model OutboxEvent {
   @@index([status, lockedUntil])
   @@index([aggregateId])
   @@map("outbox_events")
+}
+
+enum ClientType {
+  WEB
+  ANDROID
+  IOS
+  UNKNOWN
+}
+
+enum SessionStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum SessionRevocationReason {
+  USER_LOGOUT
+  USER_LOGOUT_ALL
+  DEVICE_REMOVED
+  PASSWORD_CHANGED
+  ACCOUNT_SUSPENDED
+  REFRESH_TOKEN_REUSE
+  ADMIN_REVOKED
+  SECURITY_POLICY
+}
+
+model Device {
+  id          String     @id @default(uuid()) @db.Uuid
+  userId      String     @map("user_id") @db.Uuid
+  clientId    String     @map("client_id") @db.Uuid
+  clientType  ClientType @map("client_type")
+  displayName String?    @map("display_name") @db.VarChar(150)
+
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions Session[]
+
+  @@unique([userId, clientId])
+  @@unique([id, userId])
+  @@index([userId, lastSeenAt])
+  @@map("devices")
+}
+
+model Session {
+  id       String @id @default(uuid()) @db.Uuid
+  userId   String @map("user_id") @db.Uuid
+  deviceId String @map("device_id") @db.Uuid
+
+  status SessionStatus @default(ACTIVE)
+
+  authenticatedAt   DateTime @default(now()) @map("authenticated_at") @db.Timestamptz(3)
+  lastActivityAt    DateTime @default(now()) @map("last_activity_at") @db.Timestamptz(3)
+  expiresAt         DateTime @map("expires_at") @db.Timestamptz(3)
+  absoluteExpiresAt DateTime @map("absolute_expires_at") @db.Timestamptz(3)
+
+  revokedAt        DateTime?                @map("revoked_at") @db.Timestamptz(3)
+  revocationReason SessionRevocationReason? @map("revocation_reason")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  device Device @relation(fields: [deviceId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([deviceId, userId, status])
+  @@index([status, expiresAt])
+  @@map("sessions")
 }
