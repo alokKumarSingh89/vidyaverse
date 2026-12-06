@@ -13,6 +13,7 @@ import {
 } from '../constants/outbox.constants.js';
 import { OutboxEncryptionService } from './outbox-encryption.service.js';
 import type { EncryptedValue } from './outbox-encryption.service.js';
+import { calculateRetryDelay } from '../utils/retry-delay.util.js';
 
 interface ClaimedEvent {
   event: OutboxEvent;
@@ -97,9 +98,11 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     this.stopped = true;
+
     if (this.timer) {
       clearTimeout(this.timer);
     }
+
     await this.activeRun;
   }
 
@@ -332,11 +335,13 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
   private async markFailedOrRetry(claimed: ClaimedEvent): Promise<void> {
     const exhausted = claimed.event.attempts >= OUTBOX_POLICY.maximumAttempts;
 
-    const delay = Math.min(
-      OUTBOX_POLICY.maximumRetryDelayMs,
+    // Calculate exponential backoff with equal jitter.
+    // Terminal failures do not require another retry delay.
+    const retryDelayMs = exhausted
+      ? 0
+      : calculateRetryDelay(claimed.event.attempts);
 
-      OUTBOX_POLICY.initialRetryDelayMs * 2 ** (claimed.event.attempts - 1),
-    );
+    const availableAt = new Date(Date.now() + retryDelayMs);
 
     await this.prisma.outboxEvent.updateMany({
       where: {
@@ -350,7 +355,7 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
       data: {
         status: exhausted ? OutboxStatus.FAILED : OutboxStatus.PENDING,
 
-        availableAt: new Date(Date.now() + delay),
+        availableAt,
 
         lockId: null,
 
