@@ -14,45 +14,33 @@ import type { Type } from '@nestjs/common';
 
 import { ConfigService } from '@nestjs/config';
 
+import { Public } from '../authentication/decorators/public.decorator.js';
+
 import { RATE_LIMIT_POLICIES } from '../rate-limit/constants/rate-limit.constants.js';
-
 import { RateLimit } from '../rate-limit/decorators/rate-limit.decorator.js';
-
 import { RateLimitGuard } from '../rate-limit/guards/rate-limit.guard.js';
 
 import { RegisterDto } from './dto/register.dto.js';
-
 import { VerifyEmailDto } from './dto/verify-email.dto.js';
-
 import { ResendVerificationDto } from './dto/resend-verification.dto.js';
 
 import { RegistrationService } from './services/registration.service.js';
-
 import { EmailVerificationService } from './services/email-verification.service.js';
-
 import { ResendVerificationService } from './services/resend-verification.service.js';
 
 import type { RegistrationResponseDto } from './dto/registration-response.dto.js';
-
 import type { EmailVerificationResponse } from './services/email-verification.service.js';
-
 import type { ResendVerificationResponse } from './constants/email-verification.constants.js';
 
 function createDtoPipe(expectedType: Type<unknown>): ValidationPipe {
   return new ValidationPipe({
     expectedType,
-
     transform: true,
-
     whitelist: true,
-
     forbidNonWhitelisted: true,
-
     forbidUnknownValues: true,
-
     validationError: {
       target: false,
-
       value: false,
     },
   });
@@ -81,6 +69,7 @@ export class AuthController {
     }
   }
 
+  @Public()
   @Post('register')
   @HttpCode(HttpStatus.ACCEPTED)
   @RateLimit(RATE_LIMIT_POLICIES.REGISTRATION)
@@ -93,6 +82,7 @@ export class AuthController {
     return this.registration.register(dto);
   }
 
+  @Public()
   @Post('verify-email')
   @HttpCode(HttpStatus.OK)
   @RateLimit(RATE_LIMIT_POLICIES.VERIFY_EMAIL)
@@ -105,6 +95,7 @@ export class AuthController {
     return this.verification.verify(dto);
   }
 
+  @Public()
   @Post('resend-verification')
   @HttpCode(HttpStatus.ACCEPTED)
   @RateLimit(RATE_LIMIT_POLICIES.RESEND_VERIFICATION)

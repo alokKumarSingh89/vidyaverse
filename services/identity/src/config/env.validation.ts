@@ -1,3 +1,5 @@
+import { validateAccessTokenOptions } from '../modules/token/utils/access-token-claims.util.js';
+
 function readInteger(
   config: Record<string, unknown>,
   key: string,
@@ -35,6 +37,19 @@ function readString(
   }
 
   return value.trim();
+}
+
+function readOptionalString(
+  config: Record<string, unknown>,
+  key: string,
+): string | undefined {
+  const value = config[key];
+
+  if (value === undefined) {
+    return undefined;
+  }
+
+  return readString(config, key);
 }
 
 function readBoolean(
@@ -130,13 +145,27 @@ export function validateEnvironment(
 
   const workerEnabled = readBoolean(config, 'OUTBOX_WORKER_ENABLED', false);
 
-  // Public registration remains disabled until
-  // production security controls are implemented.
   if (nodeEnv === 'production' && (registrationEnabled || workerEnabled)) {
     throw new Error(
       'Registration and email worker are not enabled for production yet',
     );
   }
+
+  const jwtOptions = validateAccessTokenOptions({
+    issuer: readString(
+      config,
+      'JWT_ISSUER',
+      nodeEnv === 'production'
+        ? undefined
+        : `urn:vidyaverse:identity:${nodeEnv}`,
+    ),
+
+    audience: readString(
+      config,
+      'JWT_AUDIENCE',
+      nodeEnv === 'production' ? undefined : 'vidyaverse-api',
+    ),
+  });
 
   return {
     ...config,
@@ -210,5 +239,13 @@ export function validateEnvironment(
       'EMAIL_FROM',
       'VidyaVerse <no-reply@vidyaverse.local>',
     ),
+
+    JWT_ISSUER: jwtOptions.issuer,
+
+    JWT_AUDIENCE: jwtOptions.audience,
+
+    JWT_PRIVATE_KEY_PATH: readOptionalString(config, 'JWT_PRIVATE_KEY_PATH'),
+
+    JWT_PUBLIC_KEY_PATH: readOptionalString(config, 'JWT_PUBLIC_KEY_PATH'),
   };
 }
