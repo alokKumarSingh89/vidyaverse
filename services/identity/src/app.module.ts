@@ -18,6 +18,8 @@ import { ProfileModule } from './modules/profile/profile.module.js';
 
 import { SessionManagementModule } from './modules/session/session-management.module.js';
 
+import { PasswordManagementModule } from './modules/password-management/password-management.module.js';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -41,6 +43,8 @@ import { SessionManagementModule } from './modules/session/session-management.mo
     ProfileModule,
 
     SessionManagementModule,
+
+    PasswordManagementModule,
   ],
 })
 export class AppModule {}
