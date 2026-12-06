@@ -2,10 +2,11 @@ import {
   IsEmail,
   IsEnum,
   IsNotEmpty,
-  IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 
 import { Transform } from 'class-transformer';
@@ -33,12 +34,13 @@ export class LoginDto {
   @IsEnum(ClientType)
   clientType!: ClientType;
 
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   @Transform(({ value }) =>
     typeof value === 'string' ? value.normalize('NFC').trim() : value,
   )
   @IsString()
   @IsNotEmpty()
   @MaxLength(LOGIN_POLICY.maximumDeviceNameLength)
+  @Matches(/^[^\p{Cc}]+$/u)
   deviceName?: string;
 }

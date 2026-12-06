@@ -10,9 +10,9 @@ import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
 
 import { AuthController } from './auth.controller.js';
 
-import { PasswordService } from './services/password.service.js';
+import { PasswordModule } from './password.module.js';
 
-import { HashConcurrencyService } from './services/hash-concurrency.service.js';
+import { LoginModule } from './login.module.js';
 
 import { RegistrationService } from './services/registration.service.js';
 
@@ -23,24 +23,24 @@ import { EmailVerificationService } from './services/email-verification.service.
 import { ResendVerificationService } from './services/resend-verification.service.js';
 
 @Module({
-  imports: [ConfigModule, DatabaseModule, OutboxModule, RateLimitModule],
+  imports: [
+    ConfigModule,
+    DatabaseModule,
+    OutboxModule,
+    RateLimitModule,
+    PasswordModule,
+    LoginModule,
+  ],
 
   controllers: [AuthController],
 
   providers: [
-    HashConcurrencyService,
-
-    PasswordService,
-
     RegistrationService,
-
     VerificationTokenService,
-
     EmailVerificationService,
-
     ResendVerificationService,
   ],
 
-  exports: [PasswordService],
+  exports: [PasswordModule],
 })
 export class AuthModule {}

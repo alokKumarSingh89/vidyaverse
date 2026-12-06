@@ -21,6 +21,18 @@ import type {
 
 import { RefreshTokenGeneratorService } from './refresh-token-generator.service.js';
 
+type RotationResult<T> =
+  | {
+      readonly status: 'ROTATED';
+      readonly value: T;
+    }
+  | {
+      readonly status: 'INVALID';
+    }
+  | {
+      readonly status: 'REUSE_DETECTED';
+    };
+
 @Injectable()
 export class RefreshTokenRotationService {
   private readonly logger = new Logger(RefreshTokenRotationService.name);
@@ -40,33 +52,44 @@ export class RefreshTokenRotationService {
   ) {}
 
   async rotate(input: RotateRefreshTokenInput): Promise<RotatedRefreshToken> {
+    return this.rotateAndExecute(input, async (rotated) => rotated);
+  }
+
+  async rotateAndExecute<T>(
+    input: RotateRefreshTokenInput,
+
+    operation: (rotated: RotatedRefreshToken) => Promise<T>,
+  ): Promise<T> {
     if (!this.generator.isValid(input.refreshToken)) {
       throw new InvalidRefreshTokenError();
     }
 
     const tokenHash = this.generator.hash(input.refreshToken);
 
-    const result = await this.prisma.$transaction(
-      (tx) =>
-        this.rotateWithinTransaction(
-          tx,
+    const result = await this.prisma.$transaction<RotationResult<T>>(
+      async (tx) => {
+        const rotation = await this.rotateWithinTransaction(tx, tokenHash);
 
-          tokenHash,
-        ),
+        if (rotation.status !== 'ROTATED') {
+          return rotation;
+        }
+
+        const value = await operation(rotation.value);
+
+        return {
+          status: 'ROTATED',
+          value,
+        };
+      },
 
       {
         maxWait: 5_000,
-
         timeout: 10_000,
       },
     );
 
     if (result.status === 'REUSE_DETECTED') {
       this.logger.warn('REFRESH_TOKEN_REUSE_DETECTED');
-
-      // Throw only after the transaction commits.
-      // Otherwise compromise and revocation
-      // changes would be rolled back.
 
       throw new InvalidRefreshTokenError();
     }
@@ -83,11 +106,7 @@ export class RefreshTokenRotationService {
 
     tokenHash: string,
   ): Promise<RefreshTokenRotationResult> {
-    const locator = await this.repository.findTokenLocator(
-      tx,
-
-      tokenHash,
-    );
+    const locator = await this.repository.findTokenLocator(tx, tokenHash);
 
     if (!locator) {
       return {
@@ -95,11 +114,7 @@ export class RefreshTokenRotationService {
       };
     }
 
-    const context = await this.repository.lockTokenContext(
-      tx,
-
-      locator,
-    );
+    const context = await this.repository.lockTokenContext(tx, locator);
 
     if (!context) {
       return {
@@ -122,21 +137,8 @@ export class RefreshTokenRotationService {
       };
     }
 
-    // Detect reuse before checking the individual
-    // token's expiration. Previously consumed tokens
-    // remain useful for replay detection while
-    // their family and session are active.
-
     if (token.consumedAt !== null) {
-      await this.repository.compromiseFamily(
-        tx,
-
-        family.id,
-
-        session.id,
-
-        now,
-      );
+      await this.repository.compromiseFamily(tx, family.id, session.id, now);
 
       return {
         status: 'REUSE_DETECTED',
@@ -155,37 +157,19 @@ export class RefreshTokenRotationService {
 
     const generation = this.generator.nextGeneration(token.generation);
 
-    const consumed = await this.repository.consumeToken(
-      tx,
-
-      token.id,
-
-      now,
-    );
+    const consumed = await this.repository.consumeToken(tx, token.id, now);
 
     if (!consumed) {
       throw new Error('Refresh token consumption conflict');
     }
 
-    // Renewal participates in the same transaction.
-    // The user, device and session locks are
-    // already owned by this transaction.
-
-    await this.sessionRenewal.renewSession(
+    const renewedSession = await this.sessionRenewal.renewSession(
       {
         userId: session.userId,
-
         sessionId: session.id,
       },
-
       tx,
     );
-
-    const renewedSession = await tx.session.findUniqueOrThrow({
-      where: {
-        id: session.id,
-      },
-    });
 
     const issuedAt = await this.repository.getDatabaseTime(tx);
 
@@ -201,21 +185,17 @@ export class RefreshTokenRotationService {
 
     const material = this.generator.generate();
 
-    await this.repository.createToken(
-      tx,
+    await this.repository.createToken(tx, {
+      familyId: family.id,
 
-      {
-        familyId: family.id,
+      tokenHash: material.tokenHash,
 
-        tokenHash: material.tokenHash,
+      generation,
 
-        generation,
+      issuedAt,
 
-        issuedAt,
-
-        expiresAt,
-      },
-    );
+      expiresAt,
+    });
 
     return {
       status: 'ROTATED',

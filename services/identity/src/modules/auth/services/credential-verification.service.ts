@@ -1,7 +1,5 @@
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 
-import * as argon2 from 'argon2';
-
 import { UserStatus } from '../../../generated/prisma/enums.js';
 
 import { PrismaService } from '../../database/prisma.service.js';
@@ -16,6 +14,8 @@ import type {
   VerifyCredentialsInput,
 } from '../types/login.types.js';
 
+import { PasswordService } from './password.service.js';
+
 @Injectable()
 export class CredentialVerificationService {
   constructor(
@@ -24,6 +24,9 @@ export class CredentialVerificationService {
 
     @Inject(DUMMY_PASSWORD_HASH)
     private readonly dummyPasswordHash: string,
+
+    @Inject(PasswordService)
+    private readonly passwords: PasswordService,
   ) {}
 
   async verify(input: VerifyCredentialsInput): Promise<VerifiedCredentials> {
@@ -55,9 +58,7 @@ export class CredentialVerificationService {
         credential: {
           select: {
             id: true,
-
             passwordHash: true,
-
             passwordChangedAt: true,
           },
         },
@@ -75,7 +76,10 @@ export class CredentialVerificationService {
         ? user.credential.passwordHash
         : this.dummyPasswordHash;
 
-    const passwordMatches = await argon2.verify(passwordHash, input.password);
+    const passwordMatches = await this.passwords.verify(
+      input.password,
+      passwordHash,
+    );
 
     if (!eligible || !passwordMatches || !user.credential) {
       throw this.invalidCredentials();
