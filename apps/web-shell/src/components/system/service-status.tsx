@@ -1,249 +1,259 @@
 'use client';
 
-import { Activity, AlertCircle, CheckCircle2, Database, RefreshCw, Server } from 'lucide-react';
+import {
+  Activity,
+  AlertCircle,
+  CheckCircle2,
+  Database,
+  HelpCircle,
+  Layers,
+  RefreshCw,
+  Server,
+} from 'lucide-react';
 
-import { useEffect, useState } from 'react';
-import type {
-  ComponentHealth,
-  IdentitySystemHealth as SystemHealthResult,
-} from '@/lib/server/identity-health.types';
+import type { LucideIcon } from 'lucide-react';
 
-type HealthState = { status: 'checking' } | { status: 'request-failed' } | SystemHealthResult;
+import { useSystemHealth } from '@/hooks/use-system-health';
 
-const unknownHealth: ComponentHealth = {
-  status: 'unknown',
-  latencyMs: null,
-};
+import type { ComponentHealth, ComponentStatus } from '@/lib/server/identity-health.types';
 
-const statusConfig = {
+const STATUS_CONFIG = {
   operational: {
     label: 'Operational',
-    className: 'bg-success-soft text-success',
-    Icon: CheckCircle2,
+    className: 'text-success',
+    icon: CheckCircle2,
   },
-
   unavailable: {
     label: 'Unavailable',
-    className: 'bg-danger-soft text-danger',
-    Icon: AlertCircle,
+    className: 'text-danger',
+    icon: AlertCircle,
   },
-
   unknown: {
     label: 'Unknown',
-    className: 'bg-surface-muted text-muted',
-    Icon: Activity,
+    className: 'text-muted',
+    icon: HelpCircle,
   },
+} satisfies Record<
+  ComponentStatus,
+  {
+    label: string;
+    className: string;
+    icon: LucideIcon;
+  }
+>;
 
-  checking: {
-    label: 'Checking',
-    className: 'bg-warning-soft text-warning',
-    Icon: Activity,
-  },
-} as const;
+interface HealthCardProps {
+  title: string;
+  icon: LucideIcon;
+  health?: ComponentHealth;
+}
 
-function MetricCard({ label, value }: { label: string; value: number }) {
+function HealthCard({ title, icon: Icon, health }: HealthCardProps) {
+  const status = health?.status ?? 'unknown';
+
+  const config = STATUS_CONFIG[status];
+
+  const StatusIcon = config.icon;
+
   return (
-    <article className="rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-6">
-      <p className="text-xs font-medium text-muted sm:text-sm">{label}</p>
+    <article
+      className="
+        rounded-2xl border border-line
+        bg-surface p-5 shadow-card
+      "
+    >
+      <div className="flex items-center justify-between">
+        <div
+          className="
+            flex size-11 items-center justify-center
+            rounded-xl bg-primary-soft text-primary
+          "
+        >
+          <Icon size={22} aria-hidden="true" />
+        </div>
 
-      <p className="mt-3 text-3xl font-bold tabular-nums text-heading">{value}</p>
+        <StatusIcon size={20} className={config.className} aria-hidden="true" />
+      </div>
+
+      <h3 className="mt-5 text-sm font-medium text-muted">{title}</h3>
+
+      <p
+        className={`
+          mt-1 text-lg font-semibold
+          ${config.className}
+        `}
+      >
+        {config.label}
+      </p>
+
+      <p className="mt-2 text-xs text-muted">
+        {health?.latencyMs != null ? `${health.latencyMs} ms response time` : 'Latency unavailable'}
+      </p>
     </article>
   );
 }
 
-function ComponentCard({
-  name,
-  description,
-  kind,
-  health,
-  checking,
-}: {
-  name: string;
-  description: string;
-  kind: 'application' | 'database';
-  health: ComponentHealth;
-  checking: boolean;
-}) {
-  const ComponentIcon = kind === 'application' ? Server : Database;
+export function ServiceStatus() {
+  const { data, loading, error, autoRefresh, setAutoRefresh, refresh } = useSystemHealth();
 
-  const status = statusConfig[checking ? 'checking' : health.status];
+  const overallStatus = data?.status;
 
-  const StatusIcon = status.Icon;
+  const overallLabel =
+    overallStatus === 'operational'
+      ? 'All systems operational'
+      : overallStatus === 'degraded'
+        ? 'Infrastructure degraded'
+        : overallStatus === 'unavailable'
+          ? 'Identity service unavailable'
+          : 'Checking system health';
 
   return (
     <section
-      aria-label={`${name} status`}
-      className="rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-7"
+      className="
+        mx-auto w-full max-w-6xl space-y-6
+      "
     >
-      <div className="flex flex-wrap items-center gap-4">
-        <span className="rounded-xl bg-primary-soft p-3 text-primary">
-          <ComponentIcon size={26} />
-        </span>
-
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold text-heading">{name}</h2>
-
-          <p className="mt-1 text-sm text-muted">{description}</p>
-        </div>
-
-        <span
-          role="status"
-          className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${status.className}`}
-        >
-          <StatusIcon size={15} />
-
-          {status.label}
-        </span>
-      </div>
-
-      <dl className="mt-6 divide-y divide-line border-y border-line">
-        <div className="flex justify-between gap-4 py-4">
-          <dt className="text-sm text-muted">Connectivity</dt>
-
-          <dd className="text-sm font-medium text-heading">
-            {checking
-              ? 'Checking...'
-              : health.status === 'operational'
-                ? 'Connected'
-                : health.status === 'unavailable'
-                  ? 'Connection failed'
-                  : 'Not determined'}
-          </dd>
-        </div>
-
-        <div className="flex justify-between gap-4 py-4">
-          <dt className="text-sm text-muted">Response time</dt>
-
-          <dd className="text-sm font-medium tabular-nums text-heading">
-            {health.latencyMs === null ? '—' : `${health.latencyMs} ms`}
-          </dd>
-        </div>
-      </dl>
-    </section>
-  );
-}
-
-export function ServiceStatus() {
-  const [health, setHealth] = useState<HealthState>({
-    status: 'checking',
-  });
-
-  const [requestId, setRequestId] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function checkHealth() {
-      try {
-        const response = await fetch('/api/system/health', {
-          cache: 'no-store',
-
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
-        });
-
-        if (response.status !== 200 && response.status !== 503) {
-          throw new Error('Unexpected health response');
-        }
-
-        const result: SystemHealthResult = await response.json();
-
-        if (!controller.signal.aborted) {
-          setHealth(result);
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setHealth({
-            status: 'request-failed',
-          });
-        }
-      }
-    }
-
-    void checkHealth();
-
-    return () => {
-      controller.abort();
-    };
-  }, [requestId]);
-
-  const checking = health.status === 'checking';
-
-  const components =
-    'components' in health
-      ? health.components
-      : {
-          application: unknownHealth,
-          database: unknownHealth,
-        };
-
-  const values = Object.values(components);
-
-  const operational = values.filter((component) => component.status === 'operational').length;
-
-  const unavailable = values.filter((component) => component.status === 'unavailable').length;
-
-  const unknown = values.filter((component) => component.status === 'unknown').length;
-
-  function refresh() {
-    setHealth({ status: 'checking' });
-
-    setRequestId((previous) => previous + 1);
-  }
-
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <MetricCard label="Components" value={2} />
-
-        <MetricCard label="Operational" value={operational} />
-
-        <MetricCard label="Unavailable" value={unavailable} />
-
-        <MetricCard label={checking ? 'Checking' : 'Unknown'} value={unknown} />
-      </div>
-
-      <ComponentCard
-        name="Identity Service"
-        description="NestJS · Application liveness"
-        kind="application"
-        health={components.application}
-        checking={checking}
-      />
-
-      <ComponentCard
-        name="PostgreSQL"
-        description="Prisma · Database readiness"
-        kind="database"
-        health={components.database}
-        checking={checking}
-      />
-
-      {health.status === 'request-failed' && (
-        <p role="alert" className="rounded-xl bg-danger-soft p-4 text-sm text-danger">
-          Unable to contact the diagnostic endpoint. Component availability could not be determined.
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5 shadow-card">
+      <header
+        className="
+          flex flex-col gap-4
+          sm:flex-row sm:items-center
+          sm:justify-between
+        "
+      >
         <div>
-          <p className="text-sm font-semibold text-heading">Last checked</p>
+          <div
+            className="
+              mb-2 text-xs font-semibold uppercase
+              tracking-wider text-primary
+            "
+          >
+            Engineering workspace
+          </div>
 
-          <p className="mt-1 text-xs text-muted">
-            {'checkedAt' in health ? new Date(health.checkedAt).toLocaleString() : 'Not available'}
-          </p>
+          <h1
+            className="
+              text-2xl font-bold tracking-tight
+              text-heading sm:text-3xl
+            "
+          >
+            System diagnostics
+          </h1>
+
+          <p className="mt-2 text-sm text-muted">Monitor identity and infrastructure health.</p>
         </div>
 
         <button
           type="button"
-          onClick={refresh}
-          disabled={checking}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={loading}
+          onClick={() => void refresh()}
+          className="
+            inline-flex items-center justify-center
+            gap-2 rounded-xl border border-line
+            bg-surface px-4 py-2.5 text-sm
+            font-medium text-heading
+            hover:bg-surface-muted
+            disabled:cursor-not-allowed
+            disabled:opacity-50
+          "
         >
-          <RefreshCw size={16} className={checking ? 'motion-safe:animate-spin' : ''} />
+          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
 
-          {checking ? 'Checking services...' : 'Refresh status'}
+          {loading ? 'Refreshing...' : 'Refresh'}
         </button>
+      </header>
+
+      {error && (
+        <div
+          role="alert"
+          className="
+            rounded-xl border border-line
+            bg-warning-soft p-4 text-sm text-warning
+          "
+        >
+          {error}
+
+          {data && (
+            <span className="mt-1 block">
+              Displaying last known results. Current status is unconfirmed.
+            </span>
+          )}
+        </div>
+      )}
+
+      <div
+        className="
+          flex flex-wrap items-center
+          justify-between gap-4 rounded-2xl
+          border border-line bg-surface p-5
+        "
+      >
+        <div className="flex items-center gap-3">
+          <Activity
+            size={24}
+            className={
+              error
+                ? 'text-warning'
+                : overallStatus === 'operational'
+                  ? 'text-success'
+                  : 'text-muted'
+            }
+            aria-hidden="true"
+          />
+
+          <div>
+            <p role="status" className="font-semibold text-heading">
+              {error ? 'Current health unconfirmed' : overallLabel}
+            </p>
+
+            <p className="mt-1 text-xs text-muted">
+              {data
+                ? `Last checked: ${new Date(data.checkedAt).toLocaleTimeString()}`
+                : 'Waiting for first response'}
+            </p>
+          </div>
+        </div>
+
+        <label
+          className="
+            flex cursor-pointer items-center
+            gap-2 text-sm text-body
+          "
+        >
+          <input
+            type="checkbox"
+            checked={autoRefresh}
+            onChange={(event) => setAutoRefresh(event.target.checked)}
+            className="size-4 accent-primary"
+          />
+          Auto-refresh (15s)
+        </label>
       </div>
-    </div>
+
+      <div
+        className="
+          grid grid-cols-1 gap-4
+          sm:grid-cols-2 lg:grid-cols-3
+        "
+      >
+        <HealthCard title="Identity API" icon={Server} health={data?.components.application} />
+
+        <HealthCard title="PostgreSQL" icon={Database} health={data?.components.database} />
+
+        <HealthCard title="Redis" icon={Layers} health={data?.components.redis} />
+      </div>
+
+      <footer
+        className="
+          rounded-xl border border-line
+          bg-surface-muted p-4 text-xs
+          leading-relaxed text-muted
+        "
+      >
+        Development diagnostics only. Dependency health does not guarantee that every business
+        operation is available.
+      </footer>
+    </section>
   );
 }
+
+export default ServiceStatus;
