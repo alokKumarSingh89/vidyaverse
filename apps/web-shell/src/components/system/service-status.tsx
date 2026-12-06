@@ -3,8 +3,10 @@
 import { Activity, AlertCircle, CheckCircle2, Database, RefreshCw, Server } from 'lucide-react';
 
 import { useEffect, useState } from 'react';
-
-import type { ComponentHealth, SystemHealthResult } from '@/lib/server/identity-client';
+import type {
+  ComponentHealth,
+  IdentitySystemHealth as SystemHealthResult,
+} from '@/lib/server/identity-health.types';
 
 type HealthState = { status: 'checking' } | { status: 'request-failed' } | SystemHealthResult;
 
