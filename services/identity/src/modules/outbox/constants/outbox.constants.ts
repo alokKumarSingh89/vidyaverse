@@ -4,7 +4,12 @@ export const OUTBOX_EVENT_TYPE = {
 
 export const OUTBOX_POLICY = {
   maximumAttempts: 5,
+
   leaseDurationMs: 120_000,
+
+  heartbeatIntervalMs: 30_000,
+
   initialRetryDelayMs: 5_000,
+
   maximumRetryDelayMs: 300_000,
 } as const;
