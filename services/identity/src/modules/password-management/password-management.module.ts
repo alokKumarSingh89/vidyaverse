@@ -10,13 +10,15 @@ import { PasswordManagementController } from './controllers/password-management.
 
 import { ChangePasswordService } from './services/change-password.service.js';
 
+import { PasswordResetTokenService } from './services/password-reset-token.service.js';
+
 @Module({
   imports: [DatabaseModule, PasswordModule, RateLimitModule],
 
   controllers: [PasswordManagementController],
 
-  providers: [ChangePasswordService],
+  providers: [ChangePasswordService, PasswordResetTokenService],
 
-  exports: [ChangePasswordService],
+  exports: [ChangePasswordService, PasswordResetTokenService],
 })
 export class PasswordManagementModule {}
