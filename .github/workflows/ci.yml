@@ -374,6 +374,7 @@ jobs:
       - name: Run database and Redis integration tests
         env:
           NODE_OPTIONS: '--trace-warnings --unhandled-rejections=strict'
+          ALLOW_TEST_OUTBOX_RESET: 'true'
         run: |
           pnpm --filter @vidyaverse/identity test:integration --reporter=verbose
 
