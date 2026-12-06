@@ -1,32 +1,30 @@
 import { Module } from '@nestjs/common';
-
 import { ConfigModule } from '@nestjs/config';
 
 import { validateEnvironment } from './config/env.validation.js';
 
 import { AuthModule } from './modules/auth/auth.module.js';
-
 import { DatabaseModule } from './modules/database/database.module.js';
-
 import { HealthModule } from './modules/health/health.module.js';
 import { SessionModule } from './modules/session/session.module.js';
+
+import { GlobalAuthenticationModule } from './modules/authentication/global-authentication.module.js';
+import { ProfileModule } from './modules/profile/profile.module.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-
       cache: true,
-
       validate: validateEnvironment,
     }),
 
     DatabaseModule,
-
     HealthModule,
-
     AuthModule,
     SessionModule,
+    GlobalAuthenticationModule,
+    ProfileModule,
   ],
 })
 export class AppModule {}

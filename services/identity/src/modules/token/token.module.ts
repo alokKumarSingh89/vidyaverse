@@ -6,6 +6,8 @@ import { JwksController } from './controllers/jwks.controller.js';
 
 import { PemSigningKeyProvider } from './providers/pem-signing-key.provider.js';
 
+import { TestSigningKeyProvider } from './providers/test-signing-key.provider.js';
+
 import {
   SIGNING_KEY_PROVIDER,
   type SigningKeyProvider,
@@ -20,8 +22,6 @@ import {
   type AccessTokenOptions,
 } from './types/access-token.types.js';
 
-import { validateAccessTokenOptions } from './utils/access-token-claims.util.js';
-
 @Module({
   imports: [ConfigModule],
 
@@ -34,23 +34,20 @@ import { validateAccessTokenOptions } from './utils/access-token-claims.util.js'
       inject: [ConfigService],
 
       useFactory: (config: ConfigService): SigningKeyProvider => {
-        const environment = config.get<string>('NODE_ENV');
+        const nodeEnv = config.getOrThrow<string>('NODE_ENV');
 
-        if (environment !== 'development' && environment !== 'test') {
-          throw new Error(
-            'Signing key provider is not configured for this environment',
-          );
+        if (nodeEnv === 'test' && process.env.NODE_ENV === 'test') {
+          return new TestSigningKeyProvider();
         }
 
-        const privateKeyPath = config.getOrThrow<string>(
-          'JWT_PRIVATE_KEY_PATH',
-        );
-
-        const publicKeyPath = config.get<string>('JWT_PUBLIC_KEY_PATH');
+        if (nodeEnv !== 'development') {
+          throw new Error('Production signing-key provider is not configured');
+        }
 
         return new PemSigningKeyProvider({
-          privateKeyPath,
-          publicKeyPath,
+          privateKeyPath: config.getOrThrow<string>('JWT_PRIVATE_KEY_PATH'),
+
+          publicKeyPath: config.get<string>('JWT_PUBLIC_KEY_PATH'),
         });
       },
     },
@@ -60,13 +57,11 @@ import { validateAccessTokenOptions } from './utils/access-token-claims.util.js'
 
       inject: [ConfigService],
 
-      useFactory: (config: ConfigService): AccessTokenOptions => {
-        return validateAccessTokenOptions({
-          issuer: config.getOrThrow<string>('JWT_ISSUER'),
+      useFactory: (config: ConfigService): AccessTokenOptions => ({
+        issuer: config.getOrThrow<string>('JWT_ISSUER'),
 
-          audience: config.getOrThrow<string>('JWT_AUDIENCE'),
-        });
-      },
+        audience: config.getOrThrow<string>('JWT_AUDIENCE'),
+      }),
     },
 
     AccessTokenService,
