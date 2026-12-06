@@ -31,3 +31,9 @@ export interface SessionRevocationResult {
 export interface DeviceRevocationResult extends SessionRevocationResult {
   deviceRevoked: boolean;
 }
+
+export type RenewSessionInput = ValidateSessionInput;
+
+export interface SessionExpirationResult {
+  expiredSessions: number;
+}

@@ -13,3 +13,11 @@ export const SESSION_POLICY = {
 
   absoluteTimeoutMs: 30 * DAY_MS,
 } as const;
+
+export const SESSION_EXPIRATION_POLICY = {
+  defaultBatchSize: 100,
+
+  maximumBatchSize: 1_000,
+
+  suggestedIntervalMs: 60 * SECOND_MS,
+} as const;
