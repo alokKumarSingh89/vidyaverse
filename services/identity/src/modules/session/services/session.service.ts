@@ -24,6 +24,10 @@ interface LockedUser {
   emailVerifiedAt: Date | null;
 }
 
+interface DatabaseTime {
+  now: Date;
+}
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -60,43 +64,47 @@ export class SessionService {
     input: ValidateSessionInput,
   ): Promise<Session | null> {
     if (
+      typeof input.userId !== 'string' ||
+      typeof input.sessionId !== 'string' ||
       !UUID_PATTERN.test(input.userId) ||
       !UUID_PATTERN.test(input.sessionId)
     ) {
       return null;
     }
 
-    const now = new Date();
+    const sessions = await this.prisma.$queryRaw<Session[]>`
+      SELECT
+        s.id,
+        s.user_id AS "userId",
+        s.device_id AS "deviceId",
+        s.status,
+        s.authenticated_at AS "authenticatedAt",
+        s.last_activity_at AS "lastActivityAt",
+        s.expires_at AS "expiresAt",
+        s.absolute_expires_at AS "absoluteExpiresAt",
+        s.revoked_at AS "revokedAt",
+        s.revocation_reason AS "revocationReason",
+        s.created_at AS "createdAt",
+        s.updated_at AS "updatedAt"
+      FROM sessions s
+      INNER JOIN users u
+        ON u.id = s.user_id
+      INNER JOIN devices d
+        ON d.id = s.device_id
+        AND d.user_id = s.user_id
+      WHERE s.id = ${input.sessionId}::uuid
+        AND s.user_id = ${input.userId}::uuid
+        AND s.status = 'ACTIVE'
+        AND s.revoked_at IS NULL
+        AND s.expires_at > statement_timestamp()
+        AND s.absolute_expires_at > statement_timestamp()
+        AND u.status = 'ACTIVE'
+        AND u.email_verified_at IS NOT NULL
+        AND d.revoked_at IS NULL
+      LIMIT 1
+    `;
 
-    return this.prisma.session.findFirst({
-      where: {
-        id: input.sessionId,
-        userId: input.userId,
-
-        status: SessionStatus.ACTIVE,
-
-        revokedAt: null,
-
-        expiresAt: {
-          gt: now,
-        },
-
-        absoluteExpiresAt: {
-          gt: now,
-        },
-
-        user: {
-          status: UserStatus.ACTIVE,
-          emailVerifiedAt: {
-            not: null,
-          },
-        },
-
-        device: {
-          revokedAt: null,
-        },
-      },
-    });
+    return sessions[0] ?? null;
   }
 
   async requireActiveSession(input: ValidateSessionInput): Promise<Session> {
@@ -118,7 +126,15 @@ export class SessionService {
 
     const device = await this.devices.registerOrRecognize(input, transaction);
 
-    const now = new Date();
+    const rows = await transaction.$queryRaw<DatabaseTime[]>`
+        SELECT clock_timestamp() AS now
+      `;
+
+    const now = rows[0]?.now;
+
+    if (!now) {
+      throw new Error('Unable to determine database time');
+    }
 
     const expiration = createSessionExpiration(now);
 
@@ -144,14 +160,14 @@ export class SessionService {
     transaction: Prisma.TransactionClient,
   ): Promise<void> {
     const users = await transaction.$queryRaw<LockedUser[]>`
-      SELECT
-        id,
-        status,
-        email_verified_at AS "emailVerifiedAt"
-      FROM users
-      WHERE id = ${userId}::uuid
-      FOR UPDATE
-    `;
+        SELECT
+          id,
+          status,
+          email_verified_at AS "emailVerifiedAt"
+        FROM users
+        WHERE id = ${userId}::uuid
+        FOR UPDATE
+      `;
 
     const user = users[0];
 

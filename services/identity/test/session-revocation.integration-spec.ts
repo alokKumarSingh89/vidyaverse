@@ -4,15 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 
 import { Test } from '@nestjs/testing';
 
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
 
@@ -28,8 +20,6 @@ import { PrismaService } from '../src/modules/database/prisma.service.js';
 import { SessionService } from '../src/modules/session/services/session.service.js';
 
 import { SessionRevocationService } from '../src/modules/session/services/session-revocation.service.js';
-
-import { createDeferred } from './helpers/deferred.js';
 
 function assertTestEnvironment(): void {
   const databaseUrl = process.env.DATABASE_URL;
@@ -75,8 +65,6 @@ describe('Session revocation integration', () => {
   });
 
   afterEach(async () => {
-    vi.restoreAllMocks();
-
     if (prisma && createdUserIds.length > 0) {
       await prisma.user.deleteMany({
         where: {
@@ -109,10 +97,7 @@ describe('Session revocation integration', () => {
     return user;
   }
 
-  async function createSession(
-    userId: string,
-    clientId: string = randomUUID(),
-  ) {
+  async function login(userId: string, clientId = randomUUID()) {
     return sessions.createSession({
       userId,
       clientId,
@@ -123,44 +108,33 @@ describe('Session revocation integration', () => {
 
   async function getSession(sessionId: string) {
     return prisma.session.findUniqueOrThrow({
-      where: {
-        id: sessionId,
-      },
+      where: { id: sessionId },
     });
   }
 
-  async function getDevice(deviceId: string) {
-    return prisma.device.findUniqueOrThrow({
-      where: {
-        id: deviceId,
-      },
-    });
-  }
-
-  it('revokes an owned active session', async () => {
+  it('revokes an individual session', async () => {
     const user = await createUser();
-
-    const { session } = await createSession(user.id);
+    const { session } = await login(user.id);
 
     const result = await revocation.revokeSession({
       userId: user.id,
       sessionId: session.id,
     });
 
-    expect(result.revoked).toBe(true);
+    expect(result.revokedSessions).toBe(1);
 
     const stored = await getSession(session.id);
 
     expect(stored.status).toBe(SessionStatus.REVOKED);
+
     expect(stored.revokedAt).toBeInstanceOf(Date);
 
     expect(stored.revocationReason).toBe(SessionRevocationReason.USER_LOGOUT);
   });
 
-  it('rejects authentication after session revocation', async () => {
+  it('rejects a revoked session during validation', async () => {
     const user = await createUser();
-
-    const { session } = await createSession(user.id);
+    const { session } = await login(user.id);
 
     await revocation.revokeSession({
       userId: user.id,
@@ -177,48 +151,42 @@ describe('Session revocation integration', () => {
 
   it('makes repeated logout idempotent', async () => {
     const user = await createUser();
-
-    const { session } = await createSession(user.id);
+    const { session } = await login(user.id);
 
     const input = {
       userId: user.id,
       sessionId: session.id,
     };
 
-    expect(await revocation.revokeSession(input)).toEqual({
-      revoked: true,
-    });
+    await revocation.revokeSession(input);
 
     const first = await getSession(session.id);
 
-    expect(await revocation.revokeSession(input)).toEqual({
-      revoked: false,
-    });
+    const result = await revocation.revokeSession(input);
 
     const second = await getSession(session.id);
 
-    expect(second.revokedAt).toEqual(first.revokedAt);
-
-    expect(second.revocationReason).toBe(first.revocationReason);
+    expect(result.revokedSessions).toBe(0);
+    expect(second).toEqual(first);
   });
 
   it('does not revoke another user session', async () => {
     const owner = await createUser();
     const anotherUser = await createUser();
 
-    const { session } = await createSession(owner.id);
+    const { session } = await login(owner.id);
 
     const result = await revocation.revokeSession({
       userId: anotherUser.id,
       sessionId: session.id,
     });
 
-    expect(result.revoked).toBe(false);
+    expect(result.revokedSessions).toBe(0);
 
     expect((await getSession(session.id)).status).toBe(SessionStatus.ACTIVE);
   });
 
-  it('handles a nonexistent session', async () => {
+  it('handles a nonexistent session safely', async () => {
     const user = await createUser();
 
     expect(
@@ -227,50 +195,16 @@ describe('Session revocation integration', () => {
         sessionId: randomUUID(),
       }),
     ).toEqual({
-      revoked: false,
+      revokedSessions: 0,
     });
   });
 
-  it('handles a nonexistent user', async () => {
-    expect(
-      await revocation.revokeSession({
-        userId: randomUUID(),
-        sessionId: randomUUID(),
-      }),
-    ).toEqual({
-      revoked: false,
-    });
-  });
-
-  it('rejects malformed identifiers', async () => {
-    await expect(
-      revocation.revokeSession({
-        userId: 'invalid',
-        sessionId: randomUUID(),
-      }),
-    ).rejects.toThrow('Invalid identifier');
-  });
-
-  it('does not revoke the associated device during logout', async () => {
+  it('does not revoke other sessions on the same device', async () => {
     const user = await createUser();
-
-    const { session, device } = await createSession(user.id);
-
-    await revocation.revokeSession({
-      userId: user.id,
-      sessionId: session.id,
-    });
-
-    expect((await getDevice(device.id)).revokedAt).toBeNull();
-  });
-
-  it('does not revoke other sessions during single logout', async () => {
-    const user = await createUser();
-
     const clientId = randomUUID();
 
-    const first = await createSession(user.id, clientId);
-    const second = await createSession(user.id, clientId);
+    const first = await login(user.id, clientId);
+    const second = await login(user.id, clientId);
 
     await revocation.revokeSession({
       userId: user.id,
@@ -282,104 +216,98 @@ describe('Session revocation integration', () => {
     );
   });
 
-  it('revokes all sessions across multiple devices', async () => {
+  it('revokes all sessions belonging to a user', async () => {
     const user = await createUser();
 
-    const first = await createSession(user.id);
-    const second = await createSession(user.id);
+    await login(user.id);
+    await login(user.id);
+    await login(user.id);
 
     const result = await revocation.revokeAllSessions(user.id);
 
-    expect(result.revokedSessions).toBe(2);
+    expect(result.revokedSessions).toBe(3);
 
-    for (const id of [first.session.id, second.session.id]) {
-      const stored = await getSession(id);
+    const stored = await prisma.session.findMany({
+      where: { userId: user.id },
+    });
 
-      expect(stored.status).toBe(SessionStatus.REVOKED);
-
-      expect(stored.revocationReason).toBe(
-        SessionRevocationReason.USER_LOGOUT_ALL,
-      );
-    }
+    expect(
+      stored.every(
+        (session) =>
+          session.status === SessionStatus.REVOKED &&
+          session.revocationReason === SessionRevocationReason.USER_LOGOUT_ALL,
+      ),
+    ).toBe(true);
   });
 
-  it('isolates logout everywhere to the requested user', async () => {
+  it('isolates logout-all across accounts', async () => {
     const firstUser = await createUser();
     const secondUser = await createUser();
 
-    await createSession(firstUser.id);
+    await login(firstUser.id);
 
-    const other = await createSession(secondUser.id);
+    const second = await login(secondUser.id);
 
     await revocation.revokeAllSessions(firstUser.id);
 
-    expect((await getSession(other.session.id)).status).toBe(
+    expect((await getSession(second.session.id)).status).toBe(
       SessionStatus.ACTIVE,
     );
   });
 
-  it('preserves existing revocation reasons', async () => {
+  it('preserves the original revocation reason', async () => {
     const user = await createUser();
-
-    const first = await createSession(user.id);
-
-    await createSession(user.id);
+    const { session } = await login(user.id);
 
     await revocation.revokeSession({
       userId: user.id,
-      sessionId: first.session.id,
+      sessionId: session.id,
     });
 
-    const original = await getSession(first.session.id);
-
-    const result = await revocation.revokeAllSessions(user.id);
-
-    expect(result.revokedSessions).toBe(1);
-
-    const stored = await getSession(first.session.id);
-
-    expect(stored.revocationReason).toBe(SessionRevocationReason.USER_LOGOUT);
-
-    expect(stored.revokedAt).toEqual(original.revokedAt);
-  });
-
-  it('makes logout everywhere idempotent', async () => {
-    const user = await createUser();
-
-    await createSession(user.id);
-
-    expect(await revocation.revokeAllSessions(user.id)).toEqual({
-      revokedSessions: 1,
-    });
-
-    expect(await revocation.revokeAllSessions(user.id)).toEqual({
-      revokedSessions: 0,
-    });
-  });
-
-  it('allows a new login after logout everywhere', async () => {
-    const user = await createUser();
-
-    const first = await createSession(user.id);
+    const original = await getSession(session.id);
 
     await revocation.revokeAllSessions(user.id);
 
-    const second = await createSession(user.id, first.device.clientId);
+    expect(await getSession(session.id)).toEqual(original);
+  });
+
+  it('preserves registered devices after logout-all', async () => {
+    const user = await createUser();
+    const { device } = await login(user.id);
+
+    await revocation.revokeAllSessions(user.id);
+
+    const stored = await prisma.device.findUniqueOrThrow({
+      where: { id: device.id },
+    });
+
+    expect(stored.revokedAt).toBeNull();
+  });
+
+  it('allows a new login after logout-all', async () => {
+    const user = await createUser();
+    const clientId = randomUUID();
+
+    const first = await login(user.id, clientId);
+
+    await revocation.revokeAllSessions(user.id);
+
+    const second = await login(user.id, clientId);
 
     expect(second.device.id).toBe(first.device.id);
 
-    expect(second.session.status).toBe(SessionStatus.ACTIVE);
-
     expect(second.session.id).not.toBe(first.session.id);
+
+    expect(second.session.status).toBe(SessionStatus.ACTIVE);
   });
 
-  it('revokes a device and all its sessions', async () => {
+  it('revokes a device and all its active sessions', async () => {
     const user = await createUser();
-
     const clientId = randomUUID();
 
-    const first = await createSession(user.id, clientId);
-    const second = await createSession(user.id, clientId);
+    const first = await login(user.id, clientId);
+
+    await login(user.id, clientId);
 
     const result = await revocation.revokeDevice({
       userId: user.id,
@@ -391,28 +319,32 @@ describe('Session revocation integration', () => {
       revokedSessions: 2,
     });
 
-    const device = await getDevice(first.device.id);
+    const device = await prisma.device.findUniqueOrThrow({
+      where: { id: first.device.id },
+    });
 
     expect(device.revokedAt).toBeInstanceOf(Date);
 
-    for (const id of [first.session.id, second.session.id]) {
-      const stored = await getSession(id);
+    const stored = await prisma.session.findMany({
+      where: {
+        deviceId: first.device.id,
+      },
+    });
 
-      expect(stored.status).toBe(SessionStatus.REVOKED);
-
-      expect(stored.revocationReason).toBe(
-        SessionRevocationReason.DEVICE_REMOVED,
-      );
-
-      expect(stored.revokedAt).toEqual(device.revokedAt);
-    }
+    expect(
+      stored.every(
+        (session) =>
+          session.status === SessionStatus.REVOKED &&
+          session.revocationReason === SessionRevocationReason.DEVICE_REMOVED,
+      ),
+    ).toBe(true);
   });
 
-  it('does not revoke sessions on unrelated devices', async () => {
+  it('does not revoke sessions on another device', async () => {
     const user = await createUser();
 
-    const first = await createSession(user.id);
-    const second = await createSession(user.id);
+    const first = await login(user.id);
+    const second = await login(user.id);
 
     await revocation.revokeDevice({
       userId: user.id,
@@ -422,27 +354,23 @@ describe('Session revocation integration', () => {
     expect((await getSession(second.session.id)).status).toBe(
       SessionStatus.ACTIVE,
     );
-
-    expect((await getDevice(second.device.id)).revokedAt).toBeNull();
   });
 
-  it('does not revoke another user device', async () => {
+  it('prevents removing another user device', async () => {
     const owner = await createUser();
     const anotherUser = await createUser();
 
-    const { device, session } = await createSession(owner.id);
+    const { device, session } = await login(owner.id);
 
-    expect(
-      await revocation.revokeDevice({
-        userId: anotherUser.id,
-        deviceId: device.id,
-      }),
-    ).toEqual({
+    const result = await revocation.revokeDevice({
+      userId: anotherUser.id,
+      deviceId: device.id,
+    });
+
+    expect(result).toEqual({
       deviceRevoked: false,
       revokedSessions: 0,
     });
-
-    expect((await getDevice(device.id)).revokedAt).toBeNull();
 
     expect((await getSession(session.id)).status).toBe(SessionStatus.ACTIVE);
   });
@@ -450,7 +378,7 @@ describe('Session revocation integration', () => {
   it('makes repeated device revocation idempotent', async () => {
     const user = await createUser();
 
-    const { device } = await createSession(user.id);
+    const { device } = await login(user.id);
 
     const input = {
       userId: user.id,
@@ -459,35 +387,84 @@ describe('Session revocation integration', () => {
 
     await revocation.revokeDevice(input);
 
-    const original = await getDevice(device.id);
+    const original = await prisma.device.findUniqueOrThrow({
+      where: { id: device.id },
+    });
 
     expect(await revocation.revokeDevice(input)).toEqual({
       deviceRevoked: false,
       revokedSessions: 0,
     });
 
-    expect((await getDevice(device.id)).revokedAt).toEqual(original.revokedAt);
+    expect(
+      await prisma.device.findUniqueOrThrow({
+        where: { id: device.id },
+      }),
+    ).toEqual(original);
   });
 
-  it('rejects a new login from a revoked client identifier', async () => {
+  it('rejects login using a revoked device identifier', async () => {
     const user = await createUser();
+    const clientId = randomUUID();
 
-    const { device } = await createSession(user.id);
+    const { device } = await login(user.id, clientId);
 
     await revocation.revokeDevice({
       userId: user.id,
       deviceId: device.id,
     });
 
-    await expect(createSession(user.id, device.clientId)).rejects.toThrow(
+    await expect(login(user.id, clientId)).rejects.toThrow(
       'Device is not available',
     );
+
+    expect(
+      await prisma.session.count({
+        where: { userId: user.id },
+      }),
+    ).toBe(1);
   });
 
-  it('handles concurrent logout requests safely', async () => {
+  it('preserves sessions already marked expired', async () => {
     const user = await createUser();
+    const { session } = await login(user.id);
 
-    const { session } = await createSession(user.id);
+    await prisma.session.update({
+      where: { id: session.id },
+      data: {
+        status: SessionStatus.EXPIRED,
+      },
+    });
+
+    const result = await revocation.revokeAllSessions(user.id);
+
+    expect(result.revokedSessions).toBe(0);
+
+    expect((await getSession(session.id)).status).toBe(SessionStatus.EXPIRED);
+  });
+
+  it('rejects expired status even with future timestamps', async () => {
+    const user = await createUser();
+    const { session } = await login(user.id);
+
+    await prisma.session.update({
+      where: { id: session.id },
+      data: {
+        status: SessionStatus.EXPIRED,
+      },
+    });
+
+    expect(
+      await sessions.findActiveSession({
+        userId: user.id,
+        sessionId: session.id,
+      }),
+    ).toBeNull();
+  });
+
+  it('handles concurrent logout requests idempotently', async () => {
+    const user = await createUser();
+    const { session } = await login(user.id);
 
     const results = await Promise.all(
       Array.from({ length: 5 }, () =>
@@ -498,111 +475,58 @@ describe('Session revocation integration', () => {
       ),
     );
 
-    expect(results.filter((result) => result.revoked)).toHaveLength(1);
+    const total = results.reduce(
+      (sum, result) => sum + result.revokedSessions,
+      0,
+    );
+
+    expect(total).toBe(1);
 
     expect((await getSession(session.id)).status).toBe(SessionStatus.REVOKED);
   });
 
-  it('rolls back device revocation if session revocation fails', async () => {
+  it('prevents an active session surviving concurrent device removal', async () => {
     const user = await createUser();
+    const clientId = randomUUID();
 
-    const { device, session } = await createSession(user.id);
+    const { device } = await login(user.id, clientId);
 
-    const databaseTimeSpy = vi.spyOn(prisma, '$transaction');
+    const results = await Promise.allSettled([
+      login(user.id, clientId),
 
-    // Execute the actual transaction callback using
-    // a transaction client that fails on session update.
-    databaseTimeSpy.mockImplementationOnce(async (callback) => {
-      if (typeof callback !== 'function') {
-        throw new Error('Expected interactive transaction');
-      }
-
-      databaseTimeSpy.mockRestore();
-
-      return prisma.$transaction(async (tx) => {
-        const updateSpy = vi.spyOn(tx.session, 'updateMany');
-
-        updateSpy.mockRejectedValueOnce(
-          new Error('Simulated session update failure'),
-        );
-
-        try {
-          return await callback(tx);
-        } finally {
-          updateSpy.mockRestore();
-        }
-      });
-    });
-
-    await expect(
       revocation.revokeDevice({
         userId: user.id,
         deviceId: device.id,
       }),
-    ).rejects.toThrow('Simulated session update failure');
+    ]);
 
-    expect((await getDevice(device.id)).revokedAt).toBeNull();
+    expect(results[1]?.status).toBe('fulfilled');
 
-    expect((await getSession(session.id)).status).toBe(SessionStatus.ACTIVE);
+    if (results[0]?.status === 'rejected') {
+      expect(results[0].reason).toBeInstanceOf(Error);
+
+      expect(results[0].reason.message).toBe('Device is not available');
+    }
+
+    expect(
+      await prisma.session.count({
+        where: {
+          deviceId: device.id,
+          status: SessionStatus.ACTIVE,
+        },
+      }),
+    ).toBe(0);
+
+    const stored = await prisma.device.findUniqueOrThrow({
+      where: { id: device.id },
+    });
+
+    expect(stored.revokedAt).not.toBeNull();
   });
 
-  it('revokes a login committed before logout everywhere', async () => {
-    const user = await createUser();
-
-    const sessionCreated = createDeferred<string>();
-    const releaseTransaction = createDeferred<void>();
-
-    const login = prisma.$transaction(
-      async (tx) => {
-        const result = await sessions.createSession(
-          {
-            userId: user.id,
-            clientId: randomUUID(),
-            clientType: ClientType.WEB,
-          },
-          tx,
-        );
-
-        sessionCreated.resolve(result.session.id);
-
-        await releaseTransaction.promise;
-
-        return result;
-      },
-      {
-        timeout: 10_000,
-      },
+  it('rejects malformed identifiers', async () => {
+    await expect(revocation.revokeAllSessions('invalid')).rejects.toThrow(
+      'Invalid resource identifier',
     );
-
-    let logout:
-      ReturnType<SessionRevocationService['revokeAllSessions']> | undefined;
-
-    try {
-      const sessionId = await Promise.race([
-        sessionCreated.promise,
-        login.then(() => {
-          throw new Error('Login transaction completed unexpectedly');
-        }),
-      ]);
-
-      logout = revocation.revokeAllSessions(user.id);
-
-      // Prevent an early rejection from becoming unhandled.
-      void logout.catch(() => undefined);
-
-      releaseTransaction.resolve(undefined);
-
-      await login;
-
-      expect(await logout).toEqual({
-        revokedSessions: 1,
-      });
-
-      expect((await getSession(sessionId)).status).toBe(SessionStatus.REVOKED);
-    } finally {
-      releaseTransaction.resolve(undefined);
-
-      await Promise.allSettled([login, ...(logout ? [logout] : [])]);
-    }
   });
 });

@@ -2,23 +2,23 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import type { Prisma } from '../../../generated/prisma/client.js';
 
-import {
-  SessionRevocationReason,
-  SessionStatus,
-} from '../../../generated/prisma/enums.js';
+import { SessionRevocationReason } from '../../../generated/prisma/enums.js';
 
 import { PrismaService } from '../../database/prisma.service.js';
 
 import type {
-  BulkSessionRevocationResult,
   DeviceRevocationResult,
   RevokeDeviceInput,
   RevokeSessionInput,
   SessionRevocationResult,
-} from '../types/session-revocation.types.js';
+} from '../types/session.types.js';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface LockedIdentifier {
+  id: string;
+}
 
 @Injectable()
 export class SessionRevocationService {
@@ -37,34 +37,29 @@ export class SessionRevocationService {
       const userExists = await this.lockUser(input.userId, tx);
 
       if (!userExists) {
-        return { revoked: false };
+        return { revokedSessions: 0 };
       }
 
-      const now = await this.getDatabaseTime(tx);
+      const revokedSessions = await tx.$executeRaw`
+        UPDATE sessions
+        SET
+          status = 'REVOKED',
+          revoked_at = clock_timestamp(),
+          revocation_reason =
+            ${SessionRevocationReason.USER_LOGOUT}
+              ::"SessionRevocationReason",
+          updated_at = clock_timestamp()
+        WHERE id = ${input.sessionId}::uuid
+          AND user_id = ${input.userId}::uuid
+          AND status = 'ACTIVE'
+          AND revoked_at IS NULL
+      `;
 
-      const result = await tx.session.updateMany({
-        where: {
-          id: input.sessionId,
-          userId: input.userId,
-          status: SessionStatus.ACTIVE,
-          revokedAt: null,
-        },
-        data: {
-          status: SessionStatus.REVOKED,
-          revokedAt: now,
-          revocationReason: SessionRevocationReason.USER_LOGOUT,
-        },
-      });
-
-      return {
-        revoked: result.count === 1,
-      };
+      return { revokedSessions };
     });
   }
 
-  async revokeAllSessions(
-    userId: string,
-  ): Promise<BulkSessionRevocationResult> {
+  async revokeAllSessions(userId: string): Promise<SessionRevocationResult> {
     this.assertIdentifier(userId);
 
     return this.prisma.$transaction(async (tx) => {
@@ -74,24 +69,21 @@ export class SessionRevocationService {
         return { revokedSessions: 0 };
       }
 
-      const now = await this.getDatabaseTime(tx);
+      const revokedSessions = await tx.$executeRaw`
+        UPDATE sessions
+        SET
+          status = 'REVOKED',
+          revoked_at = clock_timestamp(),
+          revocation_reason =
+            ${SessionRevocationReason.USER_LOGOUT_ALL}
+              ::"SessionRevocationReason",
+          updated_at = clock_timestamp()
+        WHERE user_id = ${userId}::uuid
+          AND status = 'ACTIVE'
+          AND revoked_at IS NULL
+      `;
 
-      const result = await tx.session.updateMany({
-        where: {
-          userId,
-          status: SessionStatus.ACTIVE,
-          revokedAt: null,
-        },
-        data: {
-          status: SessionStatus.REVOKED,
-          revokedAt: now,
-          revocationReason: SessionRevocationReason.USER_LOGOUT_ALL,
-        },
-      });
-
-      return {
-        revokedSessions: result.count,
-      };
+      return { revokedSessions };
     });
   }
 
@@ -111,88 +103,70 @@ export class SessionRevocationService {
         };
       }
 
-      const devices = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT id
-        FROM devices
-        WHERE id = ${input.deviceId}::uuid
-          AND user_id = ${input.userId}::uuid
-        FOR UPDATE
-      `;
+      const devices = await tx.$queryRaw<LockedIdentifier[]>`
+          SELECT id
+          FROM devices
+          WHERE id = ${input.deviceId}::uuid
+            AND user_id = ${input.userId}::uuid
+          FOR UPDATE
+        `;
 
-      if (devices.length === 0) {
+      if (!devices[0]) {
         return {
           deviceRevoked: false,
           revokedSessions: 0,
         };
       }
 
-      const now = await this.getDatabaseTime(tx);
+      const updatedDevices = await tx.$executeRaw`
+        UPDATE devices
+        SET
+          revoked_at = clock_timestamp(),
+          updated_at = clock_timestamp()
+        WHERE id = ${input.deviceId}::uuid
+          AND user_id = ${input.userId}::uuid
+          AND revoked_at IS NULL
+      `;
 
-      const deviceResult = await tx.device.updateMany({
-        where: {
-          id: input.deviceId,
-          userId: input.userId,
-          revokedAt: null,
-        },
-        data: {
-          revokedAt: now,
-        },
-      });
-
-      const sessionResult = await tx.session.updateMany({
-        where: {
-          userId: input.userId,
-          deviceId: input.deviceId,
-          status: SessionStatus.ACTIVE,
-          revokedAt: null,
-        },
-        data: {
-          status: SessionStatus.REVOKED,
-          revokedAt: now,
-          revocationReason: SessionRevocationReason.DEVICE_REMOVED,
-        },
-      });
+      const revokedSessions = await tx.$executeRaw`
+        UPDATE sessions
+        SET
+          status = 'REVOKED',
+          revoked_at = clock_timestamp(),
+          revocation_reason =
+            ${SessionRevocationReason.DEVICE_REMOVED}
+              ::"SessionRevocationReason",
+          updated_at = clock_timestamp()
+        WHERE device_id = ${input.deviceId}::uuid
+          AND user_id = ${input.userId}::uuid
+          AND status = 'ACTIVE'
+          AND revoked_at IS NULL
+      `;
 
       return {
-        deviceRevoked: deviceResult.count === 1,
-        revokedSessions: sessionResult.count,
+        deviceRevoked: updatedDevices > 0,
+        revokedSessions,
       };
     });
-  }
-
-  private assertIdentifier(value: string): void {
-    if (typeof value !== 'string' || !UUID_PATTERN.test(value)) {
-      throw new RangeError('Invalid identifier');
-    }
   }
 
   private async lockUser(
     userId: string,
     transaction: Prisma.TransactionClient,
   ): Promise<boolean> {
-    const users = await transaction.$queryRaw<Array<{ id: string }>>`
-      SELECT id
-      FROM users
-      WHERE id = ${userId}::uuid
-      FOR UPDATE
-    `;
+    const users = await transaction.$queryRaw<LockedIdentifier[]>`
+        SELECT id
+        FROM users
+        WHERE id = ${userId}::uuid
+        FOR UPDATE
+      `;
 
-    return users.length === 1;
+    return users.length > 0;
   }
 
-  private async getDatabaseTime(
-    transaction: Prisma.TransactionClient,
-  ): Promise<Date> {
-    const rows = await transaction.$queryRaw<Array<{ now: Date }>>`
-      SELECT clock_timestamp() AS now
-    `;
-
-    const row = rows[0];
-
-    if (!row) {
-      throw new Error('Unable to obtain database timestamp');
+  private assertIdentifier(value: string): void {
+    if (typeof value !== 'string' || !UUID_PATTERN.test(value)) {
+      throw new RangeError('Invalid resource identifier');
     }
-
-    return row.now;
   }
 }

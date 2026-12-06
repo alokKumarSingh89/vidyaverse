@@ -13,3 +13,21 @@ export interface ValidateSessionInput {
   userId: string;
   sessionId: string;
 }
+
+export interface RevokeSessionInput {
+  userId: string;
+  sessionId: string;
+}
+
+export interface RevokeDeviceInput {
+  userId: string;
+  deviceId: string;
+}
+
+export interface SessionRevocationResult {
+  revokedSessions: number;
+}
+
+export interface DeviceRevocationResult extends SessionRevocationResult {
+  deviceRevoked: boolean;
+}
