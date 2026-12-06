@@ -1,3 +1,5 @@
+import 'reflect-metadata';
+
 import { Logger } from '@nestjs/common';
 
 import { NestFactory } from '@nestjs/core';
@@ -29,6 +31,8 @@ async function bootstrap(): Promise<void> {
   process.on('SIGINT', handleTermination);
 
   try {
+    logger.log('SESSION_MAINTENANCE_STARTED');
+
     process.exitCode = await runMaintenance({
       signal: controller.signal,
 
@@ -48,7 +52,7 @@ async function bootstrap(): Promise<void> {
           {
             abortOnError: false,
 
-            logger: false,
+            logger: ['log', 'error', 'warn'],
           },
         );
 
@@ -67,6 +71,13 @@ async function bootstrap(): Promise<void> {
         }
       },
     });
+
+    logger.log(
+      JSON.stringify({
+        event: 'SESSION_MAINTENANCE_EXIT',
+        exitCode: process.exitCode,
+      }),
+    );
   } finally {
     process.off('SIGTERM', handleTermination);
 

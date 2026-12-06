@@ -33,7 +33,11 @@
     "db:seed": "prisma db seed",
     "db:test:migrate": "tsx scripts/migrate-test-db.ts migrate",
     "db:test:status": "tsx scripts/migrate-test-db.ts status",
-    "db:test:seed": "tsx scripts/migrate-test-db.ts seed"
+    "db:test:seed": "tsx scripts/migrate-test-db.ts seed",
+    "maintenance:dev": "tsx src/maintenance.ts",
+    "maintenance:run": "node dist/maintenance.js",
+    "maintenance:refresh-token:dev": "tsx src/refresh-token-maintenance.ts",
+    "maintenance:refresh-token:run": "node dist/refresh-token-maintenance.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
