@@ -31,7 +31,13 @@
     "db:test:deploy": "node --env-file=.env.test ./node_modules/prisma/build/index.js migrate deploy",
     "test:integration": "vitest run --config vitest.config.integration.ts",
     "db:seed": "prisma db seed",
-    "db:test:seed": "node --env-file=.env.test --import tsx prisma/seed.ts"
+    "db:test:migrate": "tsx scripts/migrate-test-db.ts migrate",
+    "db:test:status": "tsx scripts/migrate-test-db.ts status",
+    "db:test:seed": "tsx scripts/migrate-test-db.ts seed",
+    "maintenance:dev": "tsx src/maintenance.ts",
+    "maintenance:run": "node dist/maintenance.js",
+    "maintenance:refresh-token:dev": "tsx src/refresh-token-maintenance.ts",
+    "maintenance:refresh-token:run": "node dist/refresh-token-maintenance.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
