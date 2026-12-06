@@ -9,6 +9,15 @@ import {
   type SigningKeyProvider,
 } from './providers/signing-key.provider.js';
 
+import { AccessTokenService } from './services/access-token.service.js';
+
+import {
+  ACCESS_TOKEN_OPTIONS,
+  type AccessTokenOptions,
+} from './types/access-token.types.js';
+
+import { validateAccessTokenOptions } from './utils/access-token-claims.util.js';
+
 @Module({
   imports: [ConfigModule],
 
@@ -21,10 +30,10 @@ import {
       useFactory: (config: ConfigService): SigningKeyProvider => {
         const environment = config.get<string>('NODE_ENV');
 
-        // Local PEM configuration is not
-        // approved for production deployment.
-        if (environment === 'production') {
-          throw new Error('Production signing key provider is not configured');
+        if (environment !== 'development' && environment !== 'test') {
+          throw new Error(
+            'Signing key provider is not configured for this environment',
+          );
         }
 
         const privateKeyPath = config.getOrThrow<string>(
@@ -39,8 +48,24 @@ import {
         });
       },
     },
+
+    {
+      provide: ACCESS_TOKEN_OPTIONS,
+
+      inject: [ConfigService],
+
+      useFactory: (config: ConfigService): AccessTokenOptions => {
+        return validateAccessTokenOptions({
+          issuer: config.getOrThrow<string>('JWT_ISSUER'),
+
+          audience: config.getOrThrow<string>('JWT_AUDIENCE'),
+        });
+      },
+    },
+
+    AccessTokenService,
   ],
 
-  exports: [SIGNING_KEY_PROVIDER],
+  exports: [AccessTokenService],
 })
 export class TokenModule {}
