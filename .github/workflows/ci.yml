@@ -24,7 +24,9 @@ concurrency:
 jobs:
   quality:
     name: Repository Quality
+
     runs-on: ubuntu-latest
+
     timeout-minutes: 15
 
     steps:
@@ -40,10 +42,10 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version-file: '.node-version'
+          node-version-file: .node-version
           cache: pnpm
 
-      - name: Display tool versions
+      - name: Verify environment
         run: |
           node --version
           pnpm --version
@@ -51,18 +53,20 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Verify formatting
+      - name: Check formatting
         run: pnpm format:check
 
-      - name: Verify workspace
+      - name: Verify workspace configuration
         run: pnpm exec turbo ls
 
-      - name: Check Git whitespace
+      - name: Check whitespace
         run: git diff --check HEAD
 
   secret-scan:
     name: Secret Scanning
+
     runs-on: ubuntu-latest
+
     timeout-minutes: 10
 
     steps:
@@ -76,11 +80,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
 
   dependency-audit:
-    name: Dependency Audit
+    name: Dependency Security Audit
+
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -95,7 +103,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version-file: '.node-version'
+          node-version-file: .node-version
           cache: pnpm
 
       - name: Install dependencies
@@ -103,3 +111,179 @@ jobs:
 
       - name: Audit dependencies
         run: pnpm audit --audit-level high
+
+  application-tests:
+    name: Application Tests and Build
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:17.6-alpine
+
+        env:
+          POSTGRES_DB: identity_test_db
+          POSTGRES_USER: vidyaverse_identity
+          POSTGRES_PASSWORD: ci_test_password
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd "pg_isready -U vidyaverse_identity -d identity_test_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+          --health-start-period 10s
+
+    env:
+      CI: 'true'
+
+      DATABASE_URL: postgresql://vidyaverse_identity:ci_test_password@127.0.0.1:5432/identity_test_db?schema=public
+
+      HOST: 127.0.0.1
+      PORT: 3001
+
+      DATABASE_POOL_MAX: 5
+      DATABASE_POOL_IDLE_TIMEOUT_MS: 1000
+      DATABASE_CONNECTION_TIMEOUT_MS: 5000
+      DATABASE_QUERY_TIMEOUT_MS: 2000
+
+      IDENTITY_SERVICE_URL: http://127.0.0.1:3001
+      IDENTITY_SERVICE_TIMEOUT_MS: 8000
+      WEB_APP_ORIGIN: http://localhost:3000
+
+      NEXT_TELEMETRY_DISABLED: '1'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.0.0
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Verify environment
+        run: |
+          node --version
+          pnpm --version
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify isolated test database
+        run: |
+          node --input-type=module -e '
+            const url = new URL(process.env.DATABASE_URL);
+
+            if (
+              url.hostname !== "127.0.0.1" ||
+              url.pathname !== "/identity_test_db"
+            ) {
+              throw new Error("Unsafe test database configuration");
+            }
+
+            console.log("Isolated test database verified");
+          '
+
+      - name: Configure test environment
+        run: |
+          cat > services/identity/.env.test <<EOF
+          NODE_ENV=test
+          DATABASE_URL=$DATABASE_URL
+          REGISTRATION_ENABLED=true
+          OUTBOX_WORKER_ENABLED=false
+          OUTBOX_ENCRYPTION_KEY=$OUTBOX_ENCRYPTION_KEY
+          EMAIL_VERIFICATION_TTL_MINUTES=30
+          EOF
+      - name: Validate Prisma schema
+        run: pnpm --filter @vidyaverse/identity db:validate
+
+      - name: Generate Prisma Client
+        run: pnpm --filter @vidyaverse/identity db:generate
+
+      - name: Apply database migrations
+        run: pnpm --filter @vidyaverse/identity db:deploy
+
+      - name: Verify migration status
+        run: pnpm --filter @vidyaverse/identity db:status
+
+      - name: Seed authorization data
+        run: pnpm --filter @vidyaverse/identity db:seed
+
+      - name: Verify Argon2 native dependency
+        run: |
+          pnpm --filter @vidyaverse/identity exec node \
+            --input-type=module \
+            -e "import * as argon2 from 'argon2'; if (typeof argon2.hash !== 'function') process.exit(1);"
+
+      - name: Lint applications
+        run: pnpm lint
+
+      - name: Type check applications
+        run: pnpm typecheck
+
+      - name: Run unit and component tests
+        run: pnpm test
+
+      - name: Run database integration tests
+        run: pnpm --filter @vidyaverse/identity test:integration
+
+      - name: Run API E2E tests
+        run: pnpm --filter @vidyaverse/identity test:e2e
+
+      - name: Build applications
+        run: pnpm build
+
+      - name: Clean up test environment
+        if: always()
+        run: rm -f services/identity/.env.test
+
+  ci-status:
+    name: CI Status
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 5
+
+    if: ${{ always() }}
+
+    needs:
+      - quality
+      - secret-scan
+      - dependency-audit
+      - application-tests
+
+    steps:
+      - name: Verify all required jobs
+        env:
+          QUALITY_RESULT: ${{ needs.quality.result }}
+          SECRET_SCAN_RESULT: ${{ needs.secret-scan.result }}
+          DEPENDENCY_AUDIT_RESULT: ${{ needs.dependency-audit.result }}
+          APPLICATION_TESTS_RESULT: ${{ needs.application-tests.result }}
+
+        run: |
+          echo "Repository Quality: $QUALITY_RESULT"
+          echo "Secret Scanning: $SECRET_SCAN_RESULT"
+          echo "Dependency Audit: $DEPENDENCY_AUDIT_RESULT"
+          echo "Application Tests: $APPLICATION_TESTS_RESULT"
+
+          if [[ "$QUALITY_RESULT" != "success" || \
+                "$SECRET_SCAN_RESULT" != "success" || \
+                "$DEPENDENCY_AUDIT_RESULT" != "success" || \
+                "$APPLICATION_TESTS_RESULT" != "success" ]]; then
+            echo "One or more required CI jobs failed."
+            exit 1
+          fi
+
+          echo "All CI checks passed successfully."

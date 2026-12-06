@@ -1,0 +1,39 @@
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+
+import { Inter, Noto_Sans_Devanagari } from 'next/font/google';
+
+import './globals.css';
+
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+const devanagari = Noto_Sans_Devanagari({
+  subsets: ['devanagari'],
+  variable: '--font-devanagari',
+  display: 'swap',
+});
+
+export const metadata: Metadata = {
+  title: {
+    default: 'VidyaVerse — Learn by Experience',
+    template: '%s | VidyaVerse',
+  },
+  description: 'Learn through interactive visualizations, experiments and intelligent practice.',
+  applicationName: 'VidyaVerse',
+};
+
+interface RootLayoutProps {
+  children: ReactNode;
+}
+
+export default function RootLayout({ children }: Readonly<RootLayoutProps>) {
+  return (
+    <html lang="en">
+      <body className={`${inter.variable} ${devanagari.variable}`}>{children}</body>
+    </html>
+  );
+}

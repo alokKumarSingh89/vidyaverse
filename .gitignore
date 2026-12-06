@@ -31,6 +31,7 @@ crash.log
 # Operating system
 .DS_Store
 Thumbs.db
+tsconfig.build.tsbuildinfo
 
 # IDE
 .idea/
@@ -50,3 +51,19 @@ temp/
 
 # Uploaded student documents
 uploads/
+
+services/*/src/generated/prisma/
+
+# Environment files
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Secret files
+*.pem
+*.key
+
+# Security scan reports
+results.sarif
+gitleaks-report.json
