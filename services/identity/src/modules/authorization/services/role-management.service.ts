@@ -372,10 +372,6 @@ export class RoleManagementService {
         throw error;
       }
 
-      if (process.env.NODE_ENV === 'test') {
-        console.error('[ROLE_MANAGEMENT_DATABASE_ERROR]', error);
-      }
-
       throw new ServiceUnavailableException(ROLE_MANAGEMENT_ERROR.UNAVAILABLE);
     }
   }
