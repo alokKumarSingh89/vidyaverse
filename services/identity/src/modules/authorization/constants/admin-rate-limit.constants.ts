@@ -1,6 +1,12 @@
 export const ADMIN_RATE_LIMIT_METADATA =
   'identity:authorization:admin-rate-limit';
 
+export interface AdminRateLimitPolicy {
+  readonly name: string;
+  readonly limit: number;
+  readonly windowMs: number;
+}
+
 export const ADMIN_RATE_LIMIT_POLICY = {
   ROLE_READ: {
     name: 'admin-role-read',
@@ -25,7 +31,4 @@ export const ADMIN_RATE_LIMIT_POLICY = {
     limit: 30,
     windowMs: 60_000,
   },
-} as const;
-
-export type AdminRateLimitPolicy =
-  (typeof ADMIN_RATE_LIMIT_POLICY)[keyof typeof ADMIN_RATE_LIMIT_POLICY];
+} as const satisfies Record<string, AdminRateLimitPolicy>;

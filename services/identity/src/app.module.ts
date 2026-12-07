@@ -1,3 +1,4 @@
+import { UserAdministrationModule } from './modules/user-administration/user-administration.module.js';
 import { Module } from '@nestjs/common';
 
 import { ConfigModule } from '@nestjs/config';
@@ -22,6 +23,7 @@ import { PasswordManagementModule } from './modules/password-management/password
 
 @Module({
   imports: [
+    UserAdministrationModule,
     ConfigModule.forRoot({
       isGlobal: true,
 
