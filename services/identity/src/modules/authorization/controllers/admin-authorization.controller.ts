@@ -26,11 +26,7 @@ import type {
 } from '../dto/authorization-catalog.dto.js';
 
 @Controller('admin')
-@Roles(
-  IDENTITY_ROLE.ADMIN,
-
-  IDENTITY_ROLE.SUPER_ADMIN,
-)
+@Roles(IDENTITY_ROLE.ADMIN, IDENTITY_ROLE.SUPER_ADMIN)
 export class AdminAuthorizationController {
   constructor(
     @Inject(AuthorizationCatalogService)
@@ -51,9 +47,9 @@ export class AdminAuthorizationController {
   @Header('Pragma', 'no-cache')
   async getRole(
     @Param('code', new ParseEnumPipe(RoleCode))
-    code: RoleCode,
+    code: string,
   ): Promise<RoleCatalogItemDto> {
-    return this.catalog.getRole(code);
+    return this.catalog.getRole(code as RoleCode);
   }
 
   @Get('permissions')
