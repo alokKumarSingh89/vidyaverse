@@ -12,6 +12,10 @@ import { AuthorizationService } from './services/authorization.service.js';
 
 import { AuthorizationCatalogService } from './services/authorization-catalog.service.js';
 
+import { RoleManagementService } from './services/role-management.service.js';
+
+import { RoleManagementRepository } from './repositories/role-management.repository.js';
+
 import { AuthorizationGuard } from './guards/authorization.guard.js';
 
 @Module({
@@ -25,6 +29,10 @@ import { AuthorizationGuard } from './guards/authorization.guard.js';
     AuthorizationCatalogService,
 
     AuthorizationGuard,
+
+    RoleManagementRepository,
+
+    RoleManagementService,
   ],
 
   exports: [
@@ -33,6 +41,8 @@ import { AuthorizationGuard } from './guards/authorization.guard.js';
     AuthorizationCatalogService,
 
     AuthorizationGuard,
+
+    RoleManagementService,
   ],
 })
 export class AuthorizationModule {}
