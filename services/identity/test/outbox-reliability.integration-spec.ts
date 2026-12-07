@@ -40,6 +40,8 @@ import { LeaseHeartbeat } from '../src/modules/outbox/utils/lease-heartbeat.util
 
 import { createDeferred } from './helpers/deferred.js';
 
+import { PasswordResetDeliveryService } from '../src/modules/outbox/services/password-reset-delivery.service.js';
+
 type WorkerInternals = {
   markPublished: (
     claimed: Parameters<OutboxWorkerService['markPublished']>[0],
@@ -1121,11 +1123,23 @@ describe('Outbox reliability integration', () => {
       return config.getOrThrow(key);
     }) as typeof workerConfig.getOrThrow);
 
+    const emailService = {
+      sendVerificationEmail,
+      sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
+    } as unknown as EmailService;
+
+    const passwordResetDelivery = new PasswordResetDeliveryService(
+      prisma,
+      emailService,
+      encryption,
+    );
+
     const scheduledWorker = new OutboxWorkerService(
       prisma,
       workerConfig,
-      app.get(EmailService),
+      emailService,
       encryption,
+      passwordResetDelivery,
     );
 
     let shutdownCompleted = false;
