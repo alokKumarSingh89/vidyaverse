@@ -4,9 +4,13 @@ import { DatabaseModule } from '../database/database.module.js';
 
 import { SecurityAuditModule } from '../security-audit/security-audit.module.js';
 
+import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
+
 import { AuthorizationController } from './controllers/authorization.controller.js';
 
 import { AdminAuthorizationController } from './controllers/admin-authorization.controller.js';
+
+import { AdminRoleManagementController } from './controllers/admin-role-management.controller.js';
 
 import { AuthorizationService } from './services/authorization.service.js';
 
@@ -20,10 +24,18 @@ import { RoleManagementRepository } from './repositories/role-management.reposit
 
 import { AuthorizationGuard } from './guards/authorization.guard.js';
 
-@Module({
-  imports: [DatabaseModule, SecurityAuditModule],
+import { AdminRateLimitGuard } from './guards/admin-rate-limit.guard.js';
 
-  controllers: [AuthorizationController, AdminAuthorizationController],
+@Module({
+  imports: [DatabaseModule, SecurityAuditModule, RateLimitModule],
+
+  controllers: [
+    AuthorizationController,
+
+    AdminAuthorizationController,
+
+    AdminRoleManagementController,
+  ],
 
   providers: [
     AuthorizationService,
@@ -31,6 +43,8 @@ import { AuthorizationGuard } from './guards/authorization.guard.js';
     AuthorizationCatalogService,
 
     AuthorizationGuard,
+
+    AdminRateLimitGuard,
 
     RoleManagementRepository,
 

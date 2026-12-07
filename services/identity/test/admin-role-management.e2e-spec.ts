@@ -1,7 +1,7 @@
 import {
-  CanActivate,
-  ExecutionContext,
-  INestApplication,
+  type CanActivate,
+  type ExecutionContext,
+  type INestApplication,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -36,7 +36,13 @@ import { AuthorizationService } from '../src/modules/authorization/services/auth
 
 import { AuthorizationGuard } from '../src/modules/authorization/guards/authorization.guard.js';
 
+import { AdminRateLimitGuard } from '../src/modules/authorization/guards/admin-rate-limit.guard.js';
+
+import { RateLimitService } from '../src/modules/rate-limit/services/rate-limit.service.js';
+
 import { IDENTITY_PERMISSION } from '../src/modules/authorization/constants/permission.constants.js';
+
+import { ADMIN_RATE_LIMIT_POLICY } from '../src/modules/authorization/constants/admin-rate-limit.constants.js';
 
 const actorUserId = '11111111-1111-4111-8111-111111111111';
 
@@ -92,11 +98,21 @@ describe('Administrative role management HTTP contract', () => {
     resolve: vi.fn(),
   };
 
+  const rateLimiter = {
+    consume: vi.fn(),
+  };
+
   const endpoint = `/api/v1/admin/users/${targetUserId}/roles`;
 
   const roleEndpoint = `${endpoint}/${RoleCode.CONTENT_MANAGER}`;
 
   const token = 'Bearer test-access-token';
+
+  const actor = {
+    userId: actorUserId,
+
+    sessionId: actorSessionId,
+  };
 
   const mutationResult = {
     success: true,
@@ -108,6 +124,18 @@ describe('Administrative role management HTTP contract', () => {
     changed: true,
 
     revokedSessions: 1,
+  };
+
+  const allowedRateLimit = {
+    allowed: true,
+
+    limit: 10,
+
+    remaining: 9,
+
+    retryAfterSeconds: 0,
+
+    resetAfterSeconds: 60,
   };
 
   function useAuthorization(
@@ -140,6 +168,14 @@ describe('Administrative role management HTTP contract', () => {
 
           useValue: authorization,
         },
+
+        {
+          provide: RateLimitService,
+
+          useValue: rateLimiter,
+        },
+
+        AdminRateLimitGuard,
 
         {
           provide: APP_GUARD,
@@ -192,6 +228,16 @@ describe('Administrative role management HTTP contract', () => {
     roleManagement.assignRole.mockResolvedValue(mutationResult);
 
     roleManagement.revokeRole.mockResolvedValue(mutationResult);
+
+    rateLimiter.consume.mockImplementation(
+      async (policy: { limit: number }) => ({
+        ...allowedRateLimit,
+
+        limit: policy.limit,
+
+        remaining: policy.limit - 1,
+      }),
+    );
   });
 
   afterAll(async () => {
@@ -203,12 +249,16 @@ describe('Administrative role management HTTP contract', () => {
       await request(app.getHttpServer()).get(endpoint).expect(401);
 
       expect(roleManagement.listUserRoles).not.toHaveBeenCalled();
+
+      expect(rateLimiter.consume).not.toHaveBeenCalled();
     });
 
     it('rejects unauthenticated assignment', async () => {
       await request(app.getHttpServer()).put(roleEndpoint).expect(401);
 
       expect(roleManagement.assignRole).not.toHaveBeenCalled();
+
+      expect(rateLimiter.consume).not.toHaveBeenCalled();
     });
 
     it('rejects unauthenticated revocation', async () => {
@@ -239,6 +289,8 @@ describe('Administrative role management HTTP contract', () => {
         .expect(403);
 
       expect(roleManagement.listUserRoles).not.toHaveBeenCalled();
+
+      expect(rateLimiter.consume).not.toHaveBeenCalled();
     });
 
     it('rejects users without roles', async () => {
@@ -251,11 +303,7 @@ describe('Administrative role management HTTP contract', () => {
     });
 
     it('requires explicit read permission', async () => {
-      useAuthorization(
-        [RoleCode.ADMIN],
-
-        [],
-      );
+      useAuthorization([RoleCode.ADMIN], []);
 
       await request(app.getHttpServer())
         .get(endpoint)
@@ -276,6 +324,8 @@ describe('Administrative role management HTTP contract', () => {
         .expect(403);
 
       expect(roleManagement.assignRole).not.toHaveBeenCalled();
+
+      expect(rateLimiter.consume).not.toHaveBeenCalled();
     });
 
     it('requires explicit revocation permission', async () => {
@@ -294,11 +344,7 @@ describe('Administrative role management HTTP contract', () => {
     });
 
     it('does not bypass permissions for SUPER_ADMIN', async () => {
-      useAuthorization(
-        [RoleCode.SUPER_ADMIN],
-
-        [],
-      );
+      useAuthorization([RoleCode.SUPER_ADMIN], []);
 
       await request(app.getHttpServer())
         .put(roleEndpoint)
@@ -377,11 +423,7 @@ describe('Administrative role management HTTP contract', () => {
         .expect(200);
 
       expect(roleManagement.listUserRoles).toHaveBeenCalledExactlyOnceWith({
-        actor: {
-          userId: actorUserId,
-
-          sessionId: actorSessionId,
-        },
+        actor,
 
         targetUserId,
       });
@@ -398,7 +440,7 @@ describe('Administrative role management HTTP contract', () => {
       expect(response.body).toEqual(mutationResult);
     });
 
-    it('does not trust actor or role from request body', async () => {
+    it('ignores actor and role from request body', async () => {
       await request(app.getHttpServer())
         .put(roleEndpoint)
         .set('Authorization', token)
@@ -410,11 +452,7 @@ describe('Administrative role management HTTP contract', () => {
         .expect(200);
 
       expect(roleManagement.assignRole).toHaveBeenCalledExactlyOnceWith({
-        actor: {
-          userId: actorUserId,
-
-          sessionId: actorSessionId,
-        },
+        actor,
 
         targetUserId,
 
@@ -469,11 +507,7 @@ describe('Administrative role management HTTP contract', () => {
         .expect(200);
 
       expect(roleManagement.revokeRole).toHaveBeenCalledExactlyOnceWith({
-        actor: {
-          userId: actorUserId,
-
-          sessionId: actorSessionId,
-        },
+        actor,
 
         targetUserId,
 
@@ -508,6 +542,172 @@ describe('Administrative role management HTTP contract', () => {
         .set('Authorization', token)
         .expect('Cache-Control', 'no-store')
         .expect(200);
+    });
+  });
+
+  describe('Administrative rate limiting', () => {
+    it('applies the role-read policy', async () => {
+      await request(app.getHttpServer())
+        .get(endpoint)
+        .set('Authorization', token)
+        .expect('X-RateLimit-Limit', '60')
+        .expect('X-RateLimit-Remaining', '59')
+        .expect(200);
+
+      expect(rateLimiter.consume).toHaveBeenCalledExactlyOnceWith(
+        ADMIN_RATE_LIMIT_POLICY.ROLE_READ,
+
+        `admin-user:${actorUserId}`,
+      );
+    });
+
+    it('applies the role-assignment policy', async () => {
+      await request(app.getHttpServer())
+        .put(roleEndpoint)
+        .set('Authorization', token)
+        .expect('X-RateLimit-Limit', '10')
+        .expect(200);
+
+      expect(rateLimiter.consume).toHaveBeenCalledExactlyOnceWith(
+        ADMIN_RATE_LIMIT_POLICY.ROLE_ASSIGN,
+
+        `admin-user:${actorUserId}`,
+      );
+    });
+
+    it('applies the role-revocation policy', async () => {
+      await request(app.getHttpServer())
+        .delete(roleEndpoint)
+        .set('Authorization', token)
+        .expect(200);
+
+      expect(rateLimiter.consume).toHaveBeenCalledExactlyOnceWith(
+        ADMIN_RATE_LIMIT_POLICY.ROLE_REVOKE,
+
+        `admin-user:${actorUserId}`,
+      );
+    });
+
+    it('rejects exhausted read limits', async () => {
+      rateLimiter.consume.mockResolvedValue({
+        ...allowedRateLimit,
+
+        allowed: false,
+
+        limit: 60,
+
+        remaining: 0,
+
+        retryAfterSeconds: 25,
+      });
+
+      await request(app.getHttpServer())
+        .get(endpoint)
+        .set('Authorization', token)
+        .expect('Retry-After', '25')
+        .expect('Cache-Control', 'no-store')
+        .expect(429);
+
+      expect(roleManagement.listUserRoles).not.toHaveBeenCalled();
+    });
+
+    it('rejects exhausted assignment limits', async () => {
+      rateLimiter.consume.mockResolvedValue({
+        ...allowedRateLimit,
+
+        allowed: false,
+
+        remaining: 0,
+
+        retryAfterSeconds: 40,
+      });
+
+      await request(app.getHttpServer())
+        .put(roleEndpoint)
+        .set('Authorization', token)
+        .expect('Retry-After', '40')
+        .expect(429);
+
+      expect(roleManagement.assignRole).not.toHaveBeenCalled();
+    });
+
+    it('rejects exhausted revocation limits', async () => {
+      rateLimiter.consume.mockResolvedValue({
+        ...allowedRateLimit,
+
+        allowed: false,
+
+        remaining: 0,
+
+        retryAfterSeconds: 20,
+      });
+
+      await request(app.getHttpServer())
+        .delete(roleEndpoint)
+        .set('Authorization', token)
+        .expect(429);
+
+      expect(roleManagement.revokeRole).not.toHaveBeenCalled();
+    });
+
+    it('fails closed during Redis failures', async () => {
+      rateLimiter.consume.mockRejectedValue(new Error('Redis unavailable'));
+
+      await request(app.getHttpServer())
+        .put(roleEndpoint)
+        .set('Authorization', token)
+        .expect(503);
+
+      expect(roleManagement.assignRole).not.toHaveBeenCalled();
+    });
+
+    it('rate-limits SUPER_ADMIN requests', async () => {
+      useAuthorization(
+        [RoleCode.SUPER_ADMIN],
+
+        [IDENTITY_PERMISSION.ROLE_ASSIGN],
+      );
+
+      rateLimiter.consume.mockResolvedValue({
+        ...allowedRateLimit,
+
+        allowed: false,
+
+        remaining: 0,
+
+        retryAfterSeconds: 15,
+      });
+
+      await request(app.getHttpServer())
+        .put(roleEndpoint)
+        .set('Authorization', token)
+        .expect(429);
+
+      expect(roleManagement.assignRole).not.toHaveBeenCalled();
+    });
+
+    it('does not trust forwarded IP headers for the user key', async () => {
+      const response = await request(app.getHttpServer())
+        .put(roleEndpoint)
+        .set('Authorization', token)
+        .set('X-Forwarded-For', '192.0.2.10');
+
+      console.error('REQUEST URL:', roleEndpoint);
+
+      console.error('RESPONSE STATUS:', response.status);
+
+      console.error('RESPONSE BODY:', response.body);
+
+      console.error('RATE LIMIT CALLS:', rateLimiter.consume.mock.calls);
+
+      console.error('ASSIGN ROLE CALLS:', roleManagement.assignRole.mock.calls);
+
+      expect(response.status).toBe(200);
+
+      expect(rateLimiter.consume).toHaveBeenCalledExactlyOnceWith(
+        ADMIN_RATE_LIMIT_POLICY.ROLE_ASSIGN,
+        `admin-user:${actorUserId}`,
+      );
     });
   });
 });
