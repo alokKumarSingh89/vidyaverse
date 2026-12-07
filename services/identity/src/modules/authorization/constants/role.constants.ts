@@ -1,19 +1,5 @@
-export const IDENTITY_ROLE = {
-  STUDENT: 'STUDENT',
+import { RoleCode } from '../../../generated/prisma/enums.js';
 
-  PARENT: 'PARENT',
+export const IDENTITY_ROLE = RoleCode;
 
-  ADMIN: 'ADMIN',
-
-  CONTENT_MANAGER: 'CONTENT_MANAGER',
-
-  EXAM_MANAGER: 'EXAM_MANAGER',
-
-  CONTENT_REVIEWER: 'CONTENT_REVIEWER',
-
-  SUPPORT_AGENT: 'SUPPORT_AGENT',
-
-  SUPER_ADMIN: 'SUPER_ADMIN',
-} as const;
-
-export type IdentityRole = (typeof IDENTITY_ROLE)[keyof typeof IDENTITY_ROLE];
+export type IdentityRole = RoleCode;

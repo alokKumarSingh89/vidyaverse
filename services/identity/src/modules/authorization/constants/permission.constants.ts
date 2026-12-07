@@ -1,25 +1,35 @@
 export const IDENTITY_PERMISSION = {
-  USER_READ: 'identity:user:read',
+  PROFILE_READ_SELF: 'profile.read.self',
 
-  USER_LIST: 'identity:user:list',
+  PROFILE_UPDATE_SELF: 'profile.update.self',
 
-  USER_SUSPEND: 'identity:user:suspend',
+  LEARNING_ACCESS: 'learning.access',
 
-  USER_REACTIVATE: 'identity:user:reactivate',
+  GUARDIAN_CHILDREN_READ: 'guardian.children.read',
 
-  SESSION_READ: 'identity:session:read',
+  GUARDIAN_CHILDREN_MANAGE: 'guardian.children.manage',
 
-  SESSION_REVOKE: 'identity:session:revoke',
+  USER_READ: 'identity.user.read',
 
-  ROLE_READ: 'identity:role:read',
+  USER_LIST: 'identity.user.list',
 
-  ROLE_ASSIGN: 'identity:role:assign',
+  USER_SUSPEND: 'identity.user.suspend',
 
-  ROLE_REVOKE: 'identity:role:revoke',
+  USER_REACTIVATE: 'identity.user.reactivate',
 
-  PERMISSION_READ: 'identity:permission:read',
+  SESSION_READ: 'identity.session.read',
 
-  AUDIT_READ: 'identity:audit:read',
+  SESSION_REVOKE: 'identity.session.revoke',
+
+  ROLE_READ: 'identity.role.read',
+
+  ROLE_ASSIGN: 'identity.role.assign',
+
+  ROLE_REVOKE: 'identity.role.revoke',
+
+  PERMISSION_READ: 'identity.permission.read',
+
+  AUDIT_READ: 'identity.audit.read',
 } as const;
 
 export type IdentityPermission =

@@ -28,7 +28,9 @@ async function main(): Promise<void> {
 
   const adapter = new PrismaPg({
     connectionString: databaseUrl,
+
     max: 2,
+
     connectionTimeoutMillis: 5000,
   });
 
