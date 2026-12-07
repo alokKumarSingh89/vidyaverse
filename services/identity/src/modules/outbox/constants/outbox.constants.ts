@@ -1,5 +1,7 @@
 export const OUTBOX_EVENT_TYPE = {
   EMAIL_VERIFICATION_REQUESTED: 'identity.email.verification.requested.v1',
+
+  PASSWORD_RESET_REQUESTED: 'identity.password.reset.requested.v1',
 } as const;
 
 export const OUTBOX_POLICY = {

@@ -4,6 +4,8 @@ import * as argon2 from 'argon2';
 
 import { PASSWORD_POLICY } from '../constants/password-policy.constants.js';
 
+import { isWellFormedPassword } from '../utils/password-input.util.js';
+
 import { HashConcurrencyService } from './hash-concurrency.service.js';
 
 @Injectable()
@@ -14,6 +16,10 @@ export class PasswordService {
   ) {}
 
   validatePassword(password: string): void {
+    if (!isWellFormedPassword(password)) {
+      throw new Error('Invalid password input');
+    }
+
     const length = Array.from(password).length;
 
     if (
@@ -44,22 +50,17 @@ export class PasswordService {
     );
   }
 
-  async verify(
-    password: string,
-
-    passwordHash: string,
-  ): Promise<boolean> {
-    if (Array.from(password).length > PASSWORD_POLICY.maximumLength) {
+  async verify(password: string, passwordHash: string): Promise<boolean> {
+    if (
+      !isWellFormedPassword(password) ||
+      Array.from(password).length > PASSWORD_POLICY.maximumLength
+    ) {
       return false;
     }
 
     return this.concurrency.execute(async () => {
       try {
-        return await argon2.verify(
-          passwordHash,
-
-          password,
-        );
+        return await argon2.verify(passwordHash, password);
       } catch {
         return false;
       }
@@ -72,17 +73,13 @@ export class PasswordService {
     }
 
     try {
-      return argon2.needsRehash(
-        passwordHash,
+      return argon2.needsRehash(passwordHash, {
+        memoryCost: PASSWORD_POLICY.hashing.memoryCost,
 
-        {
-          memoryCost: PASSWORD_POLICY.hashing.memoryCost,
+        timeCost: PASSWORD_POLICY.hashing.timeCost,
 
-          timeCost: PASSWORD_POLICY.hashing.timeCost,
-
-          parallelism: PASSWORD_POLICY.hashing.parallelism,
-        },
-      );
+        parallelism: PASSWORD_POLICY.hashing.parallelism,
+      });
     } catch {
       return true;
     }

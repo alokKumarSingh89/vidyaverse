@@ -12,10 +12,17 @@ import { OutboxService } from './services/outbox.service.js';
 
 import { OutboxWorkerService } from './services/outbox-worker.service.js';
 
+import { PasswordResetDeliveryService } from './services/password-reset-delivery.service.js';
+
 @Module({
   imports: [ConfigModule, DatabaseModule, EmailModule],
 
-  providers: [OutboxEncryptionService, OutboxService, OutboxWorkerService],
+  providers: [
+    OutboxEncryptionService,
+    OutboxService,
+    OutboxWorkerService,
+    PasswordResetDeliveryService,
+  ],
 
   exports: [OutboxService],
 })
