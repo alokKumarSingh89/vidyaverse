@@ -72,6 +72,8 @@ describe('ChangePasswordService', () => {
 
   const updateSessions = vi.fn();
 
+  const updatePasswordResetTokens = vi.fn();
+
   const findSession = vi.fn();
 
   const transaction = vi.fn();
@@ -81,6 +83,10 @@ describe('ChangePasswordService', () => {
 
     credential: {
       update: updateCredential,
+    },
+
+    passwordResetToken: {
+      updateMany: updatePasswordResetTokens,
     },
 
     session: {
@@ -144,7 +150,18 @@ describe('ChangePasswordService', () => {
       credential,
     });
 
-    verify.mockResolvedValue(true);
+    // Simulate actual password verification.
+    // Only the current password matches
+    // the existing stored password hash.
+    verify.mockImplementation(
+      async (
+        password: string,
+
+        passwordHash: string,
+      ): Promise<boolean> =>
+        password === input.currentPassword &&
+        passwordHash === credential.passwordHash,
+    );
 
     hash.mockResolvedValue('new-password-hash');
 
@@ -153,6 +170,10 @@ describe('ChangePasswordService', () => {
     });
 
     updateCredential.mockResolvedValue({});
+
+    updatePasswordResetTokens.mockResolvedValue({
+      count: 1,
+    });
 
     updateSessions.mockResolvedValue({
       count: 3,
@@ -207,11 +228,33 @@ describe('ChangePasswordService', () => {
       input,
     );
 
-    expect(verify).toHaveBeenCalledWith(
+    expect(verify).toHaveBeenNthCalledWith(
+      1,
+
       input.currentPassword,
 
       credential.passwordHash,
     );
+  });
+
+  it('verifies that the new password does not match the existing hash', async () => {
+    configureLocks();
+
+    await service.changePassword(
+      principal,
+
+      input,
+    );
+
+    expect(verify).toHaveBeenNthCalledWith(
+      2,
+
+      input.newPassword,
+
+      credential.passwordHash,
+    );
+
+    expect(verify).toHaveBeenCalledTimes(2);
   });
 
   it('hashes the new password', async () => {
@@ -224,6 +267,8 @@ describe('ChangePasswordService', () => {
     );
 
     expect(hash).toHaveBeenCalledWith(input.newPassword);
+
+    expect(hash).toHaveBeenCalledTimes(1);
   });
 
   it('persists only the new password hash', async () => {
@@ -246,6 +291,32 @@ describe('ChangePasswordService', () => {
         passwordChangedAt: now,
       },
     });
+  });
+
+  it('revokes all outstanding password reset tokens', async () => {
+    configureLocks();
+
+    await service.changePassword(
+      principal,
+
+      input,
+    );
+
+    expect(updatePasswordResetTokens).toHaveBeenCalledWith({
+      where: {
+        userId,
+
+        consumedAt: null,
+
+        revokedAt: null,
+      },
+
+      data: {
+        revokedAt: now,
+      },
+    });
+
+    expect(updatePasswordResetTokens).toHaveBeenCalledTimes(1);
   });
 
   it('revokes all active sessions for the user', async () => {
@@ -299,6 +370,8 @@ describe('ChangePasswordService', () => {
       ),
     ).rejects.toThrow(UnauthorizedException);
 
+    expect(verify).toHaveBeenCalledTimes(1);
+
     expect(hash).not.toHaveBeenCalled();
 
     expect(transaction).not.toHaveBeenCalled();
@@ -318,6 +391,26 @@ describe('ChangePasswordService', () => {
     ).rejects.toThrow(BadRequestException);
 
     expect(hash).not.toHaveBeenCalled();
+
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects a different password input that matches the existing hash', async () => {
+    verify.mockResolvedValue(true);
+
+    await expect(
+      service.changePassword(
+        principal,
+
+        input,
+      ),
+    ).rejects.toThrow('New password must be different from current password');
+
+    expect(verify).toHaveBeenCalledTimes(2);
+
+    expect(hash).not.toHaveBeenCalled();
+
+    expect(transaction).not.toHaveBeenCalled();
   });
 
   it('rejects missing users', async () => {
@@ -330,6 +423,8 @@ describe('ChangePasswordService', () => {
         input,
       ),
     ).rejects.toThrow(UnauthorizedException);
+
+    expect(verify).not.toHaveBeenCalled();
   });
 
   it('rejects suspended users', async () => {
@@ -383,6 +478,8 @@ describe('ChangePasswordService', () => {
 
     expect(updateCredential).not.toHaveBeenCalled();
 
+    expect(updatePasswordResetTokens).not.toHaveBeenCalled();
+
     expect(updateSessions).not.toHaveBeenCalled();
   });
 
@@ -400,6 +497,8 @@ describe('ChangePasswordService', () => {
     ).rejects.toThrow(UnauthorizedException);
 
     expect(updateCredential).not.toHaveBeenCalled();
+
+    expect(updatePasswordResetTokens).not.toHaveBeenCalled();
   });
 
   it('rejects a revoked device inside the transaction', async () => {
@@ -476,6 +575,24 @@ describe('ChangePasswordService', () => {
     expect(findUnique).not.toHaveBeenCalled();
   });
 
+  it('rejects malformed Unicode passwords', async () => {
+    await expect(
+      service.changePassword(
+        principal,
+
+        {
+          ...input,
+
+          newPassword: 'New-secure-password-2026\uD800',
+        },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(findUnique).not.toHaveBeenCalled();
+
+    expect(hash).not.toHaveBeenCalled();
+  });
+
   it('propagates hashing capacity errors', async () => {
     verify.mockRejectedValue(new ServiceUnavailableException());
 
@@ -486,6 +603,24 @@ describe('ChangePasswordService', () => {
         input,
       ),
     ).rejects.toThrow(ServiceUnavailableException);
+
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('propagates password reuse verification capacity errors', async () => {
+    verify
+      .mockResolvedValueOnce(true)
+      .mockRejectedValueOnce(new ServiceUnavailableException());
+
+    await expect(
+      service.changePassword(
+        principal,
+
+        input,
+      ),
+    ).rejects.toThrow(ServiceUnavailableException);
+
+    expect(hash).not.toHaveBeenCalled();
 
     expect(transaction).not.toHaveBeenCalled();
   });
@@ -502,6 +637,42 @@ describe('ChangePasswordService', () => {
     ).rejects.toThrow('Hashing failed');
 
     expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('propagates credential update failures', async () => {
+    configureLocks();
+
+    updateCredential.mockRejectedValue(new Error('Credential update failed'));
+
+    await expect(
+      service.changePassword(
+        principal,
+
+        input,
+      ),
+    ).rejects.toThrow('Credential update failed');
+
+    expect(updatePasswordResetTokens).not.toHaveBeenCalled();
+
+    expect(updateSessions).not.toHaveBeenCalled();
+  });
+
+  it('propagates password reset token revocation failures', async () => {
+    configureLocks();
+
+    updatePasswordResetTokens.mockRejectedValue(
+      new Error('Password reset token revocation failed'),
+    );
+
+    await expect(
+      service.changePassword(
+        principal,
+
+        input,
+      ),
+    ).rejects.toThrow('Password reset token revocation failed');
+
+    expect(updateSessions).not.toHaveBeenCalled();
   });
 
   it('propagates session revocation failures', async () => {

@@ -23,6 +23,7 @@ import { PASSWORD_POLICY } from '../../auth/constants/password-policy.constants.
 import type { AuthenticatedPrincipal } from '../../token/types/access-token.types.js';
 
 import { PASSWORD_MANAGEMENT_POLICY } from '../constants/password-management.constants.js';
+import { isWellFormedPassword } from '../utils/password-unicode.util.js';
 
 import type {
   ChangePasswordInput,
@@ -111,7 +112,9 @@ export class ChangePasswordService {
       throw this.invalidCredentials();
     }
 
-    if (input.currentPassword === input.newPassword) {
+    if (
+      await this.passwords.verify(input.newPassword, credential.passwordHash)
+    ) {
       throw new BadRequestException(
         PASSWORD_MANAGEMENT_POLICY.passwordReuseMessage,
       );
@@ -292,6 +295,17 @@ export class ChangePasswordService {
       },
     });
 
+    await tx.passwordResetToken.updateMany({
+      where: {
+        userId: principal.userId,
+        consumedAt: null,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: now,
+      },
+    });
+
     const revoked = await tx.session.updateMany({
       where: {
         userId: principal.userId,
@@ -320,7 +334,8 @@ export class ChangePasswordService {
   private validateInput(input: ChangePasswordInput): void {
     if (
       typeof input.currentPassword !== 'string' ||
-      typeof input.newPassword !== 'string'
+      typeof input.newPassword !== 'string' ||
+      !isWellFormedPassword(input.newPassword)
     ) {
       throw new BadRequestException('Invalid password input');
     }

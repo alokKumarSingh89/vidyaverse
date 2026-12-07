@@ -145,6 +145,31 @@ export class ForgotPasswordService {
       throw new Error('Unable to determine database time');
     }
 
+    const existing = await tx.passwordResetToken.findFirst({
+      where: {
+        userId: user.id,
+
+        consumedAt: null,
+
+        revokedAt: null,
+
+        expiresAt: {
+          gt: now,
+        },
+
+        passwordChangedAt: credential.passwordChangedAt,
+      },
+
+      select: {
+        id: true,
+      },
+    });
+
+    // Preserve the existing usable reset link.
+    if (existing) {
+      return;
+    }
+
     const recentToken = await tx.passwordResetToken.findFirst({
       where: {
         userId: user.id,
@@ -185,6 +210,7 @@ export class ForgotPasswordService {
       now,
     });
 
+    // Revoke only expired or credential-stale tokens.
     await tx.passwordResetToken.updateMany({
       where: {
         userId: user.id,
@@ -192,6 +218,20 @@ export class ForgotPasswordService {
         consumedAt: null,
 
         revokedAt: null,
+
+        OR: [
+          {
+            expiresAt: {
+              lte: now,
+            },
+          },
+
+          {
+            passwordChangedAt: {
+              not: credential.passwordChangedAt,
+            },
+          },
+        ],
       },
 
       data: {

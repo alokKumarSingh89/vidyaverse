@@ -210,9 +210,11 @@ describe('ForgotPasswordService', () => {
   });
 
   it('enforces the database cooldown', async () => {
-    tx.passwordResetToken.findFirst.mockResolvedValueOnce({
-      id: tokenId,
-    });
+    tx.passwordResetToken.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: tokenId,
+      });
 
     await service.forgotPassword(input);
 
@@ -227,7 +229,7 @@ describe('ForgotPasswordService', () => {
     expect(tx.passwordResetToken.create).not.toHaveBeenCalled();
   });
 
-  it('revokes previous unused reset tokens', async () => {
+  it('revokes only expired or credential-stale reset tokens', async () => {
     await service.forgotPassword(input);
 
     expect(tx.passwordResetToken.updateMany).toHaveBeenCalledWith({
@@ -237,6 +239,20 @@ describe('ForgotPasswordService', () => {
         consumedAt: null,
 
         revokedAt: null,
+
+        OR: [
+          {
+            expiresAt: {
+              lte: now,
+            },
+          },
+
+          {
+            passwordChangedAt: {
+              not: passwordChangedAt,
+            },
+          },
+        ],
       },
 
       data: {
@@ -244,7 +260,19 @@ describe('ForgotPasswordService', () => {
       },
     });
   });
+  it('preserves an existing valid reset token', async () => {
+    tx.passwordResetToken.findFirst.mockResolvedValueOnce({
+      id: tokenId,
+    });
 
+    await service.forgotPassword(input);
+
+    expect(tx.passwordResetToken.updateMany).not.toHaveBeenCalled();
+
+    expect(tx.passwordResetToken.create).not.toHaveBeenCalled();
+
+    expect(outbox.enqueuePasswordReset).not.toHaveBeenCalled();
+  });
   it('creates a credential-bound reset token', async () => {
     await service.forgotPassword(input);
 
