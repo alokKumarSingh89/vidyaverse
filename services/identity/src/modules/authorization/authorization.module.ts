@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 
 import { DatabaseModule } from '../database/database.module.js';
 
+import { SecurityAuditModule } from '../security-audit/security-audit.module.js';
+
 import { AuthorizationController } from './controllers/authorization.controller.js';
 
 import { AdminAuthorizationController } from './controllers/admin-authorization.controller.js';
@@ -13,7 +15,7 @@ import { AuthorizationCatalogService } from './services/authorization-catalog.se
 import { AuthorizationGuard } from './guards/authorization.guard.js';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, SecurityAuditModule],
 
   controllers: [AuthorizationController, AdminAuthorizationController],
 
