@@ -39,7 +39,9 @@
     "maintenance:refresh-token:dev": "tsx src/refresh-token-maintenance.ts",
     "maintenance:refresh-token:run": "node dist/refresh-token-maintenance.js",
     "maintenance:password-reset:dev": "nest start --entryFile password-reset-maintenance",
-    "maintenance:password-reset:run": "node dist/password-reset-maintenance.js"
+    "maintenance:password-reset:run": "node dist/password-reset-maintenance.js",
+    "admin:provision": "tsx src/cli/provision-super-admin.ts",
+    "admin:permissions": "tsx scripts/admin-permissions.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

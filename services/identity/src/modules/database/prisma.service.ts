@@ -6,7 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 
 import { PrismaClient } from '../../generated/prisma/client.js';
-
+import { resolvePostgresSchema } from './utils/postgres-schema.util.js';
 @Injectable()
 export class PrismaService
   extends PrismaClient
@@ -18,31 +18,39 @@ export class PrismaService
     @Inject(ConfigService)
     configService: ConfigService,
   ) {
-    const adapter = new PrismaPg({
-      connectionString: configService.getOrThrow<string>('DATABASE_URL'),
+    const databaseUrl = configService.getOrThrow<string>('DATABASE_URL');
 
-      max: configService.getOrThrow<number>('DATABASE_POOL_MAX'),
+    const database = resolvePostgresSchema(databaseUrl);
+    const adapter = new PrismaPg(
+      {
+        connectionString: database.connectionString,
 
-      idleTimeoutMillis: configService.getOrThrow<number>(
-        'DATABASE_POOL_IDLE_TIMEOUT_MS',
-      ),
+        options: database.options,
 
-      connectionTimeoutMillis: configService.getOrThrow<number>(
-        'DATABASE_CONNECTION_TIMEOUT_MS',
-      ),
+        max: configService.getOrThrow<number>('DATABASE_POOL_MAX'),
 
-      statement_timeout: configService.getOrThrow<number>(
-        'DATABASE_QUERY_TIMEOUT_MS',
-      ),
+        idleTimeoutMillis: configService.getOrThrow<number>(
+          'DATABASE_POOL_IDLE_TIMEOUT_MS',
+        ),
 
-      query_timeout: configService.getOrThrow<number>(
-        'DATABASE_QUERY_TIMEOUT_MS',
-      ),
-    });
+        connectionTimeoutMillis: configService.getOrThrow<number>(
+          'DATABASE_CONNECTION_TIMEOUT_MS',
+        ),
 
-    super({
-      adapter,
-    });
+        statement_timeout: configService.getOrThrow<number>(
+          'DATABASE_QUERY_TIMEOUT_MS',
+        ),
+
+        query_timeout: configService.getOrThrow<number>(
+          'DATABASE_QUERY_TIMEOUT_MS',
+        ),
+      },
+      {
+        schema: database.schema,
+      },
+    );
+
+    super({ adapter });
   }
 
   async onModuleInit(): Promise<void> {
