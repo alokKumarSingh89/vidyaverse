@@ -40,6 +40,8 @@ import { OutboxEncryptionService } from './outbox-encryption.service.js';
 
 import type { EncryptedValue } from './outbox-encryption.service.js';
 
+import { PasswordResetDeliveryService } from './password-reset-delivery.service.js';
+
 interface ClaimedEvent {
   event: OutboxEvent;
 
@@ -131,6 +133,9 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
 
     @Inject(OutboxEncryptionService)
     private readonly encryption: OutboxEncryptionService,
+
+    @Inject(PasswordResetDeliveryService)
+    private readonly passwordResetDelivery: PasswordResetDeliveryService,
   ) {}
 
   onModuleInit(): void {
@@ -357,6 +362,12 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async dispatch(event: OutboxEvent): Promise<void> {
+    if (event.eventType === OUTBOX_EVENT_TYPE.PASSWORD_RESET_REQUESTED) {
+      await this.passwordResetDelivery.deliver(event);
+
+      return;
+    }
+
     if (event.eventType !== OUTBOX_EVENT_TYPE.EMAIL_VERIFICATION_REQUESTED) {
       throw new OutboxProcessingError(
         OUTBOX_FAILURE_KIND.PERMANENT,

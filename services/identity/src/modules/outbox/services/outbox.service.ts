@@ -14,6 +14,14 @@ interface EmailVerificationEventInput {
   rawToken: string;
 }
 
+interface PasswordResetEventInput {
+  userId: string;
+
+  passwordResetTokenId: string;
+
+  rawToken: string;
+}
+
 @Injectable()
 export class OutboxService {
   constructor(
@@ -40,6 +48,48 @@ export class OutboxService {
 
         payload: {
           verificationTokenId: input.verificationTokenId,
+
+          encryptedToken: {
+            version: encryptedToken.version,
+
+            iv: encryptedToken.iv,
+
+            ciphertext: encryptedToken.ciphertext,
+
+            authTag: encryptedToken.authTag,
+          },
+        },
+      },
+    });
+  }
+
+  async enqueuePasswordReset(
+    transaction: Prisma.TransactionClient,
+
+    input: PasswordResetEventInput,
+  ): Promise<void> {
+    const context = [
+      OUTBOX_EVENT_TYPE.PASSWORD_RESET_REQUESTED,
+
+      input.userId,
+
+      input.passwordResetTokenId,
+    ].join(':');
+
+    const encryptedToken = this.encryption.encrypt(
+      input.rawToken,
+
+      context,
+    );
+
+    await transaction.outboxEvent.create({
+      data: {
+        eventType: OUTBOX_EVENT_TYPE.PASSWORD_RESET_REQUESTED,
+
+        aggregateId: input.userId,
+
+        payload: {
+          passwordResetTokenId: input.passwordResetTokenId,
 
           encryptedToken: {
             version: encryptedToken.version,

@@ -6,6 +6,37 @@ import nodemailer from 'nodemailer';
 
 import type { Transporter } from 'nodemailer';
 
+import { PASSWORD_RESET_POLICY } from '../password-management/constants/password-reset.constants.js';
+
+interface ActionEmailInput {
+  email: string;
+
+  token: string;
+
+  path: string;
+
+  subject: string;
+
+  heading: string;
+
+  description: string;
+
+  action: string;
+
+  ttlMinutes: number;
+
+  securityMessage: string;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 @Injectable()
 export class EmailService {
   private readonly transporter: Transporter;
@@ -16,41 +47,119 @@ export class EmailService {
   ) {
     this.transporter = nodemailer.createTransport({
       host: config.getOrThrow<string>('SMTP_HOST'),
+
       port: config.getOrThrow<number>('SMTP_PORT'),
+
       secure: config.getOrThrow<boolean>('SMTP_SECURE'),
+
       connectionTimeout: 10_000,
+
       greetingTimeout: 10_000,
+
       socketTimeout: 30_000,
     });
   }
 
-  async sendVerificationEmail(email: string, token: string): Promise<void> {
+  async sendVerificationEmail(
+    email: string,
+
+    token: string,
+  ): Promise<void> {
+    await this.sendActionEmail({
+      email,
+
+      token,
+
+      path: '/verify-email',
+
+      subject: 'Verify your VidyaVerse email address',
+
+      heading: 'Verify your email',
+
+      description:
+        'Welcome to VidyaVerse. Confirm your email address to activate your learning account.',
+
+      action: 'Verify email address',
+
+      ttlMinutes: this.config.getOrThrow<number>(
+        'EMAIL_VERIFICATION_TTL_MINUTES',
+      ),
+
+      securityMessage:
+        'If you did not request this account, you can ignore this email.',
+    });
+  }
+
+  async sendPasswordResetEmail(
+    email: string,
+
+    token: string,
+  ): Promise<void> {
+    await this.sendActionEmail({
+      email,
+
+      token,
+
+      path: '/reset-password',
+
+      subject: 'Reset your VidyaVerse password',
+
+      heading: 'Reset your password',
+
+      description:
+        'We received a request to reset the password for your VidyaVerse account.',
+
+      action: 'Reset password',
+
+      ttlMinutes: PASSWORD_RESET_POLICY.tokenTtlMs / 60_000,
+
+      securityMessage:
+        'If you did not request a password reset, ignore this email. Your password will remain unchanged. Never share this link with anyone.',
+    });
+  }
+
+  private async sendActionEmail(input: ActionEmailInput): Promise<void> {
     const webAppUrl = this.config.getOrThrow<string>('WEB_APP_URL');
 
-    const verificationUrl = new URL('/verify-email', webAppUrl);
+    const actionUrl = new URL(
+      input.path,
 
-    // URL fragments are not sent in HTTP requests.
-    verificationUrl.hash = new URLSearchParams({ token }).toString();
-
-    const url = verificationUrl.toString();
-
-    const ttlMinutes = this.config.getOrThrow<number>(
-      'EMAIL_VERIFICATION_TTL_MINUTES',
+      webAppUrl,
     );
+
+    actionUrl.hash = new URLSearchParams({
+      token: input.token,
+    }).toString();
+
+    const url = actionUrl.toString();
+
+    const expiryMessage = `This link is valid for up to ${input.ttlMinutes} minutes from issuance.`;
 
     await this.transporter.sendMail({
       from: this.config.getOrThrow<string>('EMAIL_FROM'),
-      to: email,
-      subject: 'Verify your VidyaVerse email address',
+
+      to: input.email,
+
+      subject: input.subject,
+
       text: [
-        'Welcome to VidyaVerse!',
+        input.heading,
+
         '',
-        'Verify your email address using this link:',
+
+        input.description,
+
+        '',
+
         url,
+
         '',
-        `The link is valid for up to ${ttlMinutes} minutes from issuance.`,
+
+        expiryMessage,
+
         '',
-        'If you did not request this account, ignore this email.',
+
+        input.securityMessage,
       ].join('\n'),
 
       html: `
@@ -86,17 +195,15 @@ export class EmailService {
                   font-size:25px;
                   color:#0f172a;
                 ">
-                  Verify your email
+                  ${escapeHtml(input.heading)}
                 </h1>
 
                 <p style="line-height:1.7;">
-                  Welcome to VidyaVerse.
-                  Confirm your email address to
-                  activate your learning account.
+                  ${escapeHtml(input.description)}
                 </p>
 
                 <a
-                  href="${url}"
+                  href="${escapeHtml(url)}"
                   style="
                     display:inline-block;
                     padding:14px 24px;
@@ -107,7 +214,7 @@ export class EmailService {
                     font-weight:bold;
                   "
                 >
-                  Verify email address
+                  ${escapeHtml(input.action)}
                 </a>
 
                 <p style="
@@ -116,10 +223,15 @@ export class EmailService {
                   line-height:1.7;
                   margin-top:24px;
                 ">
-                  This link is valid for up to
-                  ${ttlMinutes} minutes from issuance.
-                  If you did not request this account,
-                  you can ignore this email.
+                  ${escapeHtml(expiryMessage)}
+                </p>
+
+                <p style="
+                  font-size:13px;
+                  color:#64748b;
+                  line-height:1.7;
+                ">
+                  ${escapeHtml(input.securityMessage)}
                 </p>
               </div>
 
