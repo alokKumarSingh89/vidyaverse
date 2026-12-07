@@ -14,6 +14,8 @@ import { AuthorizationCatalogService } from './services/authorization-catalog.se
 
 import { RoleManagementService } from './services/role-management.service.js';
 
+import { RoleSessionInvalidationService } from './services/role-session-invalidation.service.js';
+
 import { RoleManagementRepository } from './repositories/role-management.repository.js';
 
 import { AuthorizationGuard } from './guards/authorization.guard.js';
@@ -33,6 +35,8 @@ import { AuthorizationGuard } from './guards/authorization.guard.js';
     RoleManagementRepository,
 
     RoleManagementService,
+
+    RoleSessionInvalidationService,
   ],
 
   exports: [

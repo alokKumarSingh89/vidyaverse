@@ -50,4 +50,6 @@ export interface RoleMutationResult {
   readonly roleCode: RoleCode;
 
   readonly changed: boolean;
+
+  readonly revokedSessions: number;
 }

@@ -60,6 +60,8 @@ import {
   normalizeRoleManagementActor,
 } from '../utils/role-management-input.util.js';
 
+import { RoleSessionInvalidationService } from './role-session-invalidation.service.js';
+
 type RoleMutationAction =
   | typeof SecurityAuditAction.ROLE_ASSIGNED
   | typeof SecurityAuditAction.ROLE_REVOKED;
@@ -75,6 +77,9 @@ export class RoleManagementService {
 
     @Inject(SecurityAuditService)
     private readonly audit: SecurityAuditService,
+
+    @Inject(RoleSessionInvalidationService)
+    private readonly sessionInvalidation: RoleSessionInvalidationService,
   ) {}
 
   async listUserRoles(input: ListUserRolesInput): Promise<UserRolesResult> {
@@ -85,11 +90,8 @@ export class RoleManagementService {
     return this.executeTransaction(async (transaction) => {
       const context = await this.loadContext(
         transaction,
-
         actor,
-
         targetUserId,
-
         IDENTITY_PERMISSION.ROLE_READ,
       );
 
@@ -97,13 +99,11 @@ export class RoleManagementService {
 
       const roles = await this.repository.listUserRoles(
         transaction,
-
         targetUserId,
       );
 
       return {
         userId: targetUserId,
-
         roles,
       };
     });
@@ -112,9 +112,7 @@ export class RoleManagementService {
   async assignRole(input: AssignRoleInput): Promise<RoleMutationResult> {
     return this.mutateRole(
       input,
-
       SecurityAuditAction.ROLE_ASSIGNED,
-
       IDENTITY_PERMISSION.ROLE_ASSIGN,
     );
   }
@@ -122,9 +120,7 @@ export class RoleManagementService {
   async revokeRole(input: RevokeRoleInput): Promise<RoleMutationResult> {
     return this.mutateRole(
       input,
-
       SecurityAuditAction.ROLE_REVOKED,
-
       IDENTITY_PERMISSION.ROLE_REVOKE,
     );
   }
@@ -147,41 +143,22 @@ export class RoleManagementService {
     return this.executeTransaction(async (transaction) => {
       const context = await this.loadContext(
         transaction,
-
         actor,
-
         targetUserId,
-
         requiredPermission,
       );
 
-      if (
-        isSelfModification(
-          actor.userId,
-
-          targetUserId,
-        )
-      ) {
+      if (isSelfModification(actor.userId, targetUserId)) {
         throw new ForbiddenException(ROLE_MANAGEMENT_ERROR.SELF_MODIFICATION);
       }
 
       this.assertTargetManagement(context);
 
-      if (
-        !canManageRole(
-          context.actorAuthorization.roles,
-
-          roleCode,
-        )
-      ) {
+      if (!canManageRole(context.actorAuthorization.roles, roleCode)) {
         throw new ForbiddenException(ROLE_MANAGEMENT_ERROR.FORBIDDEN);
       }
 
-      const role = await this.repository.findRole(
-        transaction,
-
-        roleCode,
-      );
+      const role = await this.repository.findRole(transaction, roleCode);
 
       if (!role) {
         throw new NotFoundException(ROLE_MANAGEMENT_ERROR.ROLE_NOT_FOUND);
@@ -190,58 +167,42 @@ export class RoleManagementService {
       let changed: boolean;
 
       if (action === SecurityAuditAction.ROLE_ASSIGNED) {
-        await this.assertAssignmentEligibility(
-          transaction,
-
-          context,
-
-          roleCode,
-        );
+        await this.assertAssignmentEligibility(transaction, context, roleCode);
 
         changed = await this.repository.assignRole(
           transaction,
-
           targetUserId,
-
           role.id,
         );
       } else {
-        await this.assertRevocationAllowed(
-          transaction,
-
-          context,
-
-          roleCode,
-        );
+        await this.assertRevocationAllowed(transaction, context, roleCode);
 
         changed = await this.repository.revokeRole(
           transaction,
-
           targetUserId,
-
           role.id,
         );
       }
 
-      await this.audit.recordRoleMutation(
-        transaction,
+      const revokedSessions = changed
+        ? await this.sessionInvalidation.invalidate(transaction, targetUserId)
+        : 0;
 
-        {
-          action,
+      await this.audit.recordRoleMutation(transaction, {
+        action,
 
-          outcome: changed
-            ? SecurityAuditOutcome.SUCCESS
-            : SecurityAuditOutcome.NO_CHANGE,
+        outcome: changed
+          ? SecurityAuditOutcome.SUCCESS
+          : SecurityAuditOutcome.NO_CHANGE,
 
-          actorUserId: actor.userId,
+        actorUserId: actor.userId,
 
-          actorSessionId: actor.sessionId,
+        actorSessionId: actor.sessionId,
 
-          targetUserId,
+        targetUserId,
 
-          roleCode,
-        },
-      );
+        roleCode,
+      });
 
       return {
         success: true,
@@ -251,6 +212,8 @@ export class RoleManagementService {
         roleCode,
 
         changed,
+
+        revokedSessions,
       };
     });
   }
@@ -266,9 +229,7 @@ export class RoleManagementService {
   ): Promise<RoleManagementContext> {
     const users = await this.repository.lockUsers(
       transaction,
-
       actor.userId,
-
       targetUserId,
     );
 
@@ -284,9 +245,7 @@ export class RoleManagementService {
 
     const activeSession = await this.repository.hasActiveSession(
       transaction,
-
       actor.userId,
-
       actor.sessionId,
     );
 
@@ -296,7 +255,6 @@ export class RoleManagementService {
 
     const actorAuthorization = await this.repository.resolveAuthorization(
       transaction,
-
       actor.userId,
     );
 
@@ -316,11 +274,7 @@ export class RoleManagementService {
     const targetAuthorization =
       actor.userId === targetUserId
         ? actorAuthorization
-        : await this.repository.resolveAuthorization(
-            transaction,
-
-            targetUserId,
-          );
+        : await this.repository.resolveAuthorization(transaction, targetUserId);
 
     return {
       actor: actorUser,
@@ -337,7 +291,6 @@ export class RoleManagementService {
     if (
       !canManageTarget(
         context.actorAuthorization.roles,
-
         context.targetAuthorization.roles,
       )
     ) {
@@ -362,7 +315,6 @@ export class RoleManagementService {
     if (isAdministrativeRole(roleCode)) {
       const hasCredential = await this.repository.hasCredential(
         transaction,
-
         context.target.id,
       );
 
@@ -388,7 +340,6 @@ export class RoleManagementService {
 
     const remaining = await this.repository.countOtherActiveSuperAdministrators(
       transaction,
-
       context.target.id,
     );
 
@@ -419,6 +370,10 @@ export class RoleManagementService {
     } catch (error) {
       if (error instanceof HttpException) {
         throw error;
+      }
+
+      if (process.env.NODE_ENV === 'test') {
+        console.error('[ROLE_MANAGEMENT_DATABASE_ERROR]', error);
       }
 
       throw new ServiceUnavailableException(ROLE_MANAGEMENT_ERROR.UNAVAILABLE);

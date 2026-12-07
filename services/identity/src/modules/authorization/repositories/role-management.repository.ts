@@ -86,10 +86,10 @@ export class RoleManagementRepository {
         FROM user_roles AS assignment
         INNER JOIN roles AS role
           ON role.id = assignment.role_id
-        LEFT JOIN role_permissions AS grant
-          ON grant.role_id = role.id
+        LEFT JOIN role_permissions AS rp
+          ON rp.role_id = role.id
         LEFT JOIN permissions AS permission
-          ON permission.id = grant.permission_id
+          ON permission.id = rp.permission_id
         WHERE assignment.user_id = ${userId}::uuid
       `;
 
