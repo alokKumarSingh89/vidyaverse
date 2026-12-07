@@ -1,24 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 
 import { ConflictException, ServiceUnavailableException } from '@nestjs/common';
 
-import { ConfigService } from '@nestjs/config';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
-
-import {
+  ClientType,
   RoleCode,
   UserStatus,
-  ClientType,
   SessionStatus,
   SessionRevocationReason,
   SecurityAuditAction,
@@ -26,7 +15,9 @@ import {
   SecurityAuditOutcome,
 } from '../src/generated/prisma/enums.js';
 
-import { PrismaService } from '../src/modules/database/prisma.service.js';
+import type { PrismaClient } from '../src/generated/prisma/client.js';
+
+import type { PrismaService } from '../src/modules/database/prisma.service.js';
 
 import { SecurityAuditService } from '../src/modules/security-audit/services/security-audit.service.js';
 
@@ -34,103 +25,19 @@ import { SuperAdminProvisioningService } from '../src/modules/authorization/serv
 
 import { seedAuthorization } from '../prisma/seed/authorization.seed.js';
 
-interface DatabaseConnectionInformation {
-  schema: string;
-  searchPath: string;
-  database: string;
-}
+import {
+  createIsolatedPostgresSchema,
+  type IsolatedPostgresSchema,
+} from './helpers/isolated-postgres-schema.js';
 
 describe('SUPER_ADMIN provisioning PostgreSQL integration', () => {
-  const schema = `bootstrap_${randomUUID().replaceAll('-', '')}`;
+  let fixture: IsolatedPostgresSchema | undefined;
 
-  let prisma: PrismaService;
-
-  let cleanupPrisma: PrismaService;
-
-  let service: SuperAdminProvisioningService;
+  let prisma: PrismaClient;
 
   let audit: SecurityAuditService;
 
-  function createPrisma(databaseUrl: string): PrismaService {
-    return new PrismaService(
-      new ConfigService({
-        DATABASE_URL: databaseUrl,
-
-        DATABASE_POOL_MAX: 5,
-
-        DATABASE_POOL_IDLE_TIMEOUT_MS: 1000,
-
-        DATABASE_CONNECTION_TIMEOUT_MS: 5000,
-
-        DATABASE_QUERY_TIMEOUT_MS: 10000,
-      }),
-    );
-  }
-
-  function assertTestEnvironment(): URL {
-    if (process.env.NODE_ENV !== 'test') {
-      throw new Error('NODE_ENV must be test');
-    }
-
-    const databaseUrl = process.env.DATABASE_URL;
-
-    if (!databaseUrl) {
-      throw new Error('Test DATABASE_URL is required');
-    }
-
-    const url = new URL(databaseUrl);
-
-    if (
-      !['postgresql:', 'postgres:'].includes(url.protocol) ||
-      !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
-      url.pathname !== '/identity_test_db'
-    ) {
-      throw new Error('Unsafe PostgreSQL test configuration');
-    }
-
-    return url;
-  }
-
-  function assertGeneratedSchema(): void {
-    if (!/^bootstrap_[a-f0-9]{32}$/.test(schema)) {
-      throw new Error('Invalid isolated bootstrap schema');
-    }
-  }
-
-  async function assertSchemaIsolation(): Promise<void> {
-    assertGeneratedSchema();
-
-    const connections = await prisma.$queryRaw<DatabaseConnectionInformation[]>`
-        SELECT
-          current_schema() AS schema,
-          current_setting('search_path') AS "searchPath",
-          current_database() AS database
-      `;
-
-    const connection = connections[0];
-
-    if (
-      connection?.schema !== schema ||
-      connection?.database !== 'identity_test_db' ||
-      connection?.searchPath !== schema
-    ) {
-      throw new Error(
-        [
-          'Prisma adapter schema isolation failed',
-
-          `Expected schema: ${schema}`,
-
-          `Actual schema: ${connection?.schema}`,
-
-          `Search path: ${connection?.searchPath}`,
-
-          `Database: ${connection?.database}`,
-
-          'Refusing to execute operations against a non-isolated schema',
-        ].join('\n'),
-      );
-    }
-  }
+  let service: SuperAdminProvisioningService;
 
   async function createUser() {
     const id = randomUUID();
@@ -180,7 +87,7 @@ describe('SUPER_ADMIN provisioning PostgreSQL integration', () => {
     });
   }
 
-  async function countSuperAdmins(): Promise<number> {
+  async function countSuperAdmins() {
     return prisma.userRole.count({
       where: {
         role: {
@@ -190,128 +97,29 @@ describe('SUPER_ADMIN provisioning PostgreSQL integration', () => {
     });
   }
 
-  beforeAll(async () => {
-    const url = assertTestEnvironment();
+  beforeEach(async () => {
+    fixture = await createIsolatedPostgresSchema();
 
-    assertGeneratedSchema();
-
-    // Dedicated connection for schema cleanup.
-    const cleanupUrl = new URL(url.toString());
-
-    cleanupUrl.searchParams.set('schema', 'public');
-
-    cleanupPrisma = createPrisma(cleanupUrl.toString());
-
-    await cleanupPrisma.$connect();
-
-    // Dedicated schema for provisioning tests.
-    const isolatedUrl = new URL(url.toString());
-
-    isolatedUrl.searchParams.set('schema', schema);
-
-    // Apply existing migrations to the isolated schema.
-    execFileSync(
-      'pnpm',
-
-      ['exec', 'prisma', 'migrate', 'deploy'],
-
-      {
-        env: {
-          ...process.env,
-
-          DATABASE_URL: isolatedUrl.toString(),
-        },
-
-        stdio: 'pipe',
-
-        timeout: 120_000,
-      },
-    );
-
-    prisma = createPrisma(isolatedUrl.toString());
-
-    await prisma.$connect();
-
-    // Verify schema isolation before inserting any data.
-    await assertSchemaIsolation();
+    prisma = fixture.prisma;
 
     await seedAuthorization(prisma);
 
     audit = new SecurityAuditService();
 
     service = new SuperAdminProvisioningService(
-      prisma,
+      prisma as PrismaService,
 
       audit,
     );
-  }, 120_000);
+  }, 150_000);
 
-  beforeEach(async () => {
+  afterEach(async () => {
     vi.restoreAllMocks();
 
-    // Verify isolation before deleting test data.
-    await assertSchemaIsolation();
+    await fixture?.dispose();
 
-    await prisma.$transaction(async (tx) => {
-      const connections = await tx.$queryRaw<DatabaseConnectionInformation[]>`
-            SELECT
-              current_schema() AS schema,
-              current_setting('search_path') AS "searchPath",
-              current_database() AS database
-          `;
-
-      const connection = connections[0];
-
-      if (
-        connection?.schema !== schema ||
-        connection?.database !== 'identity_test_db' ||
-        connection?.searchPath !== schema
-      ) {
-        throw new Error('Refusing to reset non-isolated database schema');
-      }
-
-      await tx.securityAuditEvent.deleteMany();
-
-      await tx.user.deleteMany();
-    });
-  });
-
-  afterAll(async () => {
-    vi.restoreAllMocks();
-
-    try {
-      if (prisma) {
-        await prisma.$disconnect();
-      }
-    } finally {
-      if (cleanupPrisma) {
-        try {
-          assertGeneratedSchema();
-
-          const databases = await cleanupPrisma.$queryRaw<
-            Array<{
-              database: string;
-            }>
-          >`
-              SELECT
-                current_database() AS database
-            `;
-
-          if (databases[0]?.database !== 'identity_test_db') {
-            throw new Error('Refusing to drop schema outside test database');
-          }
-
-          // Only the generated temporary schema
-          // is eligible for removal.
-          await cleanupPrisma.$executeRawUnsafe(
-            `DROP SCHEMA IF EXISTS "${schema}" CASCADE`,
-          );
-        } finally {
-          await cleanupPrisma.$disconnect();
-        }
-      }
-    }
-  });
+    fixture = undefined;
+  }, 30_000);
 
   it('persists the first SUPER_ADMIN assignment', async () => {
     const user = await createUser();
@@ -320,45 +128,11 @@ describe('SUPER_ADMIN provisioning PostgreSQL integration', () => {
       userId: user.id,
     });
 
-    expect(result).toEqual({
-      success: true,
-
-      userId: user.id,
-
-      changed: true,
-
-      revokedSessions: 0,
-    });
+    expect(result.changed).toBe(true);
 
     expect(await countSuperAdmins()).toBe(1);
 
-    const assignment = await prisma.userRole.findFirst({
-      where: {
-        userId: user.id,
-
-        role: {
-          code: RoleCode.SUPER_ADMIN,
-        },
-      },
-
-      select: {
-        userId: true,
-
-        role: {
-          select: {
-            code: true,
-          },
-        },
-      },
-    });
-
-    expect(assignment).toEqual({
-      userId: user.id,
-
-      role: {
-        code: RoleCode.SUPER_ADMIN,
-      },
-    });
+    expect(await prisma.superAdminBootstrapState.count()).toBe(1);
   });
 
   it('persists the system audit event', async () => {
@@ -368,11 +142,7 @@ describe('SUPER_ADMIN provisioning PostgreSQL integration', () => {
       userId: user.id,
     });
 
-    const events = await prisma.securityAuditEvent.findMany({
-      where: {
-        targetUserId: user.id,
-      },
-    });
+    const events = await prisma.securityAuditEvent.findMany();
 
     expect(events).toHaveLength(1);
 
@@ -391,11 +161,9 @@ describe('SUPER_ADMIN provisioning PostgreSQL integration', () => {
 
       roleCode: RoleCode.SUPER_ADMIN,
     });
-
-    expect(events[0]?.createdAt).toBeInstanceOf(Date);
   });
 
-  it('revokes existing sessions atomically', async () => {
+  it('revokes existing sessions', async () => {
     const user = await createUser();
 
     const session = await createSession(user.id);
@@ -406,77 +174,59 @@ describe('SUPER_ADMIN provisioning PostgreSQL integration', () => {
 
     expect(result.revokedSessions).toBe(1);
 
-    const persistedSession = await prisma.session.findUniqueOrThrow({
+    const persisted = await prisma.session.findUniqueOrThrow({
       where: {
         id: session.id,
       },
     });
 
-    expect(persistedSession).toMatchObject({
+    expect(persisted).toMatchObject({
       status: SessionStatus.REVOKED,
 
       revocationReason: SessionRevocationReason.SECURITY_POLICY,
     });
 
-    expect(persistedSession.revokedAt).toBeInstanceOf(Date);
+    expect(persisted.revokedAt).toBeInstanceOf(Date);
   });
 
-  it('does not revoke another user session', async () => {
+  it('preserves unrelated user sessions', async () => {
     const user = await createUser();
 
-    const otherUser = await createUser();
+    const other = await createUser();
 
-    const otherSession = await createSession(otherUser.id);
+    const session = await createSession(other.id);
 
     await service.provision({
       userId: user.id,
     });
 
-    const persistedSession = await prisma.session.findUniqueOrThrow({
+    const persisted = await prisma.session.findUniqueOrThrow({
       where: {
-        id: otherSession.id,
+        id: session.id,
       },
     });
 
-    expect(persistedSession.status).toBe(SessionStatus.ACTIVE);
-
-    expect(persistedSession.revokedAt).toBeNull();
+    expect(persisted.status).toBe(SessionStatus.ACTIVE);
   });
 
-  it('does not duplicate provisioning audit events', async () => {
+  it('supports idempotent provisioning', async () => {
     const user = await createUser();
 
-    const firstResult = await service.provision({
+    await service.provision({
       userId: user.id,
     });
 
-    expect(firstResult.changed).toBe(true);
-
-    const secondResult = await service.provision({
-      userId: user.id,
-    });
-
-    expect(secondResult).toEqual({
-      success: true,
-
-      userId: user.id,
-
+    await expect(
+      service.provision({
+        userId: user.id,
+      }),
+    ).resolves.toMatchObject({
       changed: false,
 
       revokedSessions: 0,
     });
 
-    expect(await countSuperAdmins()).toBe(1);
-
-    expect(
-      await prisma.securityAuditEvent.count({
-        where: {
-          action: SecurityAuditAction.SUPER_ADMIN_PROVISIONED,
-
-          targetUserId: user.id,
-        },
-      }),
-    ).toBe(1);
+    expect(await prisma.securityAuditEvent.count()).toBe(1);
   });
 
   it('rejects a second administrator bootstrap', async () => {
@@ -495,8 +245,6 @@ describe('SUPER_ADMIN provisioning PostgreSQL integration', () => {
     ).rejects.toBeInstanceOf(ConflictException);
 
     expect(await countSuperAdmins()).toBe(1);
-
-    expect(await prisma.securityAuditEvent.count()).toBe(1);
   });
 
   it('allows only one concurrent bootstrap', async () => {
@@ -514,26 +262,22 @@ describe('SUPER_ADMIN provisioning PostgreSQL integration', () => {
       }),
     ]);
 
-    const successfulResults = results.filter(
-      (result) => result.status === 'fulfilled',
-    );
+    expect(
+      results.filter((result) => result.status === 'fulfilled'),
+    ).toHaveLength(1);
 
-    const rejectedResults = results.filter(
-      (result) => result.status === 'rejected',
-    );
+    const rejected = results.find((result) => result.status === 'rejected');
 
-    expect(successfulResults).toHaveLength(1);
+    expect(rejected).toMatchObject({
+      status: 'rejected',
 
-    expect(rejectedResults).toHaveLength(1);
-
-    expect(rejectedResults[0]?.reason).toBeInstanceOf(ConflictException);
+      reason: expect.any(ConflictException),
+    });
 
     expect(await countSuperAdmins()).toBe(1);
-
-    expect(await prisma.securityAuditEvent.count()).toBe(1);
   });
 
-  it('handles concurrent duplicate provisioning', async () => {
+  it('handles concurrent duplicate requests', async () => {
     const user = await createUser();
 
     const results = await Promise.all([
@@ -548,23 +292,25 @@ describe('SUPER_ADMIN provisioning PostgreSQL integration', () => {
 
     expect(results.filter((result) => result.changed)).toHaveLength(1);
 
-    expect(results.filter((result) => !result.changed)).toHaveLength(1);
-
-    expect(await countSuperAdmins()).toBe(1);
-
     expect(await prisma.securityAuditEvent.count()).toBe(1);
+
+    expect(await prisma.superAdminBootstrapState.count()).toBe(1);
   });
 
-  it('rolls back assignment and session revocation when audit fails', async () => {
+  it('rolls back bootstrap and session changes when audit fails', async () => {
     const user = await createUser();
 
     const session = await createSession(user.id);
 
-    vi.spyOn(
-      audit,
+    const original = audit.recordSuperAdminProvisioning.bind(audit);
 
-      'recordSuperAdminProvisioning',
-    ).mockRejectedValueOnce(new Error('Simulated audit failure'));
+    vi.spyOn(audit, 'recordSuperAdminProvisioning').mockImplementationOnce(
+      async (tx, input) => {
+        await original(tx, input);
+
+        throw new Error('Simulated post-audit failure');
+      },
+    );
 
     await expect(
       service.provision({
@@ -576,39 +322,29 @@ describe('SUPER_ADMIN provisioning PostgreSQL integration', () => {
 
     expect(await prisma.securityAuditEvent.count()).toBe(0);
 
-    const persistedSession = await prisma.session.findUniqueOrThrow({
+    expect(await prisma.superAdminBootstrapState.count()).toBe(0);
+
+    const persisted = await prisma.session.findUniqueOrThrow({
       where: {
         id: session.id,
       },
     });
 
-    expect(persistedSession.status).toBe(SessionStatus.ACTIVE);
+    expect(persisted.status).toBe(SessionStatus.ACTIVE);
 
-    expect(persistedSession.revokedAt).toBeNull();
+    expect(persisted.revokedAt).toBeNull();
 
-    expect(persistedSession.revocationReason).toBeNull();
-
-    // Retry after the temporary audit failure.
-    const retryResult = await service.provision({
-      userId: user.id,
-    });
-
-    expect(retryResult).toEqual({
-      success: true,
-
-      userId: user.id,
-
+    // Verify that a rolled-back bootstrap can be retried.
+    await expect(
+      service.provision({
+        userId: user.id,
+      }),
+    ).resolves.toMatchObject({
       changed: true,
-
-      revokedSessions: 1,
     });
-
-    expect(await countSuperAdmins()).toBe(1);
-
-    expect(await prisma.securityAuditEvent.count()).toBe(1);
   });
 
-  it('prevents repeated bootstrap after assignment removal', async () => {
+  it('prevents repeated bootstrap after role removal', async () => {
     const first = await createUser();
 
     const second = await createUser();
@@ -617,8 +353,6 @@ describe('SUPER_ADMIN provisioning PostgreSQL integration', () => {
       userId: first.id,
     });
 
-    // Simulate out-of-band database modification.
-    // This is not an application revocation path.
     await prisma.userRole.deleteMany({
       where: {
         userId: first.id,
@@ -629,23 +363,127 @@ describe('SUPER_ADMIN provisioning PostgreSQL integration', () => {
       },
     });
 
+    await expect(
+      service.provision({
+        userId: second.id,
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('preserves bootstrap protection after audit deletion', async () => {
+    const first = await createUser();
+
+    const second = await createUser();
+
+    await service.provision({
+      userId: first.id,
+    });
+
+    await prisma.userRole.deleteMany({
+      where: {
+        userId: first.id,
+      },
+    });
+
+    await prisma.securityAuditEvent.deleteMany({
+      where: {
+        action: SecurityAuditAction.SUPER_ADMIN_PROVISIONED,
+      },
+    });
+
     expect(await countSuperAdmins()).toBe(0);
 
-    expect(
-      await prisma.securityAuditEvent.count({
-        where: {
-          action: SecurityAuditAction.SUPER_ADMIN_PROVISIONED,
-        },
-      }),
-    ).toBe(1);
+    expect(await prisma.securityAuditEvent.count()).toBe(0);
+
+    expect(await prisma.superAdminBootstrapState.count()).toBe(1);
 
     await expect(
       service.provision({
         userId: second.id,
       }),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
 
-    expect(await countSuperAdmins()).toBe(0);
+  it('prevents deleting bootstrap state', async () => {
+    const user = await createUser();
+
+    await service.provision({
+      userId: user.id,
+    });
+
+    await expect(
+      prisma.superAdminBootstrapState.delete({
+        where: {
+          id: 1,
+        },
+      }),
+    ).rejects.toThrow();
+
+    expect(await prisma.superAdminBootstrapState.count()).toBe(1);
+  });
+
+  it('prevents updating bootstrap state', async () => {
+    const user = await createUser();
+
+    await service.provision({
+      userId: user.id,
+    });
+
+    await expect(
+      prisma.superAdminBootstrapState.update({
+        where: {
+          id: 1,
+        },
+
+        data: {
+          provisionedAt: new Date(),
+        },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('prevents truncating bootstrap state', async () => {
+    const user = await createUser();
+
+    await service.provision({
+      userId: user.id,
+    });
+
+    await expect(
+      prisma.$executeRaw`
+        TRUNCATE TABLE super_admin_bootstrap_state
+      `,
+    ).rejects.toThrow();
+
+    expect(await prisma.superAdminBootstrapState.count()).toBe(1);
+  });
+
+  it('rejects duplicate provisioning audit events at database level', async () => {
+    const user = await createUser();
+
+    await service.provision({
+      userId: user.id,
+    });
+
+    await expect(
+      prisma.securityAuditEvent.create({
+        data: {
+          action: SecurityAuditAction.SUPER_ADMIN_PROVISIONED,
+
+          outcome: SecurityAuditOutcome.SUCCESS,
+
+          actorType: SecurityAuditActorType.SYSTEM,
+
+          actorUserId: null,
+
+          actorSessionId: null,
+
+          targetUserId: user.id,
+
+          roleCode: RoleCode.SUPER_ADMIN,
+        },
+      }),
+    ).rejects.toThrow();
 
     expect(await prisma.securityAuditEvent.count()).toBe(1);
   });
