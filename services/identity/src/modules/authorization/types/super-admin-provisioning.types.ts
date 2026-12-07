@@ -1,5 +1,5 @@
 export interface ProvisionSuperAdminInput {
-  readonly targetUserId: string;
+  readonly userId: string;
 }
 
 export interface ProvisionSuperAdminResult {

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   HttpException,
   Inject,
@@ -13,22 +14,27 @@ import { PrismaService } from '../../database/prisma.service.js';
 
 import { SecurityAuditService } from '../../security-audit/services/security-audit.service.js';
 
-import { IDENTITY_PERMISSION } from '../constants/permission.constants.js';
+import {
+  SUPER_ADMIN_PROVISIONING_ERROR,
+  SUPER_ADMIN_PROVISIONING_POLICY,
+} from '../constants/super-admin-provisioning.constants.js';
 
-import { ROLE_MANAGEMENT_POLICY } from '../constants/role-management.constants.js';
-
-import { RoleManagementRepository } from '../repositories/role-management.repository.js';
+import { acquireRoleManagementLock } from '../utils/authorization-lock.util.js';
 
 import type {
   ProvisionSuperAdminInput,
   ProvisionSuperAdminResult,
 } from '../types/super-admin-provisioning.types.js';
 
-import { acquireRoleManagementLock } from '../utils/authorization-lock.util.js';
+interface LockedProvisioningUser {
+  id: string;
 
-import { normalizeResourceIdentifier } from '../utils/role-management-input.util.js';
+  email: string | null;
 
-import { RoleSessionInvalidationService } from './role-session-invalidation.service.js';
+  status: UserStatus;
+
+  emailVerifiedAt: Date | null;
+}
 
 @Injectable()
 export class SuperAdminProvisioningService {
@@ -36,101 +42,87 @@ export class SuperAdminProvisioningService {
     @Inject(PrismaService)
     private readonly prisma: PrismaService,
 
-    @Inject(RoleManagementRepository)
-    private readonly repository: RoleManagementRepository,
-
     @Inject(SecurityAuditService)
-    private readonly audit: SecurityAuditService,
-
-    @Inject(RoleSessionInvalidationService)
-    private readonly sessionInvalidation: RoleSessionInvalidationService,
+    private readonly securityAudit: SecurityAuditService,
   ) {}
 
   async provision(
     input: ProvisionSuperAdminInput,
   ): Promise<ProvisionSuperAdminResult> {
-    const targetUserId = normalizeResourceIdentifier(input.targetUserId);
+    this.assertEnvironment();
+
+    const userId = this.normalizeUserId(input?.userId);
 
     try {
       return await this.prisma.$transaction(
-        async (transaction) => {
-          await acquireRoleManagementLock(transaction);
+        async (tx) => {
+          await acquireRoleManagementLock(tx);
 
-          const users = await this.repository.lockUsers(
-            transaction,
-            targetUserId,
-            targetUserId,
-          );
+          const users = await tx.$queryRaw<LockedProvisioningUser[]>`
+              SELECT
+                id,
+                email,
+                status,
+                email_verified_at AS "emailVerifiedAt"
+              FROM users
+              WHERE id = ${userId}::uuid
+              FOR UPDATE
+            `;
 
-          const target = users.find((user) => user.id === targetUserId);
+          const user = users[0];
 
-          if (!target) {
-            throw new NotFoundException('Target user not found');
-          }
-
-          if (target.status !== UserStatus.ACTIVE || !target.emailVerifiedAt) {
-            throw new ConflictException(
-              'Target account must be active and verified',
+          if (!user) {
+            throw new NotFoundException(
+              SUPER_ADMIN_PROVISIONING_ERROR.USER_NOT_FOUND,
             );
           }
 
-          const hasCredential = await this.repository.hasCredential(
-            transaction,
-            targetUserId,
-          );
-
-          if (!hasCredential) {
-            throw new ConflictException('Target account requires credentials');
+          if (
+            user.status !== UserStatus.ACTIVE ||
+            !user.email ||
+            !user.emailVerifiedAt
+          ) {
+            throw new ConflictException(
+              SUPER_ADMIN_PROVISIONING_ERROR.USER_NOT_ELIGIBLE,
+            );
           }
 
-          const role = await transaction.role.findUnique({
+          const credential = await tx.credential.findUnique({
+            where: {
+              userId,
+            },
+
+            select: {
+              id: true,
+            },
+          });
+
+          if (!credential) {
+            throw new ConflictException(
+              SUPER_ADMIN_PROVISIONING_ERROR.USER_NOT_ELIGIBLE,
+            );
+          }
+
+          const role = await tx.role.findUnique({
             where: {
               code: RoleCode.SUPER_ADMIN,
             },
 
             select: {
               id: true,
-
-              permissions: {
-                select: {
-                  permission: {
-                    select: {
-                      code: true,
-                    },
-                  },
-                },
-              },
             },
           });
 
           if (!role) {
-            throw new ConflictException('SUPER_ADMIN role has not been seeded');
-          }
-
-          const permissions = new Set(
-            role.permissions.map((grant) => grant.permission.code),
-          );
-
-          const requiredPermissions = [
-            IDENTITY_PERMISSION.ROLE_READ,
-            IDENTITY_PERMISSION.ROLE_ASSIGN,
-            IDENTITY_PERMISSION.ROLE_REVOKE,
-          ];
-
-          if (
-            !requiredPermissions.every((permission) =>
-              permissions.has(permission),
-            )
-          ) {
             throw new ConflictException(
-              'SUPER_ADMIN permission configuration is incomplete',
+              SUPER_ADMIN_PROVISIONING_ERROR.ROLE_NOT_FOUND,
             );
           }
 
-          const existingAssignment = await transaction.userRole.findUnique({
+          const existingAssignment = await tx.userRole.findUnique({
             where: {
               userId_roleId: {
-                userId: targetUserId,
+                userId,
 
                 roleId: role.id,
               },
@@ -145,7 +137,7 @@ export class SuperAdminProvisioningService {
             return {
               success: true,
 
-              userId: targetUserId,
+              userId,
 
               changed: false,
 
@@ -153,45 +145,64 @@ export class SuperAdminProvisioningService {
             };
           }
 
-          const existingSuperAdmins = await transaction.userRole.count({
+          const existingSuperAdmin = await tx.userRole.findFirst({
             where: {
+              roleId: role.id,
+            },
+
+            select: {
+              userId: true,
+            },
+          });
+
+          const provisioningHistory = await tx.securityAuditEvent.findFirst({
+            where: {
+              action: 'SUPER_ADMIN_PROVISIONED',
+            },
+
+            select: {
+              id: true,
+            },
+          });
+
+          if (existingSuperAdmin || provisioningHistory) {
+            throw new ConflictException(
+              SUPER_ADMIN_PROVISIONING_ERROR.ALREADY_PROVISIONED,
+            );
+          }
+
+          await tx.userRole.create({
+            data: {
+              userId,
+
               roleId: role.id,
             },
           });
 
-          if (existingSuperAdmins > 0) {
-            throw new ConflictException(
-              'Initial SUPER_ADMIN provisioning has already been completed',
-            );
-          }
+          const revokedSessions = await tx.$executeRaw`
+              UPDATE sessions
+              SET
+                status = 'REVOKED',
+                revoked_at = clock_timestamp(),
+                revocation_reason = 'SECURITY_POLICY',
+                updated_at = clock_timestamp()
+              WHERE
+                user_id = ${userId}::uuid
+                AND status = 'ACTIVE'
+            `;
 
-          const changed = await this.repository.assignRole(
-            transaction,
-            targetUserId,
-            role.id,
-          );
-
-          if (!changed) {
-            throw new ConflictException('SUPER_ADMIN provisioning conflict');
-          }
-
-          const revokedSessions = await this.sessionInvalidation.invalidate(
-            transaction,
-            targetUserId,
-          );
-
-          await this.audit.recordSuperAdminProvisioning(
-            transaction,
+          await this.securityAudit.recordSuperAdminProvisioning(
+            tx,
 
             {
-              targetUserId,
+              targetUserId: userId,
             },
           );
 
           return {
             success: true,
 
-            userId: targetUserId,
+            userId,
 
             changed: true,
 
@@ -202,9 +213,9 @@ export class SuperAdminProvisioningService {
         {
           isolationLevel: 'ReadCommitted',
 
-          maxWait: ROLE_MANAGEMENT_POLICY.transactionMaxWaitMs,
+          maxWait: SUPER_ADMIN_PROVISIONING_POLICY.transactionMaxWaitMs,
 
-          timeout: ROLE_MANAGEMENT_POLICY.transactionTimeoutMs,
+          timeout: SUPER_ADMIN_PROVISIONING_POLICY.transactionTimeoutMs,
         },
       );
     } catch (error) {
@@ -213,8 +224,34 @@ export class SuperAdminProvisioningService {
       }
 
       throw new ServiceUnavailableException(
-        'SUPER_ADMIN provisioning temporarily unavailable',
+        SUPER_ADMIN_PROVISIONING_ERROR.UNAVAILABLE,
       );
     }
+  }
+
+  private assertEnvironment(): void {
+    const environment = process.env.NODE_ENV;
+
+    if (environment !== 'development' && environment !== 'test') {
+      throw new ServiceUnavailableException(
+        SUPER_ADMIN_PROVISIONING_ERROR.ENVIRONMENT_NOT_ALLOWED,
+      );
+    }
+  }
+
+  private normalizeUserId(value: unknown): string {
+    if (
+      typeof value !== 'string' ||
+      value.length !== 36 ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        value,
+      )
+    ) {
+      throw new BadRequestException(
+        SUPER_ADMIN_PROVISIONING_ERROR.INVALID_USER_ID,
+      );
+    }
+
+    return value.toLowerCase();
   }
 }

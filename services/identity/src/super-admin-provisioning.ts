@@ -77,9 +77,8 @@ async function bootstrap(): Promise<void> {
     const provisioning = application.get(SuperAdminProvisioningService);
 
     const result = await provisioning.provision({
-      targetUserId,
+      userId: targetUserId,
     });
-
     console.log(
       JSON.stringify({
         event: 'identity.super_admin.provisioning.completed',

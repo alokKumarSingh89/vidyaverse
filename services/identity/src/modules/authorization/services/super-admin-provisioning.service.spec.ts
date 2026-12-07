@@ -5,9 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-import type { Prisma } from '../../../generated/prisma/client.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RoleCode, UserStatus } from '../../../generated/prisma/enums.js';
 
@@ -15,33 +13,33 @@ import type { PrismaService } from '../../database/prisma.service.js';
 
 import type { SecurityAuditService } from '../../security-audit/services/security-audit.service.js';
 
-import type { RoleManagementRepository } from '../repositories/role-management.repository.js';
-
-import type { RoleSessionInvalidationService } from './role-session-invalidation.service.js';
-
-import { IDENTITY_PERMISSION } from '../constants/permission.constants.js';
-
 import { SuperAdminProvisioningService } from './super-admin-provisioning.service.js';
 
 describe('SuperAdminProvisioningService', () => {
-  const targetUserId = '11111111-1111-4111-8111-111111111111';
+  const userId = '11111111-1111-4111-8111-111111111111';
 
   const roleId = '22222222-2222-4222-8222-222222222222';
 
-  const input = {
-    targetUserId,
-  };
+  const otherUserId = '33333333-3333-4333-8333-333333333333';
 
-  const target = {
-    id: targetUserId,
+  const activeUser = {
+    id: userId,
+
+    email: 'admin@example.test',
 
     status: UserStatus.ACTIVE,
 
     emailVerifiedAt: new Date(),
   };
 
-  const transaction = {
+  const tx = {
+    $queryRaw: vi.fn(),
+
     $executeRaw: vi.fn(),
+
+    credential: {
+      findUnique: vi.fn(),
+    },
 
     role: {
       findUnique: vi.fn(),
@@ -50,7 +48,13 @@ describe('SuperAdminProvisioningService', () => {
     userRole: {
       findUnique: vi.fn(),
 
-      count: vi.fn(),
+      findFirst: vi.fn(),
+
+      create: vi.fn(),
+    },
+
+    securityAuditEvent: {
+      findFirst: vi.fn(),
     },
   };
 
@@ -58,20 +62,8 @@ describe('SuperAdminProvisioningService', () => {
     $transaction: vi.fn(),
   };
 
-  const repository = {
-    lockUsers: vi.fn(),
-
-    hasCredential: vi.fn(),
-
-    assignRole: vi.fn(),
-  };
-
   const audit = {
     recordSuperAdminProvisioning: vi.fn(),
-  };
-
-  const invalidation = {
-    invalidate: vi.fn(),
   };
 
   let service: SuperAdminProvisioningService;
@@ -79,244 +71,288 @@ describe('SuperAdminProvisioningService', () => {
   beforeEach(() => {
     vi.resetAllMocks();
 
-    transaction.$executeRaw.mockResolvedValue(0);
+    vi.stubEnv('NODE_ENV', 'test');
 
-    prisma.$transaction.mockImplementation(
-      async (operation: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
-        operation(transaction as unknown as Prisma.TransactionClient),
-    );
+    tx.$queryRaw.mockImplementation(async (strings: TemplateStringsArray) => {
+      const sql = strings.join(' ');
 
-    repository.lockUsers.mockResolvedValue([target]);
+      if (sql.includes('pg_advisory_xact_lock')) {
+        return [{ acquired: 1 }];
+      }
 
-    repository.hasCredential.mockResolvedValue(true);
-
-    repository.assignRole.mockResolvedValue(true);
-
-    transaction.role.findUnique.mockResolvedValue({
-      id: roleId,
-
-      code: RoleCode.SUPER_ADMIN,
-
-      permissions: [
-        IDENTITY_PERMISSION.ROLE_READ,
-        IDENTITY_PERMISSION.ROLE_ASSIGN,
-        IDENTITY_PERMISSION.ROLE_REVOKE,
-      ].map((code) => ({
-        permission: {
-          code,
-        },
-      })),
+      return [activeUser];
     });
 
-    transaction.userRole.findUnique.mockResolvedValue(null);
+    tx.$executeRaw.mockImplementation(async (strings: TemplateStringsArray) => {
+      const sql = strings.join(' ');
 
-    transaction.userRole.count.mockResolvedValue(0);
+      return sql.includes('UPDATE sessions') ? 2 : 0;
+    });
 
-    invalidation.invalidate.mockResolvedValue(2);
+    tx.credential.findUnique.mockResolvedValue({
+      id: 'credential-id',
+    });
+
+    tx.role.findUnique.mockResolvedValue({
+      id: roleId,
+    });
+
+    tx.userRole.findUnique.mockResolvedValue(null);
+
+    tx.userRole.findFirst.mockResolvedValue(null);
+
+    tx.securityAuditEvent.findFirst.mockResolvedValue(null);
+
+    tx.userRole.create.mockResolvedValue({
+      userId,
+      roleId,
+    });
 
     audit.recordSuperAdminProvisioning.mockResolvedValue(undefined);
+
+    prisma.$transaction.mockImplementation(
+      async (operation: (transaction: typeof tx) => Promise<unknown>) =>
+        operation(tx),
+    );
 
     service = new SuperAdminProvisioningService(
       prisma as unknown as PrismaService,
 
-      repository as unknown as RoleManagementRepository,
-
       audit as unknown as SecurityAuditService,
-
-      invalidation as unknown as RoleSessionInvalidationService,
     );
   });
 
-  it('provisions the initial SUPER_ADMIN', async () => {
-    await expect(service.provision(input)).resolves.toEqual({
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('provisions the first SUPER_ADMIN', async () => {
+    await expect(service.provision({ userId })).resolves.toEqual({
       success: true,
 
-      userId: targetUserId,
+      userId,
 
       changed: true,
 
       revokedSessions: 2,
     });
 
-    expect(repository.assignRole).toHaveBeenCalledWith(
-      transaction,
-      targetUserId,
-      roleId,
-    );
-  });
+    expect(tx.userRole.create).toHaveBeenCalledExactlyOnceWith({
+      data: {
+        userId,
 
-  it('rejects invalid identifiers', async () => {
-    await expect(
-      service.provision({
-        targetUserId: 'invalid',
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
-
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-  });
-
-  it('acquires advisory lock before user locks', async () => {
-    await service.provision(input);
-
-    expect(transaction.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
-      repository.lockUsers.mock.invocationCallOrder[0],
-    );
-  });
-
-  it('rejects missing users', async () => {
-    repository.lockUsers.mockResolvedValue([]);
-
-    await expect(service.provision(input)).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
-  });
-
-  it.each([
-    UserStatus.SUSPENDED,
-    UserStatus.DEACTIVATED,
-    UserStatus.PENDING_VERIFICATION,
-  ])('rejects user status %s', async (status) => {
-    repository.lockUsers.mockResolvedValue([
-      {
-        ...target,
-        status,
+        roleId,
       },
-    ]);
-
-    await expect(service.provision(input)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    });
   });
 
-  it('rejects unverified users', async () => {
-    repository.lockUsers.mockResolvedValue([
-      {
-        ...target,
+  it('looks up the SUPER_ADMIN role', async () => {
+    await service.provision({ userId });
 
-        emailVerifiedAt: null,
+    expect(tx.role.findUnique).toHaveBeenCalledWith({
+      where: {
+        code: RoleCode.SUPER_ADMIN,
       },
-    ]);
 
-    await expect(service.provision(input)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
-  });
-
-  it('requires existing credentials', async () => {
-    repository.hasCredential.mockResolvedValue(false);
-
-    await expect(service.provision(input)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
-  });
-
-  it('requires a seeded SUPER_ADMIN role', async () => {
-    transaction.role.findUnique.mockResolvedValue(null);
-
-    await expect(service.provision(input)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
-  });
-
-  it('requires configured administrative permissions', async () => {
-    transaction.role.findUnique.mockResolvedValue({
-      id: roleId,
-
-      permissions: [],
+      select: {
+        id: true,
+      },
     });
-
-    await expect(service.provision(input)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
-
-    expect(repository.assignRole).not.toHaveBeenCalled();
   });
 
-  it('prevents provisioning a second SUPER_ADMIN', async () => {
-    transaction.userRole.count.mockResolvedValue(1);
+  it('records a system provisioning audit event', async () => {
+    await service.provision({ userId });
 
-    await expect(service.provision(input)).rejects.toBeInstanceOf(
-      ConflictException,
+    expect(audit.recordSuperAdminProvisioning).toHaveBeenCalledExactlyOnceWith(
+      tx,
+
+      {
+        targetUserId: userId,
+      },
     );
-
-    expect(repository.assignRole).not.toHaveBeenCalled();
   });
 
-  it('returns no change for the already provisioned user', async () => {
-    transaction.userRole.findUnique.mockResolvedValue({
-      userId: targetUserId,
-    });
+  it('revokes existing sessions on promotion', async () => {
+    await service.provision({ userId });
 
-    await expect(service.provision(input)).resolves.toEqual({
+    const queries = tx.$executeRaw.mock.calls.map(([strings]) =>
+      strings.join(' '),
+    );
+
+    expect(
+      queries.some(
+        (sql) =>
+          sql.includes('UPDATE sessions') && sql.includes('SECURITY_POLICY'),
+      ),
+    ).toBe(true);
+  });
+
+  it('is idempotent for an existing assignment', async () => {
+    tx.userRole.findUnique.mockResolvedValue({ userId });
+
+    await expect(service.provision({ userId })).resolves.toEqual({
       success: true,
 
-      userId: targetUserId,
+      userId,
 
       changed: false,
 
       revokedSessions: 0,
     });
 
-    expect(invalidation.invalidate).not.toHaveBeenCalled();
+    expect(tx.userRole.create).not.toHaveBeenCalled();
 
     expect(audit.recordSuperAdminProvisioning).not.toHaveBeenCalled();
   });
 
-  it('rejects unexpected assignment conflicts', async () => {
-    repository.assignRole.mockResolvedValue(false);
+  it('rejects provisioning another SUPER_ADMIN', async () => {
+    tx.userRole.findFirst.mockResolvedValue({
+      userId: otherUserId,
+    });
 
-    await expect(service.provision(input)).rejects.toBeInstanceOf(
+    await expect(service.provision({ userId })).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+
+    expect(tx.userRole.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects provisioning after historical bootstrap', async () => {
+    tx.securityAuditEvent.findFirst.mockResolvedValue({
+      id: 'existing-audit-event',
+    });
+
+    await expect(service.provision({ userId })).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+
+    expect(tx.userRole.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a nonexistent user', async () => {
+    tx.$queryRaw.mockImplementation(async (strings: TemplateStringsArray) =>
+      strings.join(' ').includes('pg_advisory_xact_lock')
+        ? [{ acquired: 1 }]
+        : [],
+    );
+
+    await expect(service.provision({ userId })).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it.each([
+    UserStatus.PENDING_VERIFICATION,
+
+    UserStatus.SUSPENDED,
+
+    UserStatus.DEACTIVATED,
+  ])('rejects account status %s', async (status) => {
+    tx.$queryRaw.mockImplementation(async (strings: TemplateStringsArray) =>
+      strings.join(' ').includes('pg_advisory_xact_lock')
+        ? [{ acquired: 1 }]
+        : [
+            {
+              ...activeUser,
+
+              status,
+            },
+          ],
+    );
+
+    await expect(service.provision({ userId })).rejects.toBeInstanceOf(
       ConflictException,
     );
   });
 
-  it('invalidates sessions within the provisioning transaction', async () => {
-    await service.provision(input);
+  it('rejects an unverified account', async () => {
+    tx.$queryRaw.mockImplementation(async (strings: TemplateStringsArray) =>
+      strings.join(' ').includes('pg_advisory_xact_lock')
+        ? [{ acquired: 1 }]
+        : [
+            {
+              ...activeUser,
 
-    expect(invalidation.invalidate).toHaveBeenCalledExactlyOnceWith(
-      transaction,
-      targetUserId,
+              emailVerifiedAt: null,
+            },
+          ],
+    );
+
+    await expect(service.provision({ userId })).rejects.toBeInstanceOf(
+      ConflictException,
     );
   });
 
-  it('records the system provisioning audit event', async () => {
-    await service.provision(input);
+  it('rejects an account without email', async () => {
+    tx.$queryRaw.mockImplementation(async (strings: TemplateStringsArray) =>
+      strings.join(' ').includes('pg_advisory_xact_lock')
+        ? [{ acquired: 1 }]
+        : [
+            {
+              ...activeUser,
 
-    expect(audit.recordSuperAdminProvisioning).toHaveBeenCalledExactlyOnceWith(
-      transaction,
+              email: null,
+            },
+          ],
+    );
 
-      {
-        targetUserId,
-      },
+    await expect(service.provision({ userId })).rejects.toBeInstanceOf(
+      ConflictException,
     );
   });
 
-  it('rejects transaction on session invalidation failure', async () => {
-    invalidation.invalidate.mockRejectedValue(new Error('Invalidation failed'));
+  it('rejects accounts without credentials', async () => {
+    tx.credential.findUnique.mockResolvedValue(null);
 
-    await expect(service.provision(input)).rejects.toBeInstanceOf(
+    await expect(service.provision({ userId })).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('rejects missing SUPER_ADMIN configuration', async () => {
+    tx.role.findUnique.mockResolvedValue(null);
+
+    await expect(service.provision({ userId })).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('rejects invalid identifiers before database access', async () => {
+    await expect(
+      service.provision({
+        userId: 'invalid',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects production provisioning', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+
+    await expect(service.provision({ userId })).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );
 
-    expect(audit.recordSuperAdminProvisioning).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('rejects transaction on audit failure', async () => {
+  it('propagates audit failure to the transaction', async () => {
     audit.recordSuperAdminProvisioning.mockRejectedValue(
-      new Error('Audit failed'),
+      new Error('Audit failure'),
     );
 
-    await expect(service.provision(input)).rejects.toBeInstanceOf(
+    await expect(service.provision({ userId })).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );
   });
 
-  it('sanitizes infrastructure errors', async () => {
+  it('sanitizes database errors', async () => {
     prisma.$transaction.mockRejectedValue(
-      new Error('Sensitive database information'),
+      new Error('Sensitive database error'),
     );
 
-    await expect(service.provision(input)).rejects.toThrow(
+    await expect(service.provision({ userId })).rejects.toThrow(
       'SUPER_ADMIN provisioning temporarily unavailable',
     );
   });
