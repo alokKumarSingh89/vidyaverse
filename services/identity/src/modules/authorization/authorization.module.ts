@@ -12,6 +12,8 @@ import { AdminAuthorizationController } from './controllers/admin-authorization.
 
 import { AdminRoleManagementController } from './controllers/admin-role-management.controller.js';
 
+import { AdminSecurityAuditController } from './controllers/admin-security-audit.controller.js';
+
 import { AuthorizationService } from './services/authorization.service.js';
 
 import { AuthorizationCatalogService } from './services/authorization-catalog.service.js';
@@ -35,6 +37,8 @@ import { AdminRateLimitGuard } from './guards/admin-rate-limit.guard.js';
     AdminAuthorizationController,
 
     AdminRoleManagementController,
+
+    AdminSecurityAuditController,
   ],
 
   providers: [

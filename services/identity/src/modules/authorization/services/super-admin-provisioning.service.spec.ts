@@ -56,6 +56,9 @@ describe('SuperAdminProvisioningService', () => {
     securityAuditEvent: {
       findFirst: vi.fn(),
     },
+    superAdminBootstrapState: {
+      findUnique: vi.fn(),
+    },
   };
 
   const prisma = {
@@ -120,6 +123,7 @@ describe('SuperAdminProvisioningService', () => {
 
       audit as unknown as SecurityAuditService,
     );
+    tx.superAdminBootstrapState.findUnique.mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -355,5 +359,18 @@ describe('SuperAdminProvisioningService', () => {
     await expect(service.provision({ userId })).rejects.toThrow(
       'SUPER_ADMIN provisioning temporarily unavailable',
     );
+  });
+  it('rejects bootstrap even after audit history is removed', async () => {
+    tx.superAdminBootstrapState.findUnique.mockResolvedValue({ id: 1 });
+
+    tx.securityAuditEvent.findFirst.mockResolvedValue(null);
+
+    tx.userRole.findFirst.mockResolvedValue(null);
+
+    await expect(service.provision({ userId })).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+
+    expect(tx.userRole.create).not.toHaveBeenCalled();
   });
 });

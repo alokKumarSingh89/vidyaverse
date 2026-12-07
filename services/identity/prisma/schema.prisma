@@ -340,5 +340,13 @@ model SecurityAuditEvent {
   @@index([targetUserId, createdAt])
   @@index([action, createdAt])
   @@index([createdAt])
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "security_audit_events_cursor_idx")
   @@map("security_audit_events")
+}
+
+model SuperAdminBootstrapState {
+  id            Int      @id @default(1) @db.SmallInt
+  provisionedAt DateTime @default(now()) @map("provisioned_at") @db.Timestamptz(3)
+
+  @@map("super_admin_bootstrap_state")
 }

@@ -28,11 +28,8 @@ import type {
 
 interface LockedProvisioningUser {
   id: string;
-
   email: string | null;
-
   status: UserStatus;
-
   emailVerifiedAt: Date | null;
 }
 
@@ -88,13 +85,8 @@ export class SuperAdminProvisioningService {
           }
 
           const credential = await tx.credential.findUnique({
-            where: {
-              userId,
-            },
-
-            select: {
-              id: true,
-            },
+            where: { userId },
+            select: { id: true },
           });
 
           if (!credential) {
@@ -107,7 +99,6 @@ export class SuperAdminProvisioningService {
             where: {
               code: RoleCode.SUPER_ADMIN,
             },
-
             select: {
               id: true,
             },
@@ -123,11 +114,9 @@ export class SuperAdminProvisioningService {
             where: {
               userId_roleId: {
                 userId,
-
                 roleId: role.id,
               },
             },
-
             select: {
               userId: true,
             },
@@ -136,20 +125,21 @@ export class SuperAdminProvisioningService {
           if (existingAssignment) {
             return {
               success: true,
-
               userId,
-
               changed: false,
-
               revokedSessions: 0,
             };
           }
+
+          const bootstrapState = await tx.superAdminBootstrapState.findUnique({
+            where: { id: 1 },
+            select: { id: true },
+          });
 
           const existingSuperAdmin = await tx.userRole.findFirst({
             where: {
               roleId: role.id,
             },
-
             select: {
               userId: true,
             },
@@ -159,13 +149,12 @@ export class SuperAdminProvisioningService {
             where: {
               action: 'SUPER_ADMIN_PROVISIONED',
             },
-
             select: {
               id: true,
             },
           });
 
-          if (existingSuperAdmin || provisioningHistory) {
+          if (bootstrapState || existingSuperAdmin || provisioningHistory) {
             throw new ConflictException(
               SUPER_ADMIN_PROVISIONING_ERROR.ALREADY_PROVISIONED,
             );
@@ -174,7 +163,6 @@ export class SuperAdminProvisioningService {
           await tx.userRole.create({
             data: {
               userId,
-
               roleId: role.id,
             },
           });
@@ -189,27 +177,22 @@ export class SuperAdminProvisioningService {
               WHERE
                 user_id = ${userId}::uuid
                 AND status = 'ACTIVE'
+                AND revoked_at IS NULL
             `;
 
-          await this.securityAudit.recordSuperAdminProvisioning(
-            tx,
-
-            {
-              targetUserId: userId,
-            },
-          );
+          // The database trigger creates the permanent
+          // bootstrap state in the same transaction.
+          await this.securityAudit.recordSuperAdminProvisioning(tx, {
+            targetUserId: userId,
+          });
 
           return {
             success: true,
-
             userId,
-
             changed: true,
-
             revokedSessions,
           };
         },
-
         {
           isolationLevel: 'ReadCommitted',
 
@@ -230,9 +213,10 @@ export class SuperAdminProvisioningService {
   }
 
   private assertEnvironment(): void {
-    const environment = process.env.NODE_ENV;
-
-    if (environment !== 'development' && environment !== 'test') {
+    if (
+      process.env.NODE_ENV !== 'development' &&
+      process.env.NODE_ENV !== 'test'
+    ) {
       throw new ServiceUnavailableException(
         SUPER_ADMIN_PROVISIONING_ERROR.ENVIRONMENT_NOT_ALLOWED,
       );
