@@ -14,6 +14,8 @@ import { PasswordService } from '../../auth/services/password.service.js';
 
 import { PASSWORD_POLICY } from '../../auth/constants/password-policy.constants.js';
 
+import { isWellFormedPassword } from '../../auth/utils/password-input.util.js';
+
 import { PASSWORD_RESET_POLICY } from '../constants/password-reset.constants.js';
 
 import { PasswordResetTokenService } from './password-reset-token.service.js';
@@ -22,44 +24,43 @@ import type {
   ResetPasswordInput,
   ResetPasswordResult,
 } from '../types/password-reset.types.js';
-import { isWellFormedPassword } from '../utils/password-unicode.util.js';
 
 interface LockedUser {
-  id: string;
+  readonly id: string;
 
-  status: UserStatus;
+  readonly status: UserStatus;
 
-  emailVerifiedAt: Date | null;
+  readonly emailVerifiedAt: Date | null;
 }
 
 interface LockedCredential {
-  id: string;
+  readonly id: string;
 
-  passwordHash: string;
+  readonly passwordHash: string;
 
-  passwordChangedAt: Date;
+  readonly passwordChangedAt: Date;
 }
 
 interface LockedResetToken {
-  id: string;
+  readonly id: string;
 
-  userId: string;
+  readonly userId: string;
 
-  tokenHash: string;
+  readonly tokenHash: string;
 
-  passwordChangedAt: Date;
+  readonly passwordChangedAt: Date;
 
-  expiresAt: Date;
+  readonly expiresAt: Date;
 
-  createdAt: Date;
+  readonly createdAt: Date;
 
-  consumedAt: Date | null;
+  readonly consumedAt: Date | null;
 
-  revokedAt: Date | null;
+  readonly revokedAt: Date | null;
 }
 
 interface DatabaseTime {
-  now: Date;
+  readonly now: Date;
 }
 
 @Injectable()
@@ -126,8 +127,6 @@ export class ResetPasswordService {
 
     const credential = candidate.user.credential;
 
-    // Reject password reuse, including equivalent
-    // representations handled by the hash implementation.
     const reused = await this.passwords.verify(
       input.newPassword,
 
@@ -140,7 +139,6 @@ export class ResetPasswordService {
       );
     }
 
-    // Expensive password hashing outside the transaction.
     const newPasswordHash = await this.passwords.hash(input.newPassword);
 
     return this.prisma.$transaction(
@@ -254,6 +252,10 @@ export class ResetPasswordService {
       throw new Error('Unable to determine database time');
     }
 
+    if (now.getTime() < credential.passwordChangedAt.getTime()) {
+      throw this.invalidToken();
+    }
+
     if (
       !record ||
       record.tokenHash !== tokenHash ||
@@ -343,7 +345,7 @@ export class ResetPasswordService {
   }
 
   private validatePassword(password: string): void {
-    if (typeof password !== 'string' || !isWellFormedPassword(password)) {
+    if (!isWellFormedPassword(password)) {
       throw new BadRequestException('Invalid password input');
     }
 

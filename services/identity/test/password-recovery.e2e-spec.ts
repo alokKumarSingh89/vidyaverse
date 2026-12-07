@@ -646,4 +646,271 @@ describe('Password recovery HTTP E2E', () => {
 
     await forgot().expect(429);
   });
+  it('rolls back password reset when session revocation fails', async () => {
+    const loggedIn = await login(oldPassword).expect(200);
+
+    const generated = await createResetToken();
+
+    const before = await prisma.credential.findUniqueOrThrow({
+      where: {
+        userId,
+      },
+    });
+
+    const triggerName = `test_reset_${randomUUID().replaceAll('-', '')}`;
+
+    const functionName = `${triggerName}_fn`;
+
+    try {
+      await prisma.$executeRawUnsafe(`
+      CREATE FUNCTION "${functionName}"()
+      RETURNS trigger
+      LANGUAGE plpgsql
+      AS $$
+      BEGIN
+        IF NEW.user_id = TG_ARGV[0]::uuid
+          AND NEW.status::text = 'REVOKED'
+          AND NEW.revocation_reason::text =
+            'PASSWORD_CHANGED'
+        THEN
+          RAISE EXCEPTION
+            'Injected password reset rollback failure';
+        END IF;
+
+        RETURN NEW;
+      END;
+      $$
+    `);
+
+      await prisma.$executeRawUnsafe(`
+      CREATE TRIGGER "${triggerName}"
+      BEFORE UPDATE ON sessions
+      FOR EACH ROW
+      EXECUTE FUNCTION
+        "${functionName}"('${userId}')
+    `);
+
+      await reset(generated.token).expect(500);
+
+      const after = await prisma.credential.findUniqueOrThrow({
+        where: {
+          userId,
+        },
+      });
+
+      expect(after.passwordHash).toBe(before.passwordHash);
+
+      expect(after.passwordChangedAt.getTime()).toBe(
+        before.passwordChangedAt.getTime(),
+      );
+
+      const record = await prisma.passwordResetToken.findUniqueOrThrow({
+        where: {
+          id: generated.id,
+        },
+      });
+
+      expect(record.consumedAt).toBeNull();
+
+      expect(record.revokedAt).toBeNull();
+
+      const session = await prisma.session.findUniqueOrThrow({
+        where: {
+          id: loggedIn.body.session.id,
+        },
+      });
+
+      expect(session.status).toBe('ACTIVE');
+
+      expect(session.revokedAt).toBeNull();
+
+      expect(
+        await passwords.verify(
+          oldPassword,
+
+          after.passwordHash,
+        ),
+      ).toBe(true);
+
+      expect(
+        await passwords.verify(
+          newPassword,
+
+          after.passwordHash,
+        ),
+      ).toBe(false);
+    } finally {
+      try {
+        await prisma.$executeRawUnsafe(`
+        DROP TRIGGER IF EXISTS
+          "${triggerName}" ON sessions
+      `);
+      } finally {
+        await prisma.$executeRawUnsafe(`
+        DROP FUNCTION IF EXISTS
+          "${functionName}"()
+      `);
+      }
+    }
+
+    // The same token must remain usable
+    // after the failed transaction.
+    await reset(generated.token).expect(200);
+  });
+  it('replaces an expired reset token', async () => {
+    const existing = await createResetToken();
+
+    const createdAt = new Date(Date.now() - 1_200_000);
+
+    await prisma.passwordResetToken.update({
+      where: {
+        id: existing.id,
+      },
+
+      data: {
+        createdAt,
+
+        expiresAt: new Date(createdAt.getTime() + 900_000),
+      },
+    });
+
+    await forgot().expect(202);
+
+    const records = await prisma.passwordResetToken.findMany({
+      where: {
+        userId,
+      },
+    });
+
+    expect(records).toHaveLength(2);
+
+    const previous = records.find((record) => record.id === existing.id);
+
+    const replacement = records.find((record) => record.id !== existing.id);
+
+    expect(previous?.revokedAt).not.toBeNull();
+
+    expect(replacement).toBeDefined();
+
+    expect(replacement?.revokedAt).toBeNull();
+
+    expect(replacement?.consumedAt).toBeNull();
+  });
+
+  it('rejects a token bound to an outdated credential', async () => {
+    const generated = await createResetToken();
+
+    const credential = await prisma.credential.findUniqueOrThrow({
+      where: {
+        userId,
+      },
+    });
+
+    await prisma.credential.update({
+      where: {
+        userId,
+      },
+
+      data: {
+        passwordChangedAt: new Date(credential.passwordChangedAt.getTime() + 1),
+      },
+    });
+
+    await reset(generated.token).expect(400);
+  });
+
+  it('rejects password reset for suspended users', async () => {
+    const generated = await createResetToken();
+
+    await prisma.user.update({
+      where: {
+        id: userId,
+      },
+
+      data: {
+        status: 'SUSPENDED',
+      },
+    });
+
+    await reset(generated.token).expect(400);
+  });
+
+  it('rejects password reset for unverified users', async () => {
+    const generated = await createResetToken();
+
+    await prisma.user.update({
+      where: {
+        id: userId,
+      },
+
+      data: {
+        emailVerifiedAt: null,
+      },
+    });
+
+    await reset(generated.token).expect(400);
+  });
+
+  it('does not issue reset tokens for suspended users', async () => {
+    await prisma.user.update({
+      where: {
+        id: userId,
+      },
+
+      data: {
+        status: 'SUSPENDED',
+      },
+    });
+
+    const response = await forgot().expect(202);
+
+    expect(response.body).toEqual(genericResponse);
+
+    expect(
+      await prisma.passwordResetToken.count({
+        where: {
+          userId,
+        },
+      }),
+    ).toBe(0);
+  });
+
+  it('rejects unknown reset request properties', async () => {
+    const generated = await createResetToken();
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/reset-password')
+      .send({
+        token: generated.token,
+
+        newPassword,
+
+        userId: randomUUID(),
+      })
+      .expect(400);
+  });
+
+  it('returns 429 for reset-password IP rate limiting', async () => {
+    const generated = await createResetToken();
+
+    rateLimiter.consume.mockResolvedValueOnce({
+      ...allowed,
+
+      allowed: false,
+
+      remaining: 0,
+
+      retryAfterSeconds: 60,
+    });
+
+    await reset(generated.token).expect(429);
+
+    const record = await prisma.passwordResetToken.findUniqueOrThrow({
+      where: {
+        id: generated.id,
+      },
+    });
+
+    expect(record.consumedAt).toBeNull();
+  });
 });

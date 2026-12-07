@@ -20,10 +20,11 @@ import { PasswordService } from '../../auth/services/password.service.js';
 
 import { PASSWORD_POLICY } from '../../auth/constants/password-policy.constants.js';
 
+import { isWellFormedPassword } from '../../auth/utils/password-input.util.js';
+
 import type { AuthenticatedPrincipal } from '../../token/types/access-token.types.js';
 
 import { PASSWORD_MANAGEMENT_POLICY } from '../constants/password-management.constants.js';
-import { isWellFormedPassword } from '../utils/password-unicode.util.js';
 
 import type {
   ChangePasswordInput,
@@ -112,9 +113,13 @@ export class ChangePasswordService {
       throw this.invalidCredentials();
     }
 
-    if (
-      await this.passwords.verify(input.newPassword, credential.passwordHash)
-    ) {
+    const reused = await this.passwords.verify(
+      input.newPassword,
+
+      credential.passwordHash,
+    );
+
+    if (reused) {
       throw new BadRequestException(
         PASSWORD_MANAGEMENT_POLICY.passwordReuseMessage,
       );
@@ -273,6 +278,12 @@ export class ChangePasswordService {
       throw new Error('Unable to determine database time');
     }
 
+    if (now.getTime() < credential.passwordChangedAt.getTime()) {
+      throw new ConflictException(
+        PASSWORD_MANAGEMENT_POLICY.credentialChangedMessage,
+      );
+    }
+
     if (
       !session ||
       session.status !== SessionStatus.ACTIVE ||
@@ -298,9 +309,12 @@ export class ChangePasswordService {
     await tx.passwordResetToken.updateMany({
       where: {
         userId: principal.userId,
+
         consumedAt: null,
+
         revokedAt: null,
       },
+
       data: {
         revokedAt: now,
       },
@@ -333,8 +347,7 @@ export class ChangePasswordService {
 
   private validateInput(input: ChangePasswordInput): void {
     if (
-      typeof input.currentPassword !== 'string' ||
-      typeof input.newPassword !== 'string' ||
+      !isWellFormedPassword(input.currentPassword) ||
       !isWellFormedPassword(input.newPassword)
     ) {
       throw new BadRequestException('Invalid password input');

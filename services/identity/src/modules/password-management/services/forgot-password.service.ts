@@ -20,17 +20,17 @@ import type {
 } from '../types/password-reset.types.js';
 
 interface LockedUser {
-  id: string;
+  readonly id: string;
 }
 
 interface LockedCredential {
-  id: string;
+  readonly id: string;
 
-  passwordChangedAt: Date;
+  readonly passwordChangedAt: Date;
 }
 
 interface DatabaseTime {
-  now: Date;
+  readonly now: Date;
 }
 
 const GENERIC_RESPONSE: ForgotPasswordResult = Object.freeze({
@@ -145,6 +145,10 @@ export class ForgotPasswordService {
       throw new Error('Unable to determine database time');
     }
 
+    if (now.getTime() < credential.passwordChangedAt.getTime()) {
+      throw new Error('Database clock precedes credential timestamp');
+    }
+
     const existing = await tx.passwordResetToken.findFirst({
       where: {
         userId: user.id,
@@ -165,7 +169,6 @@ export class ForgotPasswordService {
       },
     });
 
-    // Preserve the existing usable reset link.
     if (existing) {
       return;
     }
@@ -210,7 +213,6 @@ export class ForgotPasswordService {
       now,
     });
 
-    // Revoke only expired or credential-stale tokens.
     await tx.passwordResetToken.updateMany({
       where: {
         userId: user.id,
