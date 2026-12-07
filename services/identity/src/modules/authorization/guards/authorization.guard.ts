@@ -1,28 +1,28 @@
 import {
-  type CanActivate,
-  type ExecutionContext,
   ForbiddenException,
   Inject,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 
+import type { CanActivate, ExecutionContext } from '@nestjs/common';
+
 import { Reflector } from '@nestjs/core';
-
-import { IS_PUBLIC_ROUTE } from '../../authentication/constants/authentication.constants.js';
-
-import type { AuthenticatedRequest } from '../../authentication/types/authenticated-request.types.js';
 
 import {
   AUTHORIZATION_ERROR,
   AUTHORIZATION_METADATA,
 } from '../constants/authorization.constants.js';
 
+import { IS_PUBLIC_ROUTE } from '../../authentication/constants/authentication.constants.js';
+
 import { AuthorizationService } from '../services/authorization.service.js';
 
-import type { AuthorizationRequirement } from '../types/authorization.types.js';
-
 import { matchesRequirement } from '../utils/authorization-policy.util.js';
+
+import { isValidAuthorizationRequirement } from '../utils/authorization-requirement-validation.util.js';
+
+import type { AuthenticatedPrincipal } from '../../token/types/access-token.types.js';
 
 @Injectable()
 export class AuthorizationGuard implements CanActivate {
@@ -37,82 +37,68 @@ export class AuthorizationGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()];
 
-    const roleRequirements = this.getRequirements(
-      AUTHORIZATION_METADATA.ROLES,
+    const roleRequirements = targets
+      .map((target): unknown =>
+        this.reflector.get(AUTHORIZATION_METADATA.ROLES, target),
+      )
+      .filter((value) => value !== undefined);
 
-      targets,
-    );
+    const permissionRequirements = targets
+      .map((target): unknown =>
+        this.reflector.get(AUTHORIZATION_METADATA.PERMISSIONS, target),
+      )
+      .filter((value) => value !== undefined);
 
-    const permissionRequirements = this.getRequirements(
-      AUTHORIZATION_METADATA.PERMISSIONS,
-
-      targets,
-    );
-
-    const hasRequirements =
-      roleRequirements.length > 0 || permissionRequirements.length > 0;
-
-    if (!hasRequirements) {
+    if (roleRequirements.length === 0 && permissionRequirements.length === 0) {
       return true;
     }
 
-    const isPublic = this.reflector.getAllAndOverride<boolean>(
+    const publicRoute = this.reflector.getAllAndOverride<boolean>(
       IS_PUBLIC_ROUTE,
-
       targets,
     );
 
-    if (isPublic === true) {
+    if (publicRoute === true) {
       throw new ForbiddenException(AUTHORIZATION_ERROR.FORBIDDEN);
     }
 
-    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const request = context.switchToHttp().getRequest<{
+      user?: AuthenticatedPrincipal;
+    }>();
 
-    if (!request.user?.userId) {
+    const userId = request.user?.userId;
+
+    if (typeof userId !== 'string' || userId.length === 0) {
       throw new UnauthorizedException(AUTHORIZATION_ERROR.UNAUTHENTICATED);
     }
 
-    const snapshot = await this.authorization.resolve(request.user.userId);
+    const validRoles = roleRequirements.filter(isValidAuthorizationRequirement);
 
-    const rolesAllowed = roleRequirements.every((requirement) =>
-      matchesRequirement(
-        snapshot.roles,
-
-        requirement,
-      ),
+    const validPermissions = permissionRequirements.filter(
+      isValidAuthorizationRequirement,
     );
 
-    const permissionsAllowed = permissionRequirements.every((requirement) =>
-      matchesRequirement(
-        snapshot.permissions,
+    if (
+      validRoles.length !== roleRequirements.length ||
+      validPermissions.length !== permissionRequirements.length
+    ) {
+      throw new ForbiddenException(AUTHORIZATION_ERROR.FORBIDDEN);
+    }
 
-        requirement,
-      ),
+    const snapshot = await this.authorization.resolve(userId);
+
+    const rolesSatisfied = validRoles.every((requirement) =>
+      matchesRequirement(snapshot.roles, requirement),
     );
 
-    if (!rolesAllowed || !permissionsAllowed) {
+    const permissionsSatisfied = validPermissions.every((requirement) =>
+      matchesRequirement(snapshot.permissions, requirement),
+    );
+
+    if (!rolesSatisfied || !permissionsSatisfied) {
       throw new ForbiddenException(AUTHORIZATION_ERROR.FORBIDDEN);
     }
 
     return true;
-  }
-
-  private getRequirements(
-    metadataKey: string,
-
-    targets: readonly Function[],
-  ): AuthorizationRequirement[] {
-    return targets
-      .map((target) =>
-        this.reflector.get<AuthorizationRequirement | undefined>(
-          metadataKey,
-
-          target,
-        ),
-      )
-      .filter(
-        (requirement): requirement is AuthorizationRequirement =>
-          requirement !== undefined,
-      );
   }
 }
