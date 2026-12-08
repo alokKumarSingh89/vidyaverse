@@ -14,8 +14,22 @@ import { ConceptPrerequisiteService } from './services/concept-prerequisite.serv
 
 import { CurriculumCloningService } from './services/curriculum-cloning.service.js';
 
+import { AuthorizationModule } from '../authorization/authorization.module.js';
+
+import { CurriculumCloningController } from './controllers/curriculum-cloning.controller.js';
+
+import { CurriculumHierarchyController } from './controllers/curriculum-hierarchy.controller.js';
+
+import { ConceptPrerequisiteController } from './controllers/concept-prerequisite.controller.js';
+
 @Module({
-  imports: [DatabaseModule],
+  controllers: [
+    CurriculumCloningController,
+    CurriculumHierarchyController,
+    ConceptPrerequisiteController,
+  ],
+
+  imports: [AuthorizationModule, DatabaseModule],
 
   providers: [
     CurriculumLockRepository,
