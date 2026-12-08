@@ -39,6 +39,9 @@ model EducationSystem {
 }
 
 model AcademicAuthority {
+  programs AcademicProgram[]
+  subjects Subject[]
+
   id                String                @id @default(uuid()) @db.Uuid
   educationSystemId String                @map("education_system_id") @db.Uuid
   code              String                @db.VarChar(50)
@@ -61,6 +64,8 @@ model AcademicAuthority {
 }
 
 model EducationStage {
+  programs AcademicProgram[]
+
   id          String        @id @default(uuid()) @db.Uuid
   code        String        @unique @db.VarChar(50)
   name        String        @db.VarChar(200)
@@ -73,4 +78,243 @@ model EducationStage {
 
   @@index([status, sortOrder])
   @@map("education_stages")
+}
+
+enum AcademicProgramType {
+  EARLY_CHILDHOOD
+  SCHOOL
+  CERTIFICATE
+  DIPLOMA
+  BACHELOR
+  INTEGRATED_DEGREE
+  POSTGRADUATE_DIPLOMA
+  MASTER
+  PROFESSIONAL
+}
+
+enum AcademicDeliveryMode {
+  FULL_TIME
+  PART_TIME
+  DISTANCE
+  ONLINE
+  HYBRID
+}
+
+enum AcademicLevelType {
+  KINDERGARTEN
+  GRADE
+  YEAR
+  LEVEL
+  FOUNDATION
+}
+
+enum AcademicTermType {
+  ANNUAL
+  SEMESTER
+  TRIMESTER
+  QUARTER
+  MODULE
+  FLEXIBLE
+}
+
+enum CourseRequirementType {
+  CORE
+  ELECTIVE
+  OPTIONAL
+  LABORATORY
+  PROJECT
+  INTERNSHIP
+  THESIS
+  DISSERTATION
+}
+
+model AcademicProgram {
+  id                  String               @id @default(uuid()) @db.Uuid
+  academicAuthorityId String               @map("academic_authority_id") @db.Uuid
+  educationStageId    String               @map("education_stage_id") @db.Uuid
+  code                String               @db.VarChar(50)
+  name                String               @db.VarChar(200)
+  description         String?              @db.Text
+  type                AcademicProgramType
+  deliveryMode        AcademicDeliveryMode @default(FULL_TIME) @map("delivery_mode")
+  durationMonths      Int?                 @map("duration_months")
+  status              CatalogStatus        @default(ACTIVE)
+
+  academicAuthority AcademicAuthority @relation(fields: [academicAuthorityId], references: [id], onDelete: Restrict)
+  educationStage    EducationStage    @relation(fields: [educationStageId], references: [id], onDelete: Restrict)
+
+  levels          AcademicLevel[]
+  specializations AcademicSpecialization[]
+  translations    AcademicProgramTranslation[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([academicAuthorityId, code])
+  @@index([educationStageId, status])
+  @@index([type, status])
+  @@map("academic_programs")
+}
+
+model AcademicSpecialization {
+  id                String        @id @default(uuid()) @db.Uuid
+  academicProgramId String        @map("academic_program_id") @db.Uuid
+  code              String        @db.VarChar(50)
+  name              String        @db.VarChar(200)
+  description       String?       @db.Text
+  status            CatalogStatus @default(ACTIVE)
+
+  academicProgram AcademicProgram @relation(fields: [academicProgramId], references: [id], onDelete: Restrict)
+
+  programCourses ProgramCourse[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([academicProgramId, code])
+  @@unique([id, academicProgramId])
+  @@map("academic_specializations")
+}
+
+model AcademicLevel {
+  id                String            @id @default(uuid()) @db.Uuid
+  academicProgramId String            @map("academic_program_id") @db.Uuid
+  code              String            @db.VarChar(50)
+  name              String            @db.VarChar(200)
+  type              AcademicLevelType
+  sortOrder         Int               @map("sort_order")
+  status            CatalogStatus     @default(ACTIVE)
+
+  academicProgram AcademicProgram @relation(fields: [academicProgramId], references: [id], onDelete: Restrict)
+
+  terms        AcademicTerm[]
+  translations AcademicLevelTranslation[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([academicProgramId, code])
+  @@unique([academicProgramId, sortOrder])
+  @@unique([id, academicProgramId])
+  @@map("academic_levels")
+}
+
+model AcademicTerm {
+  id                String           @id @default(uuid()) @db.Uuid
+  academicLevelId   String           @map("academic_level_id") @db.Uuid
+  academicProgramId String           @map("academic_program_id") @db.Uuid
+  code              String           @db.VarChar(50)
+  name              String           @db.VarChar(200)
+  type              AcademicTermType
+  sortOrder         Int              @map("sort_order")
+  status            CatalogStatus    @default(ACTIVE)
+
+  academicLevel  AcademicLevel   @relation(fields: [academicLevelId, academicProgramId], references: [id, academicProgramId], onDelete: Restrict)
+  programCourses ProgramCourse[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([academicLevelId, code])
+  @@unique([academicLevelId, sortOrder])
+  @@unique([id, academicProgramId])
+  @@map("academic_terms")
+}
+
+model Subject {
+  id                  String        @id @default(uuid()) @db.Uuid
+  academicAuthorityId String        @map("academic_authority_id") @db.Uuid
+  code                String        @db.VarChar(50)
+  name                String        @db.VarChar(200)
+  description         String?       @db.Text
+  status              CatalogStatus @default(ACTIVE)
+
+  academicAuthority AcademicAuthority @relation(fields: [academicAuthorityId], references: [id], onDelete: Restrict)
+
+  programCourses ProgramCourse[]
+  translations   SubjectTranslation[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([academicAuthorityId, code])
+  @@index([status, name])
+  @@map("subjects")
+}
+
+model ProgramCourse {
+  id                       String                @id @default(uuid()) @db.Uuid
+  academicProgramId        String                @map("academic_program_id") @db.Uuid
+  academicTermId           String                @map("academic_term_id") @db.Uuid
+  academicSpecializationId String?               @map("academic_specialization_id") @db.Uuid
+  subjectId                String                @map("subject_id") @db.Uuid
+  code                     String                @db.VarChar(50)
+  requirementType          CourseRequirementType @default(CORE) @map("requirement_type")
+  credits                  Decimal?              @db.Decimal(6, 2)
+  theoryHours              Int?                  @map("theory_hours")
+  practicalHours           Int?                  @map("practical_hours")
+  sortOrder                Int                   @default(0) @map("sort_order")
+  status                   CatalogStatus         @default(ACTIVE)
+
+  academicTerm AcademicTerm @relation(fields: [academicTermId, academicProgramId], references: [id, academicProgramId], onDelete: Restrict)
+
+  academicSpecialization AcademicSpecialization? @relation(fields: [academicSpecializationId, academicProgramId], references: [id, academicProgramId], onDelete: Restrict)
+
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([academicTermId, code])
+  @@index([academicProgramId, status])
+  @@index([subjectId])
+  @@index([academicSpecializationId])
+  @@map("program_courses")
+}
+
+model AcademicProgramTranslation {
+  id                String  @id @default(uuid()) @db.Uuid
+  academicProgramId String  @map("academic_program_id") @db.Uuid
+  locale            String  @db.VarChar(35)
+  name              String  @db.VarChar(200)
+  description       String? @db.Text
+
+  academicProgram AcademicProgram @relation(fields: [academicProgramId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([academicProgramId, locale])
+  @@map("academic_program_translations")
+}
+
+model AcademicLevelTranslation {
+  id              String @id @default(uuid()) @db.Uuid
+  academicLevelId String @map("academic_level_id") @db.Uuid
+  locale          String @db.VarChar(35)
+  name            String @db.VarChar(200)
+
+  academicLevel AcademicLevel @relation(fields: [academicLevelId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([academicLevelId, locale])
+  @@map("academic_level_translations")
+}
+
+model SubjectTranslation {
+  id          String  @id @default(uuid()) @db.Uuid
+  subjectId   String  @map("subject_id") @db.Uuid
+  locale      String  @db.VarChar(35)
+  name        String  @db.VarChar(200)
+  description String? @db.Text
+
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([subjectId, locale])
+  @@map("subject_translations")
 }
