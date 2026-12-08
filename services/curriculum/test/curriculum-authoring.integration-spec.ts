@@ -2,18 +2,9 @@ import { createCurriculumCloningFixture } from './helpers/curriculum-cloning-tes
 
 import { randomUUID } from 'node:crypto';
 
-import {
-  ConflictException,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 
-import {
-  afterAll,
-  beforeAll,
-  describe,
-  expect,
-  it,
-} from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { PrismaClient } from '../src/generated/prisma/client.js';
 
@@ -48,29 +39,24 @@ describe('Curriculum authoring - PostgreSQL', () => {
   });
 
   it('persists a curriculum for an existing academic course', async () => {
-    const course =
-      await findAuthoringProgramCourse(prisma);
+    const course = await findAuthoringProgramCourse(prisma);
 
-    const { authoring } =
-      createAuthoringService(prisma);
+    const { authoring } = createAuthoringService(prisma);
 
-    const code =
-      `AUTHORING_TEST_${randomUUID().toUpperCase()}`;
+    const code = `AUTHORING_TEST_${randomUUID().toUpperCase()}`;
 
-    const result =
-      await authoring.createCurriculum({
-        programCourseId: course.id,
-        code,
-        name: 'Visual Mathematics',
-        description: 'Integration test curriculum',
-      });
+    const result = await authoring.createCurriculum({
+      programCourseId: course.id,
+      code,
+      name: 'Visual Mathematics',
+      description: 'Integration test curriculum',
+    });
 
-    const stored =
-      await prisma.curriculum.findUniqueOrThrow({
-        where: {
-          id: result.id,
-        },
-      });
+    const stored = await prisma.curriculum.findUniqueOrThrow({
+      where: {
+        id: result.id,
+      },
+    });
 
     expect(stored).toMatchObject({
       programCourseId: course.id,
@@ -82,24 +68,19 @@ describe('Curriculum authoring - PostgreSQL', () => {
   });
 
   it('rejects duplicate curriculum codes within a course', async () => {
-    const course =
-      await findAuthoringProgramCourse(prisma);
+    const course = await findAuthoringProgramCourse(prisma);
 
-    const { authoring } =
-      createAuthoringService(prisma);
+    const { authoring } = createAuthoringService(prisma);
 
     const input = {
       programCourseId: course.id,
-      code:
-        `AUTHORING_TEST_${randomUUID().toUpperCase()}`,
+      code: `AUTHORING_TEST_${randomUUID().toUpperCase()}`,
       name: 'Duplicate Curriculum Test',
     };
 
     await authoring.createCurriculum(input);
 
-    await expect(
-      authoring.createCurriculum(input),
-    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(authoring.createCurriculum(input)).rejects.toBeInstanceOf(ConflictException);
 
     expect(
       await prisma.curriculum.count({
@@ -112,8 +93,7 @@ describe('Curriculum authoring - PostgreSQL', () => {
   });
 
   it('rejects an unknown academic course', async () => {
-    const { authoring } =
-      createAuthoringService(prisma);
+    const { authoring } = createAuthoringService(prisma);
 
     await expect(
       authoring.createCurriculum({
@@ -125,15 +105,13 @@ describe('Curriculum authoring - PostgreSQL', () => {
   });
 
   it('persists a draft version with the authenticated creator', async () => {
-    const fixture =
-      await createAuthoringFixture(prisma);
+    const fixture = await createAuthoringFixture(prisma);
 
-    const stored =
-      await prisma.curriculumVersion.findUniqueOrThrow({
-        where: {
-          id: fixture.version.id,
-        },
-      });
+    const stored = await prisma.curriculumVersion.findUniqueOrThrow({
+      where: {
+        id: fixture.version.id,
+      },
+    });
 
     expect(stored).toMatchObject({
       curriculumId: fixture.curriculum.id,
@@ -146,22 +124,19 @@ describe('Curriculum authoring - PostgreSQL', () => {
   });
 
   it('allocates successive version numbers', async () => {
-    const fixture =
-      await createAuthoringFixture(prisma);
+    const fixture = await createAuthoringFixture(prisma);
 
-    const second =
-      await fixture.authoring.createVersion(
-        fixture.curriculum.id,
-        { title: 'Version 2' },
-        fixture.actorUserId,
-      );
+    const second = await fixture.authoring.createVersion(
+      fixture.curriculum.id,
+      { title: 'Version 2' },
+      fixture.actorUserId,
+    );
 
-    const third =
-      await fixture.authoring.createVersion(
-        fixture.curriculum.id,
-        { title: 'Version 3' },
-        fixture.actorUserId,
-      );
+    const third = await fixture.authoring.createVersion(
+      fixture.curriculum.id,
+      { title: 'Version 3' },
+      fixture.actorUserId,
+    );
 
     expect(second.version).toBe(2);
 
@@ -169,102 +144,72 @@ describe('Curriculum authoring - PostgreSQL', () => {
   });
 
   it('allocates unique versions under concurrent requests', async () => {
-    const fixture =
-      await createAuthoringFixture(prisma);
+    const fixture = await createAuthoringFixture(prisma);
 
     const results = await Promise.all(
-      Array.from(
-        { length: 4 },
-        (_, index) =>
-          fixture.authoring.createVersion(
-            fixture.curriculum.id,
-            {
-              title: `Concurrent version ${index + 1}`,
-            },
-            fixture.actorUserId,
-          ),
+      Array.from({ length: 4 }, (_, index) =>
+        fixture.authoring.createVersion(
+          fixture.curriculum.id,
+          {
+            title: `Concurrent version ${index + 1}`,
+          },
+          fixture.actorUserId,
+        ),
       ),
     );
 
-    const numbers = results
-      .map((result) => result.version)
-      .sort((a, b) => a - b);
+    const numbers = results.map((result) => result.version).sort((a, b) => a - b);
 
     expect(numbers).toEqual([2, 3, 4, 5]);
 
-    expect(
-      new Set(results.map((result) => result.id)).size,
-    ).toBe(4);
+    expect(new Set(results.map((result) => result.id)).size).toBe(4);
 
-    const stored =
-      await prisma.curriculumVersion.findMany({
-        where: {
-          curriculumId: fixture.curriculum.id,
-        },
-        orderBy: {
-          version: 'asc',
-        },
-      });
+    const stored = await prisma.curriculumVersion.findMany({
+      where: {
+        curriculumId: fixture.curriculum.id,
+      },
+      orderBy: {
+        version: 'asc',
+      },
+    });
 
-    expect(
-      stored.map((version) => version.version),
-    ).toEqual([1, 2, 3, 4, 5]);
+    expect(stored.map((version) => version.version)).toEqual([1, 2, 3, 4, 5]);
 
-    expect(
-      stored.every(
-        (version) =>
-          version.status === CurriculumStatus.DRAFT,
-      ),
-    ).toBe(true);
+    expect(stored.every((version) => version.status === CurriculumStatus.DRAFT)).toBe(true);
   });
 
   it('rejects version creation for an unknown curriculum', async () => {
-    const { authoring } =
-      createAuthoringService(prisma);
+    const { authoring } = createAuthoringService(prisma);
 
     await expect(
-      authoring.createVersion(
-        randomUUID(),
-        { title: 'Unknown Curriculum' },
-        randomUUID(),
-      ),
+      authoring.createVersion(randomUUID(), { title: 'Unknown Curriculum' }, randomUUID()),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('persists nested curriculum learning units', async () => {
-    const fixture =
-      await createAuthoringFixture(prisma);
+    const fixture = await createAuthoringFixture(prisma);
 
-    const chapter =
-      await fixture.authoring.createUnit(
-        fixture.version.id,
-        {
-          code: 'GEOMETRY',
-          title: 'Geometry',
-          type: CurriculumUnitType.CHAPTER,
-          sortOrder: 1,
-          estimatedMinutes: 90,
-        },
-      );
+    const chapter = await fixture.authoring.createUnit(fixture.version.id, {
+      code: 'GEOMETRY',
+      title: 'Geometry',
+      type: CurriculumUnitType.CHAPTER,
+      sortOrder: 1,
+      estimatedMinutes: 90,
+    });
 
-    const topic =
-      await fixture.authoring.createUnit(
-        fixture.version.id,
-        {
-          code: 'TRIANGLES',
-          title: 'Triangles',
-          type: CurriculumUnitType.TOPIC,
-          parentUnitId: chapter.id,
-          sortOrder: 1,
-        },
-      );
+    const topic = await fixture.authoring.createUnit(fixture.version.id, {
+      code: 'TRIANGLES',
+      title: 'Triangles',
+      type: CurriculumUnitType.TOPIC,
+      parentUnitId: chapter.id,
+      sortOrder: 1,
+    });
 
-    const stored =
-      await prisma.curriculumUnit.findUniqueOrThrow({
-        where: {
-          id: topic.id,
-        },
-      });
+    const stored = await prisma.curriculumUnit.findUniqueOrThrow({
+      where: {
+        id: topic.id,
+      },
+    });
 
     expect(stored).toMatchObject({
       curriculumVersionId: fixture.version.id,
@@ -275,34 +220,25 @@ describe('Curriculum authoring - PostgreSQL', () => {
   });
 
   it('rejects parent units from another curriculum version', async () => {
-    const first =
-      await createAuthoringFixture(prisma);
+    const first = await createAuthoringFixture(prisma);
 
-    const second =
-      await createAuthoringFixture(prisma);
+    const second = await createAuthoringFixture(prisma);
 
-    const parent =
-      await first.authoring.createUnit(
-        first.version.id,
-        {
-          code: 'GEOMETRY',
-          title: 'Geometry',
-          type: CurriculumUnitType.CHAPTER,
-          sortOrder: 1,
-        },
-      );
+    const parent = await first.authoring.createUnit(first.version.id, {
+      code: 'GEOMETRY',
+      title: 'Geometry',
+      type: CurriculumUnitType.CHAPTER,
+      sortOrder: 1,
+    });
 
     await expect(
-      second.authoring.createUnit(
-        second.version.id,
-        {
-          code: 'INVALID_TOPIC',
-          title: 'Invalid Topic',
-          type: CurriculumUnitType.TOPIC,
-          parentUnitId: parent.id,
-          sortOrder: 1,
-        },
-      ),
+      second.authoring.createUnit(second.version.id, {
+        code: 'INVALID_TOPIC',
+        title: 'Invalid Topic',
+        type: CurriculumUnitType.TOPIC,
+        parentUnitId: parent.id,
+        sortOrder: 1,
+      }),
     ).rejects.toBeInstanceOf(NotFoundException);
 
     expect(
@@ -315,8 +251,7 @@ describe('Curriculum authoring - PostgreSQL', () => {
   });
 
   it('rejects duplicate unit codes in the same version', async () => {
-    const fixture =
-      await createAuthoringFixture(prisma);
+    const fixture = await createAuthoringFixture(prisma);
 
     const input = {
       code: 'GEOMETRY',
@@ -325,17 +260,11 @@ describe('Curriculum authoring - PostgreSQL', () => {
       sortOrder: 1,
     };
 
-    await fixture.authoring.createUnit(
-      fixture.version.id,
-      input,
-    );
+    await fixture.authoring.createUnit(fixture.version.id, input);
 
-    await expect(
-      fixture.authoring.createUnit(
-        fixture.version.id,
-        input,
-      ),
-    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(fixture.authoring.createUnit(fixture.version.id, input)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
 
     expect(
       await prisma.curriculumUnit.count({
@@ -348,41 +277,30 @@ describe('Curriculum authoring - PostgreSQL', () => {
   });
 
   it('persists an interactive learning concept', async () => {
-    const fixture =
-      await createAuthoringFixture(prisma);
+    const fixture = await createAuthoringFixture(prisma);
 
-    const unit =
-      await fixture.authoring.createUnit(
-        fixture.version.id,
-        {
-          code: 'GEOMETRY',
-          title: 'Geometry',
-          type: CurriculumUnitType.CHAPTER,
-          sortOrder: 1,
-        },
-      );
+    const unit = await fixture.authoring.createUnit(fixture.version.id, {
+      code: 'GEOMETRY',
+      title: 'Geometry',
+      type: CurriculumUnitType.CHAPTER,
+      sortOrder: 1,
+    });
 
-    const concept =
-      await fixture.authoring.createConcept(
-        fixture.version.id,
-        {
-          curriculumUnitId: unit.id,
-          code: 'TRIANGLE_PROPERTIES',
-          title: 'Properties of triangles',
-          description:
-            'Explore angles and sides of triangles',
-          type: LearningConceptType.INTERACTIVE,
-          sortOrder: 1,
-          estimatedMinutes: 20,
-        },
-      );
+    const concept = await fixture.authoring.createConcept(fixture.version.id, {
+      curriculumUnitId: unit.id,
+      code: 'TRIANGLE_PROPERTIES',
+      title: 'Properties of triangles',
+      description: 'Explore angles and sides of triangles',
+      type: LearningConceptType.INTERACTIVE,
+      sortOrder: 1,
+      estimatedMinutes: 20,
+    });
 
-    const stored =
-      await prisma.learningConcept.findUniqueOrThrow({
-        where: {
-          id: concept.id,
-        },
-      });
+    const stored = await prisma.learningConcept.findUniqueOrThrow({
+      where: {
+        id: concept.id,
+      },
+    });
 
     expect(stored).toMatchObject({
       curriculumVersionId: fixture.version.id,
@@ -394,34 +312,25 @@ describe('Curriculum authoring - PostgreSQL', () => {
   });
 
   it('rejects concepts assigned to unrelated learning units', async () => {
-    const first =
-      await createAuthoringFixture(prisma);
+    const first = await createAuthoringFixture(prisma);
 
-    const second =
-      await createAuthoringFixture(prisma);
+    const second = await createAuthoringFixture(prisma);
 
-    const unit =
-      await first.authoring.createUnit(
-        first.version.id,
-        {
-          code: 'GEOMETRY',
-          title: 'Geometry',
-          type: CurriculumUnitType.CHAPTER,
-          sortOrder: 1,
-        },
-      );
+    const unit = await first.authoring.createUnit(first.version.id, {
+      code: 'GEOMETRY',
+      title: 'Geometry',
+      type: CurriculumUnitType.CHAPTER,
+      sortOrder: 1,
+    });
 
     await expect(
-      second.authoring.createConcept(
-        second.version.id,
-        {
-          curriculumUnitId: unit.id,
-          code: 'INVALID_CONCEPT',
-          title: 'Invalid Concept',
-          type: LearningConceptType.INTERACTIVE,
-          sortOrder: 1,
-        },
-      ),
+      second.authoring.createConcept(second.version.id, {
+        curriculumUnitId: unit.id,
+        code: 'INVALID_CONCEPT',
+        title: 'Invalid Concept',
+        type: LearningConceptType.INTERACTIVE,
+        sortOrder: 1,
+      }),
     ).rejects.toBeInstanceOf(NotFoundException);
 
     expect(
@@ -434,19 +343,14 @@ describe('Curriculum authoring - PostgreSQL', () => {
   });
 
   it('rejects duplicate concept codes in a version', async () => {
-    const fixture =
-      await createAuthoringFixture(prisma);
+    const fixture = await createAuthoringFixture(prisma);
 
-    const unit =
-      await fixture.authoring.createUnit(
-        fixture.version.id,
-        {
-          code: 'GEOMETRY',
-          title: 'Geometry',
-          type: CurriculumUnitType.CHAPTER,
-          sortOrder: 1,
-        },
-      );
+    const unit = await fixture.authoring.createUnit(fixture.version.id, {
+      code: 'GEOMETRY',
+      title: 'Geometry',
+      type: CurriculumUnitType.CHAPTER,
+      sortOrder: 1,
+    });
 
     const input = {
       curriculumUnitId: unit.id,
@@ -456,17 +360,11 @@ describe('Curriculum authoring - PostgreSQL', () => {
       sortOrder: 1,
     };
 
-    await fixture.authoring.createConcept(
-      fixture.version.id,
-      input,
-    );
+    await fixture.authoring.createConcept(fixture.version.id, input);
 
-    await expect(
-      fixture.authoring.createConcept(
-        fixture.version.id,
-        input,
-      ),
-    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(fixture.authoring.createConcept(fixture.version.id, input)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
 
     expect(
       await prisma.learningConcept.count({
@@ -479,27 +377,24 @@ describe('Curriculum authoring - PostgreSQL', () => {
   });
 
   it('persists measurable learning objectives', async () => {
-    const fixture =
-      await createAuthoringConceptFixture(prisma);
+    const fixture = await createAuthoringConceptFixture(prisma);
 
-    const objective =
-      await fixture.authoring.createObjective(
-        fixture.version.id,
-        fixture.concept.id,
-        {
-          code: 'CALCULATE_ANGLE',
-          title: 'Calculate a missing angle',
-          type: LearningObjectiveType.APPLICATION,
-          sortOrder: 1,
-        },
-      );
+    const objective = await fixture.authoring.createObjective(
+      fixture.version.id,
+      fixture.concept.id,
+      {
+        code: 'CALCULATE_ANGLE',
+        title: 'Calculate a missing angle',
+        type: LearningObjectiveType.APPLICATION,
+        sortOrder: 1,
+      },
+    );
 
-    const stored =
-      await prisma.learningObjective.findUniqueOrThrow({
-        where: {
-          id: objective.id,
-        },
-      });
+    const stored = await prisma.learningObjective.findUniqueOrThrow({
+      where: {
+        id: objective.id,
+      },
+    });
 
     expect(stored).toMatchObject({
       learningConceptId: fixture.concept.id,
@@ -510,23 +405,17 @@ describe('Curriculum authoring - PostgreSQL', () => {
   });
 
   it('rejects objectives assigned to unrelated concepts', async () => {
-    const first =
-      await createAuthoringConceptFixture(prisma);
+    const first = await createAuthoringConceptFixture(prisma);
 
-    const second =
-      await createAuthoringFixture(prisma);
+    const second = await createAuthoringFixture(prisma);
 
     await expect(
-      second.authoring.createObjective(
-        second.version.id,
-        first.concept.id,
-        {
-          code: 'INVALID_OBJECTIVE',
-          title: 'Invalid Objective',
-          type: LearningObjectiveType.APPLICATION,
-          sortOrder: 1,
-        },
-      ),
+      second.authoring.createObjective(second.version.id, first.concept.id, {
+        code: 'INVALID_OBJECTIVE',
+        title: 'Invalid Objective',
+        type: LearningObjectiveType.APPLICATION,
+        sortOrder: 1,
+      }),
     ).rejects.toBeInstanceOf(NotFoundException);
 
     expect(
@@ -539,8 +428,7 @@ describe('Curriculum authoring - PostgreSQL', () => {
   });
 
   it('rejects duplicate objective codes for a concept', async () => {
-    const fixture =
-      await createAuthoringConceptFixture(prisma);
+    const fixture = await createAuthoringConceptFixture(prisma);
 
     const input = {
       code: 'CALCULATE_ANGLE',
@@ -549,18 +437,10 @@ describe('Curriculum authoring - PostgreSQL', () => {
       sortOrder: 1,
     };
 
-    await fixture.authoring.createObjective(
-      fixture.version.id,
-      fixture.concept.id,
-      input,
-    );
+    await fixture.authoring.createObjective(fixture.version.id, fixture.concept.id, input);
 
     await expect(
-      fixture.authoring.createObjective(
-        fixture.version.id,
-        fixture.concept.id,
-        input,
-      ),
+      fixture.authoring.createObjective(fixture.version.id, fixture.concept.id, input),
     ).rejects.toBeInstanceOf(ConflictException);
 
     expect(
@@ -573,146 +453,118 @@ describe('Curriculum authoring - PostgreSQL', () => {
     ).toBe(1);
   });
 
-  it.each([
-    CurriculumStatus.IN_REVIEW,
-    CurriculumStatus.APPROVED,
-  ])('rejects unit authoring when status is %s', async (status) => {
-    const fixture =
-      await createAuthoringFixture(prisma);
+  it.each([CurriculumStatus.IN_REVIEW, CurriculumStatus.APPROVED])(
+    'rejects unit authoring when status is %s',
+    async (status) => {
+      const fixture = await createAuthoringFixture(prisma);
 
-    await prisma.curriculumVersion.update({
-      where: {
-        id: fixture.version.id,
-      },
-      data: {
-        status: CurriculumStatus.IN_REVIEW,
-      },
-    });
-
-    if (status === CurriculumStatus.APPROVED) {
       await prisma.curriculumVersion.update({
         where: {
           id: fixture.version.id,
         },
         data: {
-          status: CurriculumStatus.APPROVED,
-          reviewedByUserId: fixture.actorUserId,
+          status: CurriculumStatus.IN_REVIEW,
         },
       });
-    }
 
-    await expect(
-      fixture.authoring.createUnit(
-        fixture.version.id,
-        {
+      if (status === CurriculumStatus.APPROVED) {
+        await prisma.curriculumVersion.update({
+          where: {
+            id: fixture.version.id,
+          },
+          data: {
+            status: CurriculumStatus.APPROVED,
+            reviewedByUserId: fixture.actorUserId,
+          },
+        });
+      }
+
+      await expect(
+        fixture.authoring.createUnit(fixture.version.id, {
           code: 'BLOCKED_UNIT',
           title: 'Blocked Unit',
           type: CurriculumUnitType.CHAPTER,
           sortOrder: 1,
-        },
-      ),
-    ).rejects.toBeInstanceOf(ConflictException);
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
 
-    expect(
-      await prisma.curriculumUnit.count({
-        where: {
-          curriculumVersionId: fixture.version.id,
-        },
-      }),
-    ).toBe(0);
-  });
+      expect(
+        await prisma.curriculumUnit.count({
+          where: {
+            curriculumVersionId: fixture.version.id,
+          },
+        }),
+      ).toBe(0);
+    },
+  );
 
   it('rejects authoring against a published version', async () => {
-    const fixture =
-      await prisma.$transaction(
-        (tx) =>
-          createCurriculumCloningFixture(tx),
-        {
-          timeout: 30000,
-        },
-      );
+    const fixture = await prisma.$transaction((tx) => createCurriculumCloningFixture(tx), {
+      timeout: 30000,
+    });
 
-    const { authoring } =
-      createAuthoringService(prisma);
+    const { authoring } = createAuthoringService(prisma);
 
-    const before =
-      await prisma.curriculumVersion.findUniqueOrThrow({
-        where: {
-          id: fixture.version.id,
-        },
-      });
+    const before = await prisma.curriculumVersion.findUniqueOrThrow({
+      where: {
+        id: fixture.version.id,
+      },
+    });
 
     await expect(
-      authoring.createUnit(
-        fixture.version.id,
-        {
-          code: 'BLOCKED_UNIT',
-          title: 'Blocked Unit',
-          type: CurriculumUnitType.CHAPTER,
-          sortOrder: 1,
-        },
-      ),
+      authoring.createUnit(fixture.version.id, {
+        code: 'BLOCKED_UNIT',
+        title: 'Blocked Unit',
+        type: CurriculumUnitType.CHAPTER,
+        sortOrder: 1,
+      }),
     ).rejects.toBeInstanceOf(ConflictException);
 
     await expect(
-      authoring.createConcept(
-        fixture.version.id,
-        {
-          curriculumUnitId: fixture.chapter.id,
-          code: 'BLOCKED_CONCEPT',
-          title: 'Blocked Concept',
-          type: LearningConceptType.INTERACTIVE,
-          sortOrder: 1,
-        },
-      ),
+      authoring.createConcept(fixture.version.id, {
+        curriculumUnitId: fixture.chapter.id,
+        code: 'BLOCKED_CONCEPT',
+        title: 'Blocked Concept',
+        type: LearningConceptType.INTERACTIVE,
+        sortOrder: 1,
+      }),
     ).rejects.toBeInstanceOf(ConflictException);
 
     await expect(
-      authoring.createObjective(
-        fixture.version.id,
-        fixture.concept.id,
-        {
-          code: 'BLOCKED_OBJECTIVE',
-          title: 'Blocked Objective',
-          type: LearningObjectiveType.APPLICATION,
-          sortOrder: 1,
-        },
-      ),
+      authoring.createObjective(fixture.version.id, fixture.concept.id, {
+        code: 'BLOCKED_OBJECTIVE',
+        title: 'Blocked Objective',
+        type: LearningObjectiveType.APPLICATION,
+        sortOrder: 1,
+      }),
     ).rejects.toBeInstanceOf(ConflictException);
 
-    const after =
-      await prisma.curriculumVersion.findUniqueOrThrow({
-        where: {
-          id: fixture.version.id,
-        },
-      });
+    const after = await prisma.curriculumVersion.findUniqueOrThrow({
+      where: {
+        id: fixture.version.id,
+      },
+    });
 
     expect(after).toEqual(before);
   });
 
   it('rolls back draft content when a transaction fails', async () => {
-    const fixture =
-      await createAuthoringFixture(prisma);
+    const fixture = await createAuthoringFixture(prisma);
 
     await expect(
-      fixture.transactions.executeDraft(
-        fixture.version.id,
-        async (tx) => {
-          await tx.curriculumUnit.create({
-            data: {
-              curriculumVersionId: fixture.version.id,
-              code: 'ROLLBACK_TEST',
-              title: 'Rollback Test',
-              type: CurriculumUnitType.CHAPTER,
-              sortOrder: 1,
-            },
-          });
+      fixture.transactions.executeDraft(fixture.version.id, async (tx) => {
+        await tx.curriculumUnit.create({
+          data: {
+            curriculumVersionId: fixture.version.id,
+            code: 'ROLLBACK_TEST',
+            title: 'Rollback Test',
+            type: CurriculumUnitType.CHAPTER,
+            sortOrder: 1,
+          },
+        });
 
-          throw new ConflictException(
-            'Simulated authoring failure',
-          );
-        },
-      ),
+        throw new ConflictException('Simulated authoring failure');
+      }),
     ).rejects.toBeInstanceOf(ConflictException);
 
     expect(

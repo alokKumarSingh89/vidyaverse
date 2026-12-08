@@ -1,7 +1,4 @@
-import {
-  CurriculumUnitType,
-  LearningConceptType,
-} from '../../src/generated/prisma/enums.js';
+import { CurriculumUnitType, LearningConceptType } from '../../src/generated/prisma/enums.js';
 
 import { randomUUID } from 'node:crypto';
 
@@ -86,35 +83,23 @@ export async function createAuthoringFixture(prisma: PrismaClient) {
   };
 }
 
+export async function createAuthoringConceptFixture(prisma: PrismaClient) {
+  const fixture = await createAuthoringFixture(prisma);
 
-export async function createAuthoringConceptFixture(
-  prisma: PrismaClient,
-) {
-  const fixture =
-    await createAuthoringFixture(prisma);
+  const unit = await fixture.authoring.createUnit(fixture.version.id, {
+    code: 'GEOMETRY',
+    title: 'Geometry',
+    type: CurriculumUnitType.CHAPTER,
+    sortOrder: 1,
+  });
 
-  const unit =
-    await fixture.authoring.createUnit(
-      fixture.version.id,
-      {
-        code: 'GEOMETRY',
-        title: 'Geometry',
-        type: CurriculumUnitType.CHAPTER,
-        sortOrder: 1,
-      },
-    );
-
-  const concept =
-    await fixture.authoring.createConcept(
-      fixture.version.id,
-      {
-        curriculumUnitId: unit.id,
-        code: 'TRIANGLES',
-        title: 'Properties of triangles',
-        type: LearningConceptType.INTERACTIVE,
-        sortOrder: 1,
-      },
-    );
+  const concept = await fixture.authoring.createConcept(fixture.version.id, {
+    curriculumUnitId: unit.id,
+    code: 'TRIANGLES',
+    title: 'Properties of triangles',
+    type: LearningConceptType.INTERACTIVE,
+    sortOrder: 1,
+  });
 
   return {
     ...fixture,
