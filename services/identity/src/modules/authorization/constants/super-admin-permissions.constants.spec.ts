@@ -12,16 +12,14 @@ import {
 
 describe('Super administrator permission policy', () => {
   it('contains no duplicate permissions', () => {
-    expect(
-      new Set(SUPER_ADMIN_DEFAULT_PERMISSIONS).size,
-    ).toBe(SUPER_ADMIN_DEFAULT_PERMISSIONS.length);
+    expect(new Set(SUPER_ADMIN_DEFAULT_PERMISSIONS).size).toBe(
+      SUPER_ADMIN_DEFAULT_PERMISSIONS.length,
+    );
   });
 
   it('contains only registered permissions', () => {
     const registered = new Set<string>(
-      IDENTITY_PERMISSION_CATALOG.map(
-        (permission) => permission.code,
-      ),
+      IDENTITY_PERMISSION_CATALOG.map((permission) => permission.code),
     );
 
     for (const permission of SUPER_ADMIN_DEFAULT_PERMISSIONS) {
@@ -56,9 +54,7 @@ describe('Super administrator permission policy', () => {
   });
 
   it('keeps recovery and curriculum permissions separate', () => {
-    const recovery = new Set<string>(
-      SUPER_ADMIN_RECOVERY_PERMISSIONS,
-    );
+    const recovery = new Set<string>(SUPER_ADMIN_RECOVERY_PERMISSIONS);
 
     for (const permission of SUPER_ADMIN_CURRICULUM_PERMISSIONS) {
       expect(recovery.has(permission)).toBe(false);
