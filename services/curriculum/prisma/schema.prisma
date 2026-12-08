@@ -243,6 +243,8 @@ model Subject {
 }
 
 model ProgramCourse {
+  curricula Curriculum[]
+
   id                       String                @id @default(uuid()) @db.Uuid
   academicProgramId        String                @map("academic_program_id") @db.Uuid
   academicTermId           String                @map("academic_term_id") @db.Uuid
@@ -317,4 +319,293 @@ model SubjectTranslation {
 
   @@unique([subjectId, locale])
   @@map("subject_translations")
+}
+
+enum CurriculumStatus {
+  DRAFT
+  IN_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CurriculumUnitType {
+  MODULE
+  UNIT
+  CHAPTER
+  SECTION
+  TOPIC
+  SUBTOPIC
+  LESSON
+}
+
+enum LearningConceptType {
+  THEORY
+  VISUAL
+  INTERACTIVE
+  SIMULATION
+  EXPERIMENT
+  PRACTICAL
+  CASE_STUDY
+  RESEARCH
+  PROJECT
+  GAME_BASED
+  STORY_BASED
+}
+
+enum LearningDifficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum LearningPhase {
+  LEARN
+  VISUALIZE
+  EXPERIMENT
+  PRACTISE
+  EVALUATE
+  MASTER
+}
+
+enum LearningExperienceType {
+  INTERACTIVE_2D
+  INTERACTIVE_3D
+  SIMULATION
+  VIRTUAL_LAB
+  MATHEMATICAL_VISUALIZATION
+  INTERACTIVE_STORY
+  EDUCATIONAL_GAME
+  ENGINEERING_ASSEMBLY
+  GUIDED_EXPERIMENT
+  AUGMENTED_REALITY
+  VIRTUAL_REALITY
+}
+
+enum LearningRenderer {
+  SVG
+  CANVAS_2D
+  THREE_JS
+  PHYSICS_3D
+  MATHEMATICS
+  WEB_XR
+}
+
+enum LearningObjectiveType {
+  KNOWLEDGE
+  UNDERSTANDING
+  APPLICATION
+  ANALYSIS
+  EVALUATION
+  CREATION
+}
+
+model Curriculum {
+  id              String        @id @default(uuid()) @db.Uuid
+  programCourseId String        @map("program_course_id") @db.Uuid
+  code            String        @db.VarChar(80)
+  name            String        @db.VarChar(200)
+  description     String?       @db.Text
+  status          CatalogStatus @default(ACTIVE)
+
+  programCourse ProgramCourse @relation(fields: [programCourseId], references: [id], onDelete: Restrict)
+
+  versions CurriculumVersion[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([programCourseId, code])
+  @@index([status])
+  @@map("curricula")
+}
+
+model CurriculumVersion {
+  id                String           @id @default(uuid()) @db.Uuid
+  curriculumId      String           @map("curriculum_id") @db.Uuid
+  version           Int
+  title             String           @db.VarChar(200)
+  description       String?          @db.Text
+  status            CurriculumStatus @default(DRAFT)
+  changeSummary     String?          @map("change_summary") @db.Text
+  defaultLocale     String           @default("en") @map("default_locale") @db.VarChar(35)
+  publishedAt       DateTime?        @map("published_at") @db.Timestamptz(3)
+  createdByUserId   String?          @map("created_by_user_id") @db.Uuid
+  reviewedByUserId  String?          @map("reviewed_by_user_id") @db.Uuid
+  publishedByUserId String?          @map("published_by_user_id") @db.Uuid
+
+  curriculum Curriculum @relation(fields: [curriculumId], references: [id], onDelete: Restrict)
+
+  units CurriculumUnit[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([curriculumId, version])
+  @@index([curriculumId, status])
+  @@map("curriculum_versions")
+}
+
+model CurriculumUnit {
+  id                  String             @id @default(uuid()) @db.Uuid
+  curriculumVersionId String             @map("curriculum_version_id") @db.Uuid
+  parentUnitId        String?            @map("parent_unit_id") @db.Uuid
+  code                String             @db.VarChar(80)
+  title               String             @db.VarChar(200)
+  description         String?            @db.Text
+  type                CurriculumUnitType
+  sortOrder           Int                @map("sort_order")
+  estimatedMinutes    Int?               @map("estimated_minutes")
+
+  curriculumVersion CurriculumVersion @relation(fields: [curriculumVersionId], references: [id], onDelete: Restrict)
+
+  parentUnit CurriculumUnit? @relation("CurriculumUnitHierarchy", fields: [parentUnitId, curriculumVersionId], references: [id, curriculumVersionId], onDelete: Restrict)
+
+  childUnits CurriculumUnit[] @relation("CurriculumUnitHierarchy")
+
+  concepts     LearningConcept[]
+  translations CurriculumUnitTranslation[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([curriculumVersionId, code])
+  @@unique([id, curriculumVersionId])
+  @@index([curriculumVersionId, parentUnitId, sortOrder])
+  @@map("curriculum_units")
+}
+
+model LearningConcept {
+  id                  String              @id @default(uuid()) @db.Uuid
+  curriculumVersionId String              @map("curriculum_version_id") @db.Uuid
+  curriculumUnitId    String              @map("curriculum_unit_id") @db.Uuid
+  code                String              @db.VarChar(80)
+  title               String              @db.VarChar(200)
+  description         String?             @db.Text
+  type                LearningConceptType
+  difficulty          LearningDifficulty  @default(BEGINNER)
+  sortOrder           Int                 @map("sort_order")
+  estimatedMinutes    Int?                @map("estimated_minutes")
+
+  curriculumUnit CurriculumUnit @relation(fields: [curriculumUnitId, curriculumVersionId], references: [id, curriculumVersionId], onDelete: Restrict)
+
+  objectives   LearningObjective[]
+  experiences  LearningExperience[]
+  translations LearningConceptTranslation[]
+
+  prerequisites LearningConceptPrerequisite[] @relation("ConceptPrerequisites")
+  requiredBy    LearningConceptPrerequisite[] @relation("ConceptDependents")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([curriculumVersionId, code])
+  @@unique([id, curriculumVersionId])
+  @@index([curriculumUnitId, sortOrder])
+  @@map("learning_concepts")
+}
+
+model LearningObjective {
+  id                String                @id @default(uuid()) @db.Uuid
+  learningConceptId String                @map("learning_concept_id") @db.Uuid
+  code              String                @db.VarChar(80)
+  title             String                @db.VarChar(200)
+  description       String?               @db.Text
+  type              LearningObjectiveType
+  sortOrder         Int                   @map("sort_order")
+
+  learningConcept LearningConcept @relation(fields: [learningConceptId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([learningConceptId, code])
+  @@index([learningConceptId, sortOrder])
+  @@map("learning_objectives")
+}
+
+model LearningConceptPrerequisite {
+  id                    String @id @default(uuid()) @db.Uuid
+  curriculumVersionId   String @map("curriculum_version_id") @db.Uuid
+  learningConceptId     String @map("learning_concept_id") @db.Uuid
+  prerequisiteConceptId String @map("prerequisite_concept_id") @db.Uuid
+
+  learningConcept LearningConcept @relation("ConceptPrerequisites", fields: [learningConceptId, curriculumVersionId], references: [id, curriculumVersionId], onDelete: Restrict)
+
+  prerequisiteConcept LearningConcept @relation("ConceptDependents", fields: [prerequisiteConceptId, curriculumVersionId], references: [id, curriculumVersionId], onDelete: Restrict)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([learningConceptId, prerequisiteConceptId])
+  @@index([prerequisiteConceptId])
+  @@map("learning_concept_prerequisites")
+}
+
+model LearningExperience {
+  id                String                 @id @default(uuid()) @db.Uuid
+  learningConceptId String                 @map("learning_concept_id") @db.Uuid
+  code              String                 @db.VarChar(80)
+  title             String                 @db.VarChar(200)
+  description       String?                @db.Text
+  type              LearningExperienceType
+  phase             LearningPhase
+  renderer          LearningRenderer
+  rendererVersion   String                 @map("renderer_version") @db.VarChar(30)
+  schemaVersion     Int                    @default(1) @map("schema_version")
+  configuration     Json                   @db.JsonB
+  sortOrder         Int                    @map("sort_order")
+  estimatedMinutes  Int?                   @map("estimated_minutes")
+
+  learningConcept LearningConcept @relation(fields: [learningConceptId], references: [id], onDelete: Restrict)
+
+  translations LearningExperienceTranslation[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([learningConceptId, code])
+  @@index([learningConceptId, sortOrder])
+  @@index([type, renderer])
+  @@map("learning_experiences")
+}
+
+model CurriculumUnitTranslation {
+  id               String  @id @default(uuid()) @db.Uuid
+  curriculumUnitId String  @map("curriculum_unit_id") @db.Uuid
+  locale           String  @db.VarChar(35)
+  title            String  @db.VarChar(200)
+  description      String? @db.Text
+
+  curriculumUnit CurriculumUnit @relation(fields: [curriculumUnitId], references: [id], onDelete: Cascade)
+
+  @@unique([curriculumUnitId, locale])
+  @@map("curriculum_unit_translations")
+}
+
+model LearningConceptTranslation {
+  id                String  @id @default(uuid()) @db.Uuid
+  learningConceptId String  @map("learning_concept_id") @db.Uuid
+  locale            String  @db.VarChar(35)
+  title             String  @db.VarChar(200)
+  description       String? @db.Text
+
+  learningConcept LearningConcept @relation(fields: [learningConceptId], references: [id], onDelete: Cascade)
+
+  @@unique([learningConceptId, locale])
+  @@map("learning_concept_translations")
+}
+
+model LearningExperienceTranslation {
+  id                   String  @id @default(uuid()) @db.Uuid
+  learningExperienceId String  @map("learning_experience_id") @db.Uuid
+  locale               String  @db.VarChar(35)
+  title                String  @db.VarChar(200)
+  description          String? @db.Text
+
+  learningExperience LearningExperience @relation(fields: [learningExperienceId], references: [id], onDelete: Cascade)
+
+  @@unique([learningExperienceId, locale])
+  @@map("learning_experience_translations")
 }

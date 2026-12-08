@@ -1,3 +1,4 @@
+import { seedCurriculum } from './seed/curriculum.seed.js';
 import 'dotenv/config';
 
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -97,6 +98,8 @@ async function main(): Promise<void> {
     console.log('[5/5] Seeding program courses...');
 
     await seedProgramCourses(prisma);
+
+    await seedCurriculum(prisma);
 
     console.log('[5/5] Program courses completed');
 
