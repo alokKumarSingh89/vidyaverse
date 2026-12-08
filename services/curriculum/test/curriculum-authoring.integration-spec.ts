@@ -227,4 +227,120 @@ describe('Curriculum authoring - PostgreSQL', () => {
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it('persists nested curriculum learning units', async () => {
+    const fixture =
+      await createAuthoringFixture(prisma);
+
+    const chapter =
+      await fixture.authoring.createUnit(
+        fixture.version.id,
+        {
+          code: 'GEOMETRY',
+          title: 'Geometry',
+          type: CurriculumUnitType.CHAPTER,
+          sortOrder: 1,
+          estimatedMinutes: 90,
+        },
+      );
+
+    const topic =
+      await fixture.authoring.createUnit(
+        fixture.version.id,
+        {
+          code: 'TRIANGLES',
+          title: 'Triangles',
+          type: CurriculumUnitType.TOPIC,
+          parentUnitId: chapter.id,
+          sortOrder: 1,
+        },
+      );
+
+    const stored =
+      await prisma.curriculumUnit.findUniqueOrThrow({
+        where: {
+          id: topic.id,
+        },
+      });
+
+    expect(stored).toMatchObject({
+      curriculumVersionId: fixture.version.id,
+      parentUnitId: chapter.id,
+      code: 'TRIANGLES',
+      type: CurriculumUnitType.TOPIC,
+    });
+  });
+
+  it('rejects parent units from another curriculum version', async () => {
+    const first =
+      await createAuthoringFixture(prisma);
+
+    const second =
+      await createAuthoringFixture(prisma);
+
+    const parent =
+      await first.authoring.createUnit(
+        first.version.id,
+        {
+          code: 'GEOMETRY',
+          title: 'Geometry',
+          type: CurriculumUnitType.CHAPTER,
+          sortOrder: 1,
+        },
+      );
+
+    await expect(
+      second.authoring.createUnit(
+        second.version.id,
+        {
+          code: 'INVALID_TOPIC',
+          title: 'Invalid Topic',
+          type: CurriculumUnitType.TOPIC,
+          parentUnitId: parent.id,
+          sortOrder: 1,
+        },
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(
+      await prisma.curriculumUnit.count({
+        where: {
+          curriculumVersionId: second.version.id,
+        },
+      }),
+    ).toBe(0);
+  });
+
+  it('rejects duplicate unit codes in the same version', async () => {
+    const fixture =
+      await createAuthoringFixture(prisma);
+
+    const input = {
+      code: 'GEOMETRY',
+      title: 'Geometry',
+      type: CurriculumUnitType.CHAPTER,
+      sortOrder: 1,
+    };
+
+    await fixture.authoring.createUnit(
+      fixture.version.id,
+      input,
+    );
+
+    await expect(
+      fixture.authoring.createUnit(
+        fixture.version.id,
+        input,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(
+      await prisma.curriculumUnit.count({
+        where: {
+          curriculumVersionId: fixture.version.id,
+          code: input.code,
+        },
+      }),
+    ).toBe(1);
+  });
 });
