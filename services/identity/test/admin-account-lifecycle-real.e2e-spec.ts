@@ -739,6 +739,227 @@ describe('Real administrative account lifecycle E2E', () => {
     });
   });
 
+  describe('Refresh token and account lifecycle security', () => {
+    const password = 'Refresh-lifecycle-test-password-2026';
+
+    const refreshUrl = '/api/v1/auth/refresh';
+
+    async function createRefreshFixture() {
+      const passwords = app.get(PasswordService);
+
+      const user = await prisma.user.create({
+        data: {
+          email: `refresh-lifecycle-${randomUUID()}@example.test`,
+          displayName: 'Refresh Lifecycle User',
+          status: UserStatus.ACTIVE,
+          emailVerifiedAt: new Date(),
+          credential: {
+            create: {
+              passwordHash: await passwords.hash(password),
+            },
+          },
+        },
+      });
+
+      createdUserIds.add(user.id);
+
+      const input = {
+        email: user.email!,
+        password,
+        clientId: randomUUID(),
+        clientType: ClientType.WEB,
+        deviceName: 'Refresh Lifecycle Browser',
+      };
+
+      const login = app.get(LoginService);
+
+      const result = await login.login(input);
+
+      return {
+        user,
+        input,
+        result,
+      };
+    }
+
+    function refresh(refreshToken: string) {
+      return request(app.getHttpServer())
+        .post(refreshUrl)
+        .send({ refreshToken });
+    }
+
+    function verifyAccessToken(accessToken: string) {
+      return request(app.getHttpServer())
+        .get(authorizationEndpoint)
+        .set('Authorization', `Bearer ${accessToken}`);
+    }
+
+    function countActiveSessions(userId: string) {
+      return prisma.session.count({
+        where: {
+          userId,
+          status: SessionStatus.ACTIVE,
+        },
+      });
+    }
+
+    it('rejects refresh tokens while the account is suspended', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+      const fixture = await createRefreshFixture();
+
+      await suspend(admin, fixture.user.id).expect(200);
+
+      await refresh(fixture.result.refreshToken).expect(401);
+
+      expect(await countActiveSessions(fixture.user.id)).toBe(0);
+
+      expect((await readSession(fixture.result.session.id)).status).toBe(
+        SessionStatus.REVOKED,
+      );
+    });
+
+    it('rejects old refresh tokens after account reactivation', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+      const fixture = await createRefreshFixture();
+
+      await suspend(admin, fixture.user.id).expect(200);
+      await reactivate(admin, fixture.user.id).expect(200);
+
+      expect((await readAccount(fixture.user.id)).status).toBe(
+        UserStatus.ACTIVE,
+      );
+
+      await refresh(fixture.result.refreshToken).expect(401);
+
+      await verifyAccessToken(fixture.result.accessToken).expect(401);
+
+      expect(await countActiveSessions(fixture.user.id)).toBe(0);
+    });
+
+    it('invalidates rotated refresh tokens after suspension', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+      const fixture = await createRefreshFixture();
+
+      const rotated = await refresh(fixture.result.refreshToken).expect(200);
+
+      const rotatedToken = rotated.body.refreshToken as string;
+
+      expect(rotatedToken).toBeTruthy();
+
+      expect(rotatedToken).not.toBe(fixture.result.refreshToken);
+
+      await suspend(admin, fixture.user.id).expect(200);
+
+      await refresh(rotatedToken).expect(401);
+
+      expect(await countActiveSessions(fixture.user.id)).toBe(0);
+    });
+
+    it('does not restore rotated tokens after reactivation', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+      const fixture = await createRefreshFixture();
+
+      const rotated = await refresh(fixture.result.refreshToken).expect(200);
+
+      const rotatedToken = rotated.body.refreshToken as string;
+
+      await suspend(admin, fixture.user.id).expect(200);
+      await reactivate(admin, fixture.user.id).expect(200);
+
+      await refresh(rotatedToken).expect(401);
+
+      await refresh(fixture.result.refreshToken).expect(401);
+
+      expect(await countActiveSessions(fixture.user.id)).toBe(0);
+    });
+
+    it('allows fresh login and refresh after reactivation', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+      const fixture = await createRefreshFixture();
+
+      await suspend(admin, fixture.user.id).expect(200);
+      await reactivate(admin, fixture.user.id).expect(200);
+
+      const login = app.get(LoginService);
+
+      const fresh = await login.login(fixture.input);
+
+      expect(fresh.session.id).not.toBe(fixture.result.session.id);
+
+      const rotated = await refresh(fresh.refreshToken).expect(200);
+
+      expect(rotated.body.refreshToken).toBeTruthy();
+
+      await verifyAccessToken(rotated.body.accessToken as string).expect(200);
+
+      expect(await countActiveSessions(fixture.user.id)).toBe(1);
+    });
+
+    it('does not revoke a fresh session when an old token is replayed', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+      const fixture = await createRefreshFixture();
+
+      await suspend(admin, fixture.user.id).expect(200);
+      await reactivate(admin, fixture.user.id).expect(200);
+
+      const login = app.get(LoginService);
+
+      const fresh = await login.login(fixture.input);
+
+      await refresh(fixture.result.refreshToken).expect(401);
+
+      expect((await readSession(fresh.session.id)).status).toBe(
+        SessionStatus.ACTIVE,
+      );
+
+      await refresh(fresh.refreshToken).expect(200);
+
+      expect(await countActiveSessions(fixture.user.id)).toBe(1);
+    });
+
+    it('leaves no active session after concurrent refresh and suspension', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+      const fixture = await createRefreshFixture();
+
+      const [refreshResult, suspensionResult] = await Promise.all([
+        refresh(fixture.result.refreshToken),
+        suspend(admin, fixture.user.id),
+      ]);
+
+      expect(suspensionResult.status).toBe(200);
+
+      expect([200, 401]).toContain(refreshResult.status);
+
+      expect((await readAccount(fixture.user.id)).status).toBe(
+        UserStatus.SUSPENDED,
+      );
+
+      expect(await countActiveSessions(fixture.user.id)).toBe(0);
+
+      await refresh(fixture.result.refreshToken).expect(401);
+
+      await verifyAccessToken(fixture.result.accessToken).expect(401);
+
+      if (refreshResult.status === 200) {
+        await refresh(refreshResult.body.refreshToken as string).expect(401);
+
+        await verifyAccessToken(
+          refreshResult.body.accessToken as string,
+        ).expect(401);
+      }
+
+      await reactivate(admin, fixture.user.id).expect(200);
+
+      await refresh(fixture.result.refreshToken).expect(401);
+
+      if (refreshResult.status === 200) {
+        await refresh(refreshResult.body.refreshToken as string).expect(401);
+      }
+
+      expect(await countActiveSessions(fixture.user.id)).toBe(0);
+    }, 30000);
+  });
+
   describe('Account reactivation', () => {
     it('reactivates without restoring old sessions', async () => {
       const admin = await createUser(RoleCode.ADMIN);
