@@ -4,7 +4,13 @@ import Link from 'next/link';
 
 import { usePathname } from 'next/navigation';
 
-import { BookOpen, LayoutDashboard, Users } from 'lucide-react';
+import {
+  BookOpen,
+  KeyRound,
+  LayoutDashboard,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
 
 import { ADMIN_PERMISSION, hasPermission } from '@/lib/auth/permissions';
 
@@ -34,6 +40,18 @@ const groups = [
         label: 'Users',
         icon: Users,
         permission: ADMIN_PERMISSION.USER_LIST,
+      },
+      {
+        href: '/access-management/roles',
+        label: 'Roles',
+        icon: ShieldCheck,
+        permission: ADMIN_PERMISSION.ROLE_READ,
+      },
+      {
+        href: '/access-management/permissions',
+        label: 'Permissions',
+        icon: KeyRound,
+        permission: ADMIN_PERMISSION.PERMISSION_READ,
       },
     ],
   },
