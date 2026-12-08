@@ -15,9 +15,9 @@ export const AUTHENTICATION_POLICY = {
 
   maximumPermissionLength: 128,
 
-  jwksCacheMaxAgeMs: 600000,
+  jwksCacheMaxAgeMs: 60000,
 
-  jwksCooldownDurationMs: 30000,
+  jwksCooldownDurationMs: 10000,
 
   jwksTimeoutMs: 3000,
 

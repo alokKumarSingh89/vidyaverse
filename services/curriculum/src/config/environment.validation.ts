@@ -15,6 +15,28 @@ export const environmentValidationSchema = Joi.object({
 
   CORS_ORIGINS: Joi.string().default('http://localhost:3000'),
 
+  JWT_ISSUER: Joi.string().trim().min(1).max(512).when('NODE_ENV', {
+    is: 'production',
+    then: Joi.required(),
+    otherwise: Joi.optional(),
+  }),
+
+  JWT_AUDIENCE: Joi.string().trim().min(1).max(128).when('NODE_ENV', {
+    is: 'production',
+    then: Joi.required(),
+    otherwise: Joi.optional(),
+  }),
+
+  IDENTITY_BASE_URL: Joi.string()
+    .uri({
+      scheme: ['http', 'https'],
+    })
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.required(),
+      otherwise: Joi.optional(),
+    }),
+
   DATABASE_URL: Joi.string()
     .uri({
       scheme: ['postgres', 'postgresql'],
