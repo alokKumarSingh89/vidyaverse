@@ -417,3 +417,22 @@ model StepUpChallenge {
   @@index([status, authorizationExpiresAt])
   @@map("step_up_challenges")
 }
+
+model RolePermissionAuditEvent {
+  id                   String   @id @default(uuid()) @db.Uuid
+  actorUserId          String   @map("actor_user_id") @db.Uuid
+  actorSessionId       String   @map("actor_session_id") @db.Uuid
+  roleCode             RoleCode @map("role_code")
+  previousPermissions  String[] @map("previous_permissions")
+  resultingPermissions String[] @map("resulting_permissions")
+  addedPermissions     String[] @map("added_permissions")
+  removedPermissions   String[] @map("removed_permissions")
+  affectedUsers        Int      @default(0) @map("affected_users")
+  revokedSessions      Int      @default(0) @map("revoked_sessions")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([actorUserId, createdAt])
+  @@index([roleCode, createdAt])
+  @@index([createdAt, id])
+  @@map("role_permission_audit_events")
+}
