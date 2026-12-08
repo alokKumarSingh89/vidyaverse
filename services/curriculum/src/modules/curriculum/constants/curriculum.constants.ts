@@ -1,0 +1,36 @@
+export const CURRICULUM_STATUS = {
+  DRAFT: 'DRAFT',
+  IN_REVIEW: 'IN_REVIEW',
+  CHANGES_REQUESTED: 'CHANGES_REQUESTED',
+  APPROVED: 'APPROVED',
+  PUBLISHED: 'PUBLISHED',
+  ARCHIVED: 'ARCHIVED',
+} as const;
+
+export type CurriculumStatus = (typeof CURRICULUM_STATUS)[keyof typeof CURRICULUM_STATUS];
+
+export const CURRICULUM_UNIT_TYPE = {
+  MODULE: 'MODULE',
+  UNIT: 'UNIT',
+  CHAPTER: 'CHAPTER',
+  SECTION: 'SECTION',
+  TOPIC: 'TOPIC',
+  SUBTOPIC: 'SUBTOPIC',
+  LESSON: 'LESSON',
+} as const;
+
+export type CurriculumUnitType = (typeof CURRICULUM_UNIT_TYPE)[keyof typeof CURRICULUM_UNIT_TYPE];
+
+export const COURSE_REQUIREMENT_TYPE = {
+  CORE: 'CORE',
+  ELECTIVE: 'ELECTIVE',
+  OPTIONAL: 'OPTIONAL',
+  LABORATORY: 'LABORATORY',
+  PROJECT: 'PROJECT',
+  INTERNSHIP: 'INTERNSHIP',
+  THESIS: 'THESIS',
+  DISSERTATION: 'DISSERTATION',
+} as const;
+
+export type CourseRequirementType =
+  (typeof COURSE_REQUIREMENT_TYPE)[keyof typeof COURSE_REQUIREMENT_TYPE];
