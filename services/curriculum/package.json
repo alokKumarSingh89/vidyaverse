@@ -21,7 +21,8 @@
     "db:status": "prisma migrate status",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
-    "db:migrate:test": "tsx scripts/migrate-test-database.ts"
+    "db:migrate:test": "tsx scripts/migrate-test-database.ts",
+    "db:seed:test": "tsx scripts/seed-test-database.ts"
   },
   "engines": {
     "node": ">=26.0.0"
