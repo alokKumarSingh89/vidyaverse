@@ -406,27 +406,31 @@ describe('Curriculum PostgreSQL integration', () => {
 
     await expect(
       withRollback(async (tx) => {
-        await tx.curriculumVersion.create({
-          data: {
-            curriculumId: version.curriculumId,
-            version: 10003,
-            title: 'Published Test Version',
-            status: CurriculumStatus.PUBLISHED,
-            publishedAt: new Date(),
-            publishedByUserId: randomUUID(),
-          },
-        });
+        for (const number of [10003, 10004]) {
+          const draft = await tx.curriculumVersion.create({
+            data: {
+              curriculumId: version.curriculumId,
+              version: number,
+              title: `Test Version ${number}`,
+            },
+          });
 
-        await tx.curriculumVersion.create({
-          data: {
-            curriculumId: version.curriculumId,
-            version: 10004,
-            title: 'Duplicate Published Version',
-            status: CurriculumStatus.PUBLISHED,
-            publishedAt: new Date(),
-            publishedByUserId: randomUUID(),
-          },
-        });
+          for (const status of [CurriculumStatus.IN_REVIEW, CurriculumStatus.APPROVED]) {
+            await tx.curriculumVersion.update({
+              where: { id: draft.id },
+              data: { status },
+            });
+          }
+
+          await tx.curriculumVersion.update({
+            where: { id: draft.id },
+            data: {
+              status: CurriculumStatus.PUBLISHED,
+              publishedAt: new Date(),
+              publishedByUserId: randomUUID(),
+            },
+          });
+        }
       }),
     ).rejects.toMatchObject({
       code: 'P2002',

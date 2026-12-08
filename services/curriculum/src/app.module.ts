@@ -1,3 +1,4 @@
+import { PublishingModule } from './modules/publishing/publishing.module.js';
 import { Module } from '@nestjs/common';
 
 import { ConfigModule } from '@nestjs/config';
@@ -10,6 +11,7 @@ import { HealthModule } from './modules/health/health.module.js';
 
 @Module({
   imports: [
+    PublishingModule,
     ConfigModule.forRoot({
       isGlobal: true,
       cache: true,
