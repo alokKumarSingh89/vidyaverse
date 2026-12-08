@@ -5,7 +5,13 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 
-import { createRemoteJWKSet, decodeProtectedHeader, errors, jwtVerify } from 'jose';
+import {
+  createRemoteJWKSet,
+  decodeProtectedHeader,
+  errors,
+  jwtVerify,
+  type ProtectedHeaderParameters,
+} from 'jose';
 
 import {
   AUTHENTICATION_ERROR,
@@ -42,29 +48,21 @@ export class AccessTokenVerificationService {
   }
 
   async verify(token: string): Promise<VerifiedAccessToken> {
+    const header = this.parseProtectedHeader(token);
+
     if (
-      typeof token !== 'string' ||
-      token.length === 0 ||
-      token.length > AUTHENTICATION_POLICY.maximumTokenLength
+      header.alg !== AUTHENTICATION_POLICY.algorithm ||
+      typeof header.kid !== 'string' ||
+      header.kid.length === 0 ||
+      header.kid.length > 256 ||
+      header.jku !== undefined ||
+      header.jwk !== undefined ||
+      header.x5u !== undefined
     ) {
       throw new UnauthorizedException(AUTHENTICATION_ERROR.UNAUTHORIZED);
     }
 
     try {
-      const header = decodeProtectedHeader(token);
-
-      if (
-        header.alg !== AUTHENTICATION_POLICY.algorithm ||
-        typeof header.kid !== 'string' ||
-        header.kid.length === 0 ||
-        header.kid.length > 256 ||
-        header.jku !== undefined ||
-        header.jwk !== undefined ||
-        header.x5u !== undefined
-      ) {
-        throw new UnauthorizedException(AUTHENTICATION_ERROR.UNAUTHORIZED);
-      }
-
       const { payload } = await jwtVerify(token, this.jwks, {
         algorithms: [AUTHENTICATION_POLICY.algorithm],
 
@@ -93,6 +91,23 @@ export class AccessTokenVerificationService {
       }
 
       throw new ServiceUnavailableException(AUTHENTICATION_ERROR.UNAVAILABLE);
+    }
+  }
+
+  private parseProtectedHeader(token: string): ProtectedHeaderParameters {
+    if (
+      typeof token !== 'string' ||
+      token.length === 0 ||
+      token.length > AUTHENTICATION_POLICY.maximumTokenLength ||
+      !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$(?![\s\S])/.test(token)
+    ) {
+      throw new UnauthorizedException(AUTHENTICATION_ERROR.UNAUTHORIZED);
+    }
+
+    try {
+      return decodeProtectedHeader(token);
+    } catch {
+      throw new UnauthorizedException(AUTHENTICATION_ERROR.UNAUTHORIZED);
     }
   }
 }
