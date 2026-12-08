@@ -9,6 +9,8 @@ import type {
   SuspendAccountInput,
 } from '../types/account-lifecycle.types.js';
 
+import type { ReactivateAccountInput } from '../types/account-reactivation.types.js';
+
 @Injectable()
 export class AccountLifecycleAuditService {
   async recordSuspension(
@@ -16,27 +18,45 @@ export class AccountLifecycleAuditService {
     input: SuspendAccountInput,
     result: AccountLifecycleResult,
   ): Promise<void> {
+    await this.record(
+      transaction,
+      AccountLifecycleAction.ACCOUNT_SUSPENDED,
+      input,
+      result,
+    );
+  }
+
+  async recordReactivation(
+    transaction: Prisma.TransactionClient,
+    input: ReactivateAccountInput,
+    result: AccountLifecycleResult,
+  ): Promise<void> {
+    await this.record(
+      transaction,
+      AccountLifecycleAction.ACCOUNT_REACTIVATED,
+      input,
+      result,
+    );
+  }
+
+  private async record(
+    transaction: Prisma.TransactionClient,
+    action: AccountLifecycleAction,
+    input: SuspendAccountInput,
+    result: AccountLifecycleResult,
+  ): Promise<void> {
     await transaction.accountLifecycleAuditEvent.create({
       data: {
-        action: AccountLifecycleAction.ACCOUNT_SUSPENDED,
-
+        action,
         actorUserId: input.actor.userId,
-
         actorSessionId: input.actor.sessionId,
-
         targetUserId: result.userId,
-
         previousStatus: result.previousStatus,
-
         resultingStatus: result.status,
-
         reason: input.reason,
-
         changed: result.changed,
-
         revokedSessions: result.revokedSessions,
       },
-
       select: {
         id: true,
       },

@@ -12,6 +12,8 @@ import { AdminUserActivityRepository } from './repositories/admin-user-activity.
 
 import { AccountLifecycleRepository } from './repositories/account-lifecycle.repository.js';
 
+import { AccountReactivationRepository } from './repositories/account-reactivation.repository.js';
+
 import { AdminActorAuthorizationService } from './services/admin-actor-authorization.service.js';
 
 import { UserAdministrationService } from './services/user-administration.service.js';
@@ -22,24 +24,34 @@ import { AccountLifecycleAuditService } from './services/account-lifecycle-audit
 
 import { AccountLifecycleService } from './services/account-lifecycle.service.js';
 
+import { AccountReactivationService } from './services/account-reactivation.service.js';
+
 import { AdminUsersController } from './controllers/admin-users.controller.js';
 
 import { AdminAccountLifecycleController } from './controllers/admin-account-lifecycle.controller.js';
 
+import { AdminAccountReactivationController } from './controllers/admin-account-reactivation.controller.js';
+
 @Module({
   imports: [DatabaseModule, AuthorizationModule, RateLimitModule],
 
-  controllers: [AdminUsersController, AdminAccountLifecycleController],
+  controllers: [
+    AdminUsersController,
+    AdminAccountLifecycleController,
+    AdminAccountReactivationController,
+  ],
 
   providers: [
     UserAdministrationRepository,
     AdminUserActivityRepository,
     AccountLifecycleRepository,
+    AccountReactivationRepository,
     AdminActorAuthorizationService,
     UserAdministrationService,
     AdminUserDetailsService,
     AccountLifecycleAuditService,
     AccountLifecycleService,
+    AccountReactivationService,
   ],
 
   exports: [
@@ -47,6 +59,7 @@ import { AdminAccountLifecycleController } from './controllers/admin-account-lif
     UserAdministrationService,
     AdminUserDetailsService,
     AccountLifecycleService,
+    AccountReactivationService,
   ],
 })
 export class UserAdministrationModule {}
