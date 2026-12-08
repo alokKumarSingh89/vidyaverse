@@ -22,7 +22,8 @@
     "infra:up": "docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/compose.yml up -d --wait",
     "infra:down": "docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/compose.yml down",
     "infra:logs": "docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/compose.yml logs -f",
-    "infra:ps": "docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/compose.yml ps"
+    "infra:ps": "docker compose --env-file infrastructure/docker/.env -f infrastructure/docker/compose.yml ps",
+    "test:cross-service": "node --test --test-concurrency=1 tests/cross-service/specs/*.test.mjs"
   },
   "devDependencies": {
     "prettier": "3.10.1",
