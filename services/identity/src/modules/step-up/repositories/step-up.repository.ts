@@ -97,6 +97,12 @@ export class StepUpRepository {
         roleCode: input.request.roleCode,
 
         operation: input.request.operation,
+        ...(input.request.requestDigest !== undefined
+          ? {
+              requestDigest: input.request.requestDigest,
+            }
+          : {}),
+
 
         otpHash: input.otpHash,
 
