@@ -22,12 +22,7 @@ export const CONCEPT_TYPES = [
   'STORY_BASED',
 ] as const;
 
-export const DIFFICULTIES = [
-  'BEGINNER',
-  'INTERMEDIATE',
-  'ADVANCED',
-  'EXPERT',
-] as const;
+export const DIFFICULTIES = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'EXPERT'] as const;
 
 export const OBJECTIVE_TYPES = [
   'KNOWLEDGE',
@@ -38,12 +33,7 @@ export const OBJECTIVE_TYPES = [
   'CREATION',
 ] as const;
 
-export type AuthoringKind =
-  | 'curriculum'
-  | 'version'
-  | 'unit'
-  | 'concept'
-  | 'objective';
+export type AuthoringKind = 'curriculum' | 'version' | 'unit' | 'concept' | 'objective';
 
 export interface AuthoringContext {
   readonly kind: AuthoringKind;
@@ -57,7 +47,4 @@ export interface AuthoringState {
   readonly success?: string;
 }
 
-export type AuthoringAction = (
-  state: AuthoringState,
-  data: FormData,
-) => Promise<AuthoringState>;
+export type AuthoringAction = (state: AuthoringState, data: FormData) => Promise<AuthoringState>;

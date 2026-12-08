@@ -65,12 +65,12 @@ export default async function CurriculumUnitsPage({
 
   return (
     <ExplorerPanel title="Learning units" description={version.title} back={href}>
-        <CurriculumCreateLink
-          href={`/curricula/${curriculumId}/versions/${versionId}/units/new`}
-          label="Create learning unit"
-          operation="update"
-          status={version.status}
-        />
+      <CurriculumCreateLink
+        href={`/curricula/${curriculumId}/versions/${versionId}/units/new`}
+        label="Create learning unit"
+        operation="update"
+        status={version.status}
+      />
 
       <ExplorerRows empty={result.items.length === 0}>
         {result.items.map((unit) => (

@@ -4,23 +4,13 @@ import { listUnits } from './curriculum-client';
 
 import { ServiceError } from './service-client';
 
-export async function loadAuthoringUnits(
-  token: string,
-  versionId: string,
-) {
-  const options = new Map<
-    string,
-    { value: string; label: string }
-  >();
+export async function loadAuthoringUnits(token: string, versionId: string) {
+  const options = new Map<string, { value: string; label: string }>();
 
   let page = 1;
 
   while (page <= 100) {
-    const result = await listUnits(
-      token,
-      versionId,
-      page,
-    );
+    const result = await listUnits(token, versionId, page);
 
     for (const unit of result.items) {
       options.set(unit.id, {

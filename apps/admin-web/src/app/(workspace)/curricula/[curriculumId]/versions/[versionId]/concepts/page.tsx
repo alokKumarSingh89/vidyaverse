@@ -78,12 +78,12 @@ export default async function CurriculumConceptsPage({
 
   return (
     <ExplorerPanel title="Learning concepts" description={version.title} back={href}>
-        <CurriculumCreateLink
-          href={`/curricula/${curriculumId}/versions/${versionId}/concepts/new`}
-          label="Create learning concept"
-          operation="update"
-          status={version.status}
-        />
+      <CurriculumCreateLink
+        href={`/curricula/${curriculumId}/versions/${versionId}/concepts/new`}
+        label="Create learning concept"
+        operation="update"
+        status={version.status}
+      />
 
       {unitId && (
         <div className="flex items-center justify-between rounded-xl border border-line bg-canvas p-4">

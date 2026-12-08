@@ -54,9 +54,7 @@ function Field({
 }) {
   return (
     <label className="block space-y-2">
-      <span className="text-sm font-medium text-heading">
-        {label}
-      </span>
+      <span className="text-sm font-medium text-heading">{label}</span>
 
       <input
         className="admin-input w-full"
@@ -85,25 +83,13 @@ function SelectField({
 }) {
   return (
     <label className="block space-y-2">
-      <span className="text-sm font-medium text-heading">
-        {label}
-      </span>
+      <span className="text-sm font-medium text-heading">{label}</span>
 
-      <select
-        name={name}
-        required={required}
-        defaultValue=""
-        className="admin-input w-full"
-      >
-        <option value="">
-          {required ? 'Select an option' : 'None'}
-        </option>
+      <select name={name} required={required} defaultValue="" className="admin-input w-full">
+        <option value="">{required ? 'Select an option' : 'None'}</option>
 
         {options.map((option) => (
-          <option
-            key={option.value}
-            value={option.value}
-          >
+          <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
@@ -119,25 +105,13 @@ function enumOptions(values: readonly string[]) {
   }));
 }
 
-export function CurriculumAuthoringForm({
-  kind,
-  action,
-  cancelHref,
-  units = [],
-}: Props) {
-  const [state, formAction, pending] =
-    useActionState(action, {});
+export function CurriculumAuthoringForm({ kind, action, cancelHref, units = [] }: Props) {
+  const [state, formAction, pending] = useActionState(action, {});
 
-  const isContent =
-    kind === 'unit' ||
-    kind === 'concept' ||
-    kind === 'objective';
+  const isContent = kind === 'unit' || kind === 'concept' || kind === 'objective';
 
   return (
-    <form
-      action={formAction}
-      className="admin-panel max-w-3xl space-y-6 p-6"
-    >
+    <form action={formAction} className="admin-panel max-w-3xl space-y-6 p-6">
       {state.error && (
         <p
           role="alert"
@@ -153,65 +127,30 @@ export function CurriculumAuthoringForm({
         </p>
       )}
 
-      <fieldset
-        disabled={pending}
-        className="space-y-5"
-      >
+      <fieldset disabled={pending} className="space-y-5">
         {kind === 'curriculum' && (
-          <Field
-            name="programCourseId"
-            label="Program course ID"
-            maxLength={36}
-          />
+          <Field name="programCourseId" label="Program course ID" maxLength={36} />
         )}
 
         <Field
-          name={
-            kind === 'curriculum'
-              ? 'name'
-              : 'title'
-          }
-          label={
-            kind === 'curriculum'
-              ? 'Curriculum name'
-              : 'Title'
-          }
+          name={kind === 'curriculum' ? 'name' : 'title'}
+          label={kind === 'curriculum' ? 'Curriculum name' : 'Title'}
           maxLength={200}
         />
 
-        {kind !== 'version' && (
-          <Field
-            name="code"
-            label="Code"
-            maxLength={80}
-          />
-        )}
+        {kind !== 'version' && <Field name="code" label="Code" maxLength={80} />}
 
         {kind === 'version' && (
           <>
-            <Field
-              name="defaultLocale"
-              label="Default locale"
-              defaultValue="en"
-              maxLength={35}
-            />
+            <Field name="defaultLocale" label="Default locale" defaultValue="en" maxLength={35} />
 
-            <Field
-              name="changeSummary"
-              label="Change summary"
-              required={false}
-              maxLength={5000}
-            />
+            <Field name="changeSummary" label="Change summary" required={false} maxLength={5000} />
           </>
         )}
 
         {kind === 'unit' && (
           <>
-            <SelectField
-              name="type"
-              label="Unit type"
-              options={enumOptions(UNIT_TYPES)}
-            />
+            <SelectField name="type" label="Unit type" options={enumOptions(UNIT_TYPES)} />
 
             <SelectField
               name="parentUnitId"
@@ -224,32 +163,16 @@ export function CurriculumAuthoringForm({
 
         {kind === 'concept' && (
           <>
-            <SelectField
-              name="curriculumUnitId"
-              label="Learning unit"
-              options={units}
-            />
+            <SelectField name="curriculumUnitId" label="Learning unit" options={units} />
 
-            <SelectField
-              name="type"
-              label="Concept type"
-              options={enumOptions(CONCEPT_TYPES)}
-            />
+            <SelectField name="type" label="Concept type" options={enumOptions(CONCEPT_TYPES)} />
 
-            <SelectField
-              name="difficulty"
-              label="Difficulty"
-              options={enumOptions(DIFFICULTIES)}
-            />
+            <SelectField name="difficulty" label="Difficulty" options={enumOptions(DIFFICULTIES)} />
           </>
         )}
 
         {kind === 'objective' && (
-          <SelectField
-            name="type"
-            label="Objective type"
-            options={enumOptions(OBJECTIVE_TYPES)}
-          />
+          <SelectField name="type" label="Objective type" options={enumOptions(OBJECTIVE_TYPES)} />
         )}
 
         {isContent && (
@@ -275,35 +198,19 @@ export function CurriculumAuthoringForm({
         )}
 
         <label className="block space-y-2">
-          <span className="text-sm font-medium text-heading">
-            Description
-          </span>
+          <span className="text-sm font-medium text-heading">Description</span>
 
-          <textarea
-            name="description"
-            rows={5}
-            maxLength={5000}
-            className="admin-input w-full"
-          />
+          <textarea name="description" rows={5} maxLength={5000} className="admin-input w-full" />
         </label>
       </fieldset>
 
       <div className="flex flex-wrap justify-end gap-3 border-t border-line pt-5">
-        <Link
-          href={cancelHref}
-          className="admin-secondary-button"
-        >
+        <Link href={cancelHref} className="admin-secondary-button">
           Cancel
         </Link>
 
-        <button
-          type="submit"
-          disabled={pending}
-          className="admin-button disabled:opacity-50"
-        >
-          {pending
-            ? 'Creating...'
-            : `Create ${LABELS[kind]}`}
+        <button type="submit" disabled={pending} className="admin-button disabled:opacity-50">
+          {pending ? 'Creating...' : `Create ${LABELS[kind]}`}
         </button>
       </div>
     </form>

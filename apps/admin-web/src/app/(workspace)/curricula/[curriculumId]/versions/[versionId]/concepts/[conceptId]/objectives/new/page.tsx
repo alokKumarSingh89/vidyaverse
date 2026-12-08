@@ -8,15 +8,8 @@ interface Props {
   }>;
 }
 
-export default async function NewContentPage({
-  params,
-}: Props) {
+export default async function NewContentPage({ params }: Props) {
   const context = await params;
 
-  return (
-    <CurriculumContentAuthoringPage
-      kind="objective"
-      {...context}
-    />
-  );
+  return <CurriculumContentAuthoringPage kind="objective" {...context} />;
 }

@@ -4,38 +4,22 @@ import { isRecord } from '@/lib/auth/validation';
 
 import { isUuid } from '@/lib/auth/admin-user.validation';
 
-import {
-  readServiceJson,
-  serviceRequest,
-  ServiceError,
-} from './service-client';
+import { readServiceJson, serviceRequest, ServiceError } from './service-client';
 
 export interface CreatedResource {
   readonly id: string;
 }
 
-async function createResource(
-  token: string,
-  path: string,
-  body: object,
-): Promise<CreatedResource> {
-  const response = await serviceRequest(
-    'curriculum',
-    path,
-    {
-      method: 'POST',
-      token,
-      body,
-    },
-  );
+async function createResource(token: string, path: string, body: object): Promise<CreatedResource> {
+  const response = await serviceRequest('curriculum', path, {
+    method: 'POST',
+    token,
+    body,
+  });
 
   const result = await readServiceJson(response);
 
-  if (
-    !isRecord(result) ||
-    typeof result.id !== 'string' ||
-    !isUuid(result.id)
-  ) {
+  if (!isRecord(result) || typeof result.id !== 'string' || !isUuid(result.id)) {
     throw new ServiceError(503);
   }
 
@@ -44,22 +28,11 @@ async function createResource(
   };
 }
 
-export function createCurriculum(
-  token: string,
-  body: object,
-) {
-  return createResource(
-    token,
-    '/api/v1/curricula',
-    body,
-  );
+export function createCurriculum(token: string, body: object) {
+  return createResource(token, '/api/v1/curricula', body);
 }
 
-export function createCurriculumVersion(
-  token: string,
-  curriculumId: string,
-  body: object,
-) {
+export function createCurriculumVersion(token: string, curriculumId: string, body: object) {
   return createResource(
     token,
     `/api/v1/curricula/${encodeURIComponent(curriculumId)}/versions`,
@@ -67,11 +40,7 @@ export function createCurriculumVersion(
   );
 }
 
-export function createCurriculumUnit(
-  token: string,
-  versionId: string,
-  body: object,
-) {
+export function createCurriculumUnit(token: string, versionId: string, body: object) {
   return createResource(
     token,
     `/api/v1/curriculum-versions/${encodeURIComponent(versionId)}/units`,
@@ -79,11 +48,7 @@ export function createCurriculumUnit(
   );
 }
 
-export function createLearningConcept(
-  token: string,
-  versionId: string,
-  body: object,
-) {
+export function createLearningConcept(token: string, versionId: string, body: object) {
   return createResource(
     token,
     `/api/v1/curriculum-versions/${encodeURIComponent(versionId)}/concepts`,

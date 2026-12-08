@@ -1,18 +1,12 @@
 import { notFound } from 'next/navigation';
 
-import {
-  ADMIN_PERMISSION,
-  hasPermission,
-} from '@/lib/auth/permissions';
+import { ADMIN_PERMISSION, hasPermission } from '@/lib/auth/permissions';
 
 import { isUuid } from '@/lib/auth/admin-user.validation';
 
 import { requireAdminSession } from '@/lib/server/session';
 
-import {
-  getConcept,
-  getVersion,
-} from '@/lib/server/curriculum-client';
+import { getConcept, getVersion } from '@/lib/server/curriculum-client';
 
 import { explorerRequest } from '@/lib/server/curriculum-explorer';
 
@@ -38,19 +32,14 @@ export async function CurriculumContentAuthoringPage({
   const session = await requireAdminSession();
 
   if (
-    !hasPermission(
-      session.principal.permissions,
-      ADMIN_PERMISSION.CURRICULUM_UPDATE,
-    ) ||
+    !hasPermission(session.principal.permissions, ADMIN_PERMISSION.CURRICULUM_UPDATE) ||
     !isUuid(curriculumId) ||
     !isUuid(versionId)
   ) {
     notFound();
   }
 
-  const version = await explorerRequest(
-    getVersion(session.token, versionId),
-  );
+  const version = await explorerRequest(getVersion(session.token, versionId));
 
   if (
     !version ||
@@ -61,8 +50,7 @@ export async function CurriculumContentAuthoringPage({
     notFound();
   }
 
-  const base =
-    `/curricula/${curriculumId}/versions/${versionId}`;
+  const base = `/curricula/${curriculumId}/versions/${versionId}`;
 
   let cancelHref = `${base}/units`;
 
@@ -75,33 +63,16 @@ export async function CurriculumContentAuthoringPage({
       notFound();
     }
 
-    const concept = await explorerRequest(
-      getConcept(
-        session.token,
-        versionId,
-        conceptId,
-      ),
-    );
+    const concept = await explorerRequest(getConcept(session.token, versionId, conceptId));
 
-    if (
-      !concept ||
-      concept.id !== conceptId ||
-      concept.curriculumVersionId !== versionId
-    ) {
+    if (!concept || concept.id !== conceptId || concept.curriculumVersionId !== versionId) {
       notFound();
     }
 
-    cancelHref =
-      `${base}/concepts/${conceptId}`;
+    cancelHref = `${base}/concepts/${conceptId}`;
   }
 
-  const units =
-    kind === 'objective'
-      ? []
-      : await loadAuthoringUnits(
-          session.token,
-          versionId,
-        );
+  const units = kind === 'objective' ? [] : await loadAuthoringUnits(session.token, versionId);
 
   const action = submitAuthoring.bind(null, {
     kind,
@@ -123,17 +94,10 @@ export async function CurriculumContentAuthoringPage({
           {version.curriculum.name} / Version {version.version}
         </p>
 
-        <h1 className="text-2xl font-semibold text-heading">
-          Create {labels[kind]}
-        </h1>
+        <h1 className="text-2xl font-semibold text-heading">Create {labels[kind]}</h1>
       </header>
 
-      <CurriculumAuthoringForm
-        kind={kind}
-        action={action}
-        cancelHref={cancelHref}
-        units={units}
-      />
+      <CurriculumAuthoringForm kind={kind} action={action} cancelHref={cancelHref} units={units} />
     </div>
   );
 }
