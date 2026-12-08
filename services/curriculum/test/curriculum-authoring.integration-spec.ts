@@ -343,4 +343,135 @@ describe('Curriculum authoring - PostgreSQL', () => {
       }),
     ).toBe(1);
   });
+
+  it('persists an interactive learning concept', async () => {
+    const fixture =
+      await createAuthoringFixture(prisma);
+
+    const unit =
+      await fixture.authoring.createUnit(
+        fixture.version.id,
+        {
+          code: 'GEOMETRY',
+          title: 'Geometry',
+          type: CurriculumUnitType.CHAPTER,
+          sortOrder: 1,
+        },
+      );
+
+    const concept =
+      await fixture.authoring.createConcept(
+        fixture.version.id,
+        {
+          curriculumUnitId: unit.id,
+          code: 'TRIANGLE_PROPERTIES',
+          title: 'Properties of triangles',
+          description:
+            'Explore angles and sides of triangles',
+          type: LearningConceptType.INTERACTIVE,
+          sortOrder: 1,
+          estimatedMinutes: 20,
+        },
+      );
+
+    const stored =
+      await prisma.learningConcept.findUniqueOrThrow({
+        where: {
+          id: concept.id,
+        },
+      });
+
+    expect(stored).toMatchObject({
+      curriculumVersionId: fixture.version.id,
+      curriculumUnitId: unit.id,
+      code: 'TRIANGLE_PROPERTIES',
+      type: LearningConceptType.INTERACTIVE,
+      estimatedMinutes: 20,
+    });
+  });
+
+  it('rejects concepts assigned to unrelated learning units', async () => {
+    const first =
+      await createAuthoringFixture(prisma);
+
+    const second =
+      await createAuthoringFixture(prisma);
+
+    const unit =
+      await first.authoring.createUnit(
+        first.version.id,
+        {
+          code: 'GEOMETRY',
+          title: 'Geometry',
+          type: CurriculumUnitType.CHAPTER,
+          sortOrder: 1,
+        },
+      );
+
+    await expect(
+      second.authoring.createConcept(
+        second.version.id,
+        {
+          curriculumUnitId: unit.id,
+          code: 'INVALID_CONCEPT',
+          title: 'Invalid Concept',
+          type: LearningConceptType.INTERACTIVE,
+          sortOrder: 1,
+        },
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(
+      await prisma.learningConcept.count({
+        where: {
+          curriculumVersionId: second.version.id,
+        },
+      }),
+    ).toBe(0);
+  });
+
+  it('rejects duplicate concept codes in a version', async () => {
+    const fixture =
+      await createAuthoringFixture(prisma);
+
+    const unit =
+      await fixture.authoring.createUnit(
+        fixture.version.id,
+        {
+          code: 'GEOMETRY',
+          title: 'Geometry',
+          type: CurriculumUnitType.CHAPTER,
+          sortOrder: 1,
+        },
+      );
+
+    const input = {
+      curriculumUnitId: unit.id,
+      code: 'TRIANGLES',
+      title: 'Triangles',
+      type: LearningConceptType.INTERACTIVE,
+      sortOrder: 1,
+    };
+
+    await fixture.authoring.createConcept(
+      fixture.version.id,
+      input,
+    );
+
+    await expect(
+      fixture.authoring.createConcept(
+        fixture.version.id,
+        input,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(
+      await prisma.learningConcept.count({
+        where: {
+          curriculumVersionId: fixture.version.id,
+          code: input.code,
+        },
+      }),
+    ).toBe(1);
+  });
 });
