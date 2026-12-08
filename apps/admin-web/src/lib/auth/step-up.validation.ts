@@ -1,10 +1,6 @@
-export const STEP_UP_OPERATIONS = [
-  'ASSIGN_ROLE',
-  'REVOKE_ROLE',
-] as const;
+export const STEP_UP_OPERATIONS = ['ASSIGN_ROLE', 'REVOKE_ROLE'] as const;
 
-export type StepUpOperation =
-  (typeof STEP_UP_OPERATIONS)[number];
+export type StepUpOperation = (typeof STEP_UP_OPERATIONS)[number];
 
 export interface RoleOperation {
   targetUserId: string;
@@ -28,29 +24,18 @@ export function isUuid(value: unknown): value is string {
   );
 }
 
-function isRecord(
-  value: unknown,
-): value is Record<string, unknown> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !Array.isArray(value)
-  );
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function parseRoleOperation(
-  value: unknown,
-): RoleOperation | null {
+export function parseRoleOperation(value: unknown): RoleOperation | null {
   if (!isRecord(value)) return null;
 
   if (
     !isUuid(value.targetUserId) ||
     typeof value.roleCode !== 'string' ||
     !/^[A-Z][A-Z_]{1,63}$/.test(value.roleCode) ||
-    (
-      value.operation !== 'ASSIGN_ROLE' &&
-      value.operation !== 'REVOKE_ROLE'
-    )
+    (value.operation !== 'ASSIGN_ROLE' && value.operation !== 'REVOKE_ROLE')
   ) {
     return null;
   }
@@ -62,9 +47,7 @@ export function parseRoleOperation(
   };
 }
 
-export function parseChallengeInput(
-  value: unknown,
-): ChallengeInput | null {
+export function parseChallengeInput(value: unknown): ChallengeInput | null {
   if (!isRecord(value)) return null;
 
   const operation = parseRoleOperation(value);
@@ -85,9 +68,7 @@ export function parseChallengeInput(
   };
 }
 
-export function parseVerificationInput(
-  value: unknown,
-): VerificationInput | null {
+export function parseVerificationInput(value: unknown): VerificationInput | null {
   if (!isRecord(value)) return null;
 
   const operation = parseRoleOperation(value);

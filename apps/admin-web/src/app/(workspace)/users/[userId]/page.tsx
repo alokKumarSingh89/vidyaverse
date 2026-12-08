@@ -35,5 +35,21 @@ export default async function UserDetailsPage({ params }: { params: Promise<{ us
 
   const canListUsers = hasPermission(principal.permissions, ADMIN_PERMISSION.USER_LIST);
 
-  return <AdminUserDetails user={user} canListUsers={canListUsers} />;
+  const canManageTarget =
+    principal.userId !== user.id && !user.roles.some((role) => role.code === 'SUPER_ADMIN');
+
+  const canAssignRoles =
+    canManageTarget && hasPermission(principal.permissions, ADMIN_PERMISSION.ROLE_ASSIGN);
+
+  const canRevokeRoles =
+    canManageTarget && hasPermission(principal.permissions, ADMIN_PERMISSION.ROLE_REVOKE);
+
+  return (
+    <AdminUserDetails
+      user={user}
+      canListUsers={canListUsers}
+      canAssignRoles={canAssignRoles}
+      canRevokeRoles={canRevokeRoles}
+    />
+  );
 }

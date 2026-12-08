@@ -19,6 +19,7 @@ import type { AdminUserDetails as UserDetails } from '@/lib/auth/admin-user.type
 
 import { UserRoleBadges, UserStatusBadge } from './user-badges';
 import { CopyUserId } from './copy-user-id';
+import { AdminRoleManagement } from './admin-role-management';
 
 function formatDate(value: string | null, dateOnly = false): string {
   if (!value) return 'Not available';
@@ -138,9 +139,13 @@ function SummaryCard({
 export function AdminUserDetails({
   user,
   canListUsers,
+  canAssignRoles = false,
+  canRevokeRoles = false,
 }: {
   user: UserDetails;
   canListUsers: boolean;
+  canAssignRoles?: boolean;
+  canRevokeRoles?: boolean;
 }) {
   return (
     <div className="min-w-0 space-y-6">
@@ -361,6 +366,15 @@ export function AdminUserDetails({
             </ul>
           )}
 
+          <AdminRoleManagement
+            key={user.id}
+            userId={user.id}
+            targetLabel={user.email ?? user.displayName}
+            roles={user.roles}
+            canAssign={canAssignRoles}
+            canRevoke={canRevokeRoles}
+          />
+
           <div className="mt-6 flex items-start gap-3 rounded-xl bg-surface-muted p-4">
             <LockKeyhole size={17} className="mt-0.5 shrink-0 text-muted" />
 
@@ -368,8 +382,8 @@ export function AdminUserDetails({
               <p className="text-xs font-semibold text-heading">Protected role management</p>
 
               <p className="mt-1 text-xs leading-5 text-muted">
-                Role changes require additional administrator verification. Role editing is not
-                available in this release.
+                Role changes require password confirmation and email verification. Changes to access
+                may revoke existing user sessions.
               </p>
             </div>
           </div>

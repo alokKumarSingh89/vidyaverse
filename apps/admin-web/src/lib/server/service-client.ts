@@ -53,8 +53,9 @@ export async function serviceRequest(
   service: ServiceName,
   path: string,
   options: {
-    method?: 'GET' | 'POST';
+    method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
     token?: string;
+    stepUpAuthorization?: string;
     body?: unknown;
   } = {},
 ): Promise<Response> {
@@ -65,6 +66,14 @@ export async function serviceRequest(
 
     if (options.token) {
       headers.set('Authorization', `Bearer ${options.token}`);
+    }
+
+    if (options.stepUpAuthorization !== undefined) {
+      if (service !== 'identity' || !/^[A-Za-z0-9_-]{43}$/.test(options.stepUpAuthorization)) {
+        throw new ServiceError(503);
+      }
+
+      headers.set('X-Step-Up-Authorization', options.stepUpAuthorization);
     }
 
     if (options.body !== undefined) {

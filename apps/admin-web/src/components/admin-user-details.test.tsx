@@ -1,11 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { render, screen } from '@testing-library/react';
 
 import type { AdminUserDetails as UserDetails } from '@/lib/auth/admin-user.types';
 
 import { AdminUserDetails } from './admin-user-details';
-
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    refresh: vi.fn(),
+    back: vi.fn(),
+    forward: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+}));
 const user: UserDetails = {
   id: '123e4567-e89b-42d3-a456-426614174000',
   email: 'student@example.com',
