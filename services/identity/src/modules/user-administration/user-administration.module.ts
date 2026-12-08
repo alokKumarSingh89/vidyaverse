@@ -9,6 +9,7 @@ import { AdminUserActivityRepository } from './repositories/admin-user-activity.
 import { AccountLifecycleRepository } from './repositories/account-lifecycle.repository.js';
 import { AccountReactivationRepository } from './repositories/account-reactivation.repository.js';
 import { AdminSessionManagementRepository } from './repositories/admin-session-management.repository.js';
+import { AccountLifecycleAuditReadRepository } from './repositories/account-lifecycle-audit-read.repository.js';
 
 import { AdminActorAuthorizationService } from './services/admin-actor-authorization.service.js';
 import { UserAdministrationService } from './services/user-administration.service.js';
@@ -17,11 +18,13 @@ import { AccountLifecycleAuditService } from './services/account-lifecycle-audit
 import { AccountLifecycleService } from './services/account-lifecycle.service.js';
 import { AccountReactivationService } from './services/account-reactivation.service.js';
 import { AdminSessionManagementService } from './services/admin-session-management.service.js';
+import { AccountLifecycleAuditReadService } from './services/account-lifecycle-audit-read.service.js';
 
 import { AdminUsersController } from './controllers/admin-users.controller.js';
 import { AdminAccountLifecycleController } from './controllers/admin-account-lifecycle.controller.js';
 import { AdminAccountReactivationController } from './controllers/admin-account-reactivation.controller.js';
 import { AdminUserSessionsController } from './controllers/admin-user-sessions.controller.js';
+import { AdminAccountLifecycleAuditController } from './controllers/admin-account-lifecycle-audit.controller.js';
 
 @Module({
   imports: [DatabaseModule, AuthorizationModule, RateLimitModule],
@@ -31,6 +34,7 @@ import { AdminUserSessionsController } from './controllers/admin-user-sessions.c
     AdminAccountLifecycleController,
     AdminAccountReactivationController,
     AdminUserSessionsController,
+    AdminAccountLifecycleAuditController,
   ],
 
   providers: [
@@ -39,6 +43,7 @@ import { AdminUserSessionsController } from './controllers/admin-user-sessions.c
     AccountLifecycleRepository,
     AccountReactivationRepository,
     AdminSessionManagementRepository,
+    AccountLifecycleAuditReadRepository,
     AdminActorAuthorizationService,
     UserAdministrationService,
     AdminUserDetailsService,
@@ -46,6 +51,7 @@ import { AdminUserSessionsController } from './controllers/admin-user-sessions.c
     AccountLifecycleService,
     AccountReactivationService,
     AdminSessionManagementService,
+    AccountLifecycleAuditReadService,
   ],
 
   exports: [
@@ -55,6 +61,7 @@ import { AdminUserSessionsController } from './controllers/admin-user-sessions.c
     AccountLifecycleService,
     AccountReactivationService,
     AdminSessionManagementService,
+    AccountLifecycleAuditReadService,
   ],
 })
 export class UserAdministrationModule {}
