@@ -1,3 +1,8 @@
+import {
+  SUPER_ADMIN_DEFAULT_PERMISSIONS,
+  SUPER_ADMIN_RECOVERY_PERMISSIONS,
+} from './super-admin-permissions.constants.js';
+
 import { describe, expect, it } from 'vitest';
 
 import { RoleCode } from '../../../generated/prisma/enums.js';
@@ -83,17 +88,19 @@ describe('Identity role catalog', () => {
     ]);
   });
 
-  it.each([RoleCode.ADMIN, RoleCode.SUPER_ADMIN])(
-    'grants catalog and curriculum read permissions to %s',
-    (code) => {
-      expect(findRole(code).permissions).toEqual([
-        IDENTITY_PERMISSION.CURRICULUM_READ,
-        IDENTITY_PERMISSION.ROLE_READ,
+  it('preserves ordinary administrator permissions', () => {
+    expect(findRole(RoleCode.ADMIN).permissions).toEqual([
+      IDENTITY_PERMISSION.CURRICULUM_READ,
+      IDENTITY_PERMISSION.ROLE_READ,
+      IDENTITY_PERMISSION.PERMISSION_READ,
+    ]);
+  });
 
-        IDENTITY_PERMISSION.PERMISSION_READ,
-      ]);
-    },
-  );
+  it('grants explicit default permissions to super administrators', () => {
+    expect(findRole(RoleCode.SUPER_ADMIN).permissions).toEqual(
+      SUPER_ADMIN_DEFAULT_PERMISSIONS,
+    );
+  });
 
   it.each([
     RoleCode.CONTENT_MANAGER,
@@ -107,29 +114,43 @@ describe('Identity role catalog', () => {
     expect(findRole(code).permissions).toEqual([]);
   });
 
-  it('does not seed sensitive administrative write permissions', () => {
+  it('does not grant sensitive permissions to ordinary roles', () => {
     const sensitivePermissions = [
       IDENTITY_PERMISSION.USER_SUSPEND,
-
       IDENTITY_PERMISSION.USER_REACTIVATE,
-
       IDENTITY_PERMISSION.SESSION_REVOKE,
-
       IDENTITY_PERMISSION.ROLE_ASSIGN,
-
       IDENTITY_PERMISSION.ROLE_REVOKE,
     ];
 
     for (const role of IDENTITY_ROLE_CATALOG) {
+      if (role.code === RoleCode.SUPER_ADMIN) {
+        continue;
+      }
+
       for (const permission of sensitivePermissions) {
         expect(role.permissions).not.toContain(permission);
       }
     }
   });
 
-  it('does not grant implicit super administrator privileges', () => {
-    expect(findRole(RoleCode.SUPER_ADMIN).permissions).not.toContain(
-      IDENTITY_PERMISSION.ROLE_ASSIGN,
+  it('retains protected super administrator recovery permissions', () => {
+    const permissions = findRole(RoleCode.SUPER_ADMIN).permissions;
+
+    for (const permission of SUPER_ADMIN_RECOVERY_PERMISSIONS) {
+      expect(permissions).toContain(permission);
+    }
+  });
+
+  it('does not grant unrelated administrative mutations implicitly', () => {
+    const permissions = findRole(RoleCode.SUPER_ADMIN).permissions;
+
+    expect(permissions).not.toContain(
+      IDENTITY_PERMISSION.USER_SUSPEND,
+    );
+
+    expect(permissions).not.toContain(
+      IDENTITY_PERMISSION.SESSION_REVOKE,
     );
   });
 });
