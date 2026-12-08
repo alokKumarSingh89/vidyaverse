@@ -1,4 +1,5 @@
-import Link from 'next/link';\n\nimport { BookOpen } from 'lucide-react';
+import Link from 'next/link';
+import { BookOpen } from 'lucide-react';
 
 import type { CurriculumSummary } from '@/lib/auth/curriculum.types';
 
