@@ -25,10 +25,6 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
           </div>
         </div>
 
-        <p className="mb-3 hidden px-4 text-xs font-semibold tracking-widest text-muted uppercase lg:block">
-          Workspace
-        </p>
-
         <AdminNavigation permissions={principal.permissions} />
       </aside>
 
