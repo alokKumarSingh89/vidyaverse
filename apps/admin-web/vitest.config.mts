@@ -9,6 +9,13 @@ export default defineConfig({
   },
 
   test: {
+    exclude: [
+      '**/node_modules/**',
+      '**/.next/**',
+      '**/.git/**',
+      'tests/integration/**',
+      'tests/e2e/**',
+    ],
     environment: 'jsdom',
 
     include: ['src/**/*.test.{ts,tsx}'],
