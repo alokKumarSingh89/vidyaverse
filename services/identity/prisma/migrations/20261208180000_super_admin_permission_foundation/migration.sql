@@ -49,4 +49,31 @@ INSERT INTO super_admin_permission_changes (
 SELECT role_id, permission_id
 FROM inserted_grants;
 
+
+UPDATE users
+SET
+    auth_version = auth_version + 1,
+    updated_at = clock_timestamp()
+WHERE id IN (
+    SELECT user_roles.user_id
+    FROM user_roles
+    INNER JOIN super_admin_permission_changes changes
+        ON changes.role_id = user_roles.role_id
+);
+
+UPDATE sessions
+SET
+    status = 'REVOKED',
+    revoked_at = clock_timestamp(),
+    revocation_reason = 'SECURITY_POLICY',
+    updated_at = clock_timestamp()
+WHERE status = 'ACTIVE'
+  AND revoked_at IS NULL
+  AND user_id IN (
+      SELECT user_roles.user_id
+      FROM user_roles
+      INNER JOIN super_admin_permission_changes changes
+          ON changes.role_id = user_roles.role_id
+  );
+
 COMMIT;
