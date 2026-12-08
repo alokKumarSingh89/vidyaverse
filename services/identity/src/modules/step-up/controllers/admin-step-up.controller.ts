@@ -1,12 +1,6 @@
-import {
-  CreateRolePermissionChallengeDto,
-} from '../dto/create-role-permission-challenge.dto.js';
+import { CreateRolePermissionChallengeDto } from '../dto/create-role-permission-challenge.dto.js';
 
-import {
-  createRolePermissionDigest,
-} from '../../authorization/utils/role-permission-digest.util.js';
-
-import { ForbiddenException } from '@nestjs/common';
+import { createRolePermissionDigest } from '../../authorization/utils/role-permission-digest.util.js';
 
 import {
   Body,
@@ -129,12 +123,6 @@ export class AdminStepUpController {
     @Body(validation)
     body: CreateRolePermissionChallengeDto,
   ) {
-    if (!principal.roles.includes(RoleCode.SUPER_ADMIN)) {
-      throw new ForbiddenException(
-        'Only super administrators can manage permissions',
-      );
-    }
-
     return this.challenges.create({
       actor: {
         userId: principal.userId,

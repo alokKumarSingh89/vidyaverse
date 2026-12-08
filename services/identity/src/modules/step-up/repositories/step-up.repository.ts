@@ -103,7 +103,6 @@ export class StepUpRepository {
             }
           : {}),
 
-
         otpHash: input.otpHash,
 
         expiresAt: input.expiresAt,

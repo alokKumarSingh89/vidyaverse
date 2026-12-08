@@ -1,6 +1,4 @@
-import {
-  acquireRoleManagementLock,
-} from '../../src/modules/authorization/utils/authorization-lock.util.js';
+import { acquireRoleManagementLock } from '../../src/modules/authorization/utils/authorization-lock.util.js';
 
 import { RoleCode } from '../../src/generated/prisma/enums.js';
 
@@ -44,15 +42,14 @@ export async function seedAuthorization(prisma: PrismaClient): Promise<void> {
       }
 
       for (const definition of IDENTITY_ROLE_CATALOG) {
-        const existingRole =
-          await transaction.role.findUnique({
-            where: {
-              code: definition.code,
-            },
-            select: {
-              id: true,
-            },
-          });
+        const existingRole = await transaction.role.findUnique({
+          where: {
+            code: definition.code,
+          },
+          select: {
+            id: true,
+          },
+        });
 
         const role = await transaction.role.upsert({
           where: {
@@ -74,10 +71,7 @@ export async function seedAuthorization(prisma: PrismaClient): Promise<void> {
           },
         });
 
-        if (
-          existingRole &&
-          definition.code !== RoleCode.SUPER_ADMIN
-        ) {
+        if (existingRole && definition.code !== RoleCode.SUPER_ADMIN) {
           continue;
         }
 

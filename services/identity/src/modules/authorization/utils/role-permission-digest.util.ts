@@ -13,13 +13,9 @@ export function createRolePermissionDigest(
     version: 1,
     operation: 'UPDATE_ROLE_PERMISSIONS',
     roleCode,
-    expectedPermissions:
-      normalizePermissionCodes(expectedPermissions),
-    permissions:
-      normalizePermissionCodes(permissions),
+    expectedPermissions: normalizePermissionCodes(expectedPermissions),
+    permissions: normalizePermissionCodes(permissions),
   });
 
-  return createHash('sha256')
-    .update(canonical, 'utf8')
-    .digest('hex');
+  return createHash('sha256').update(canonical, 'utf8').digest('hex');
 }

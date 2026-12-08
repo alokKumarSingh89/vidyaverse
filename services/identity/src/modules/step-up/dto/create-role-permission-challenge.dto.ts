@@ -1,18 +1,10 @@
-import {
-  IsEnum,
-  IsString,
-  MaxLength,
-  MinLength,
-} from 'class-validator';
+import { IsEnum, IsString, MaxLength, MinLength } from 'class-validator';
 
 import { RoleCode } from '../../../generated/prisma/enums.js';
 
-import {
-  UpdateRolePermissionsDto,
-} from '../../authorization/dto/update-role-permissions.dto.js';
+import { UpdateRolePermissionsDto } from '../../authorization/dto/update-role-permissions.dto.js';
 
-export class CreateRolePermissionChallengeDto
-  extends UpdateRolePermissionsDto {
+export class CreateRolePermissionChallengeDto extends UpdateRolePermissionsDto {
   @IsEnum(RoleCode)
   roleCode!: RoleCode;
 

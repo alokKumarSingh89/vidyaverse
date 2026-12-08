@@ -13,35 +13,21 @@ import {
 
 import { RoleCode } from '../../../generated/prisma/enums.js';
 
-import {
-  CurrentUser,
-} from '../../authentication/decorators/current-user.decorator.js';
+import { CurrentUser } from '../../authentication/decorators/current-user.decorator.js';
 
-import type {
-  AuthenticatedPrincipal,
-} from '../../token/types/access-token.types.js';
+import type { AuthenticatedPrincipal } from '../../token/types/access-token.types.js';
 
 import { Roles } from '../decorators/roles.decorator.js';
 
-import {
-  AdminRateLimit,
-} from '../decorators/admin-rate-limit.decorator.js';
+import { AdminRateLimit } from '../decorators/admin-rate-limit.decorator.js';
 
-import {
-  AdminRateLimitGuard,
-} from '../guards/admin-rate-limit.guard.js';
+import { AdminRateLimitGuard } from '../guards/admin-rate-limit.guard.js';
 
-import {
-  ADMIN_RATE_LIMIT_POLICY,
-} from '../constants/admin-rate-limit.constants.js';
+import { ADMIN_RATE_LIMIT_POLICY } from '../constants/admin-rate-limit.constants.js';
 
-import {
-  UpdateRolePermissionsDto,
-} from '../dto/update-role-permissions.dto.js';
+import { UpdateRolePermissionsDto } from '../dto/update-role-permissions.dto.js';
 
-import {
-  RolePermissionManagementService,
-} from '../services/role-permission-management.service.js';
+import { RolePermissionManagementService } from '../services/role-permission-management.service.js';
 
 const validation = new ValidationPipe({
   whitelist: true,

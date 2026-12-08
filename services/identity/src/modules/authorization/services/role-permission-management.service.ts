@@ -13,13 +13,9 @@ import {
 
 import { PrismaService } from '../../database/prisma.service.js';
 
-import {
-  consumeStepUpAuthorization,
-} from '../../step-up/utils/consume-step-up-authorization.util.js';
+import { consumeStepUpAuthorization } from '../../step-up/utils/consume-step-up-authorization.util.js';
 
-import {
-  getStepUpSecret,
-} from '../../step-up/utils/step-up-secret.util.js';
+import { getStepUpSecret } from '../../step-up/utils/step-up-secret.util.js';
 
 import { IDENTITY_PERMISSION } from '../constants/permission.constants.js';
 
@@ -29,26 +25,18 @@ import { RolePermissionRepository } from '../repositories/role-permission.reposi
 
 import { acquireRoleManagementLock } from '../utils/authorization-lock.util.js';
 
-import {
-  assertCanManageRolePermissions,
-} from '../utils/role-permission-policy.util.js';
+import { assertCanManageRolePermissions } from '../utils/role-permission-policy.util.js';
 
 import {
   calculateRolePermissionDiff,
   equalPermissionSets,
 } from '../utils/role-permission-diff.util.js';
 
-import {
-  createRolePermissionDigest,
-} from '../utils/role-permission-digest.util.js';
+import { createRolePermissionDigest } from '../utils/role-permission-digest.util.js';
 
-import {
-  RolePermissionInvalidationService,
-} from './role-permission-invalidation.service.js';
+import { RolePermissionInvalidationService } from './role-permission-invalidation.service.js';
 
-import {
-  RolePermissionAuditService,
-} from './role-permission-audit.service.js';
+import { RolePermissionAuditService } from './role-permission-audit.service.js';
 
 export interface UpdateRolePermissionsInput {
   readonly actorUserId: string;
@@ -95,9 +83,7 @@ export class RolePermissionManagementService {
           input.actorUserId,
         );
 
-        const actor = users.find(
-          (user) => user.id === input.actorUserId,
-        );
+        const actor = users.find((user) => user.id === input.actorUserId);
 
         if (
           !actor ||
@@ -116,16 +102,13 @@ export class RolePermissionManagementService {
         );
 
         if (!active) {
-          throw new ForbiddenException(
-            'Administrator session is inactive',
-          );
+          throw new ForbiddenException('Administrator session is inactive');
         }
 
-        const currentAuthorization =
-          await this.roles.resolveAuthorization(
-            transaction,
-            input.actorUserId,
-          );
+        const currentAuthorization = await this.roles.resolveAuthorization(
+          transaction,
+          input.actorUserId,
+        );
 
         assertCanManageRolePermissions(
           currentAuthorization.roles,
@@ -140,9 +123,7 @@ export class RolePermissionManagementService {
             IDENTITY_PERMISSION.PERMISSION_READ,
           )
         ) {
-          throw new ForbiddenException(
-            'Required authorization is unavailable',
-          );
+          throw new ForbiddenException('Required authorization is unavailable');
         }
 
         const role = await this.repository.findRole(
@@ -154,41 +135,28 @@ export class RolePermissionManagementService {
           (assignment) => assignment.permission.code,
         );
 
-        if (
-          !equalPermissionSets(
-            current,
-            input.expectedPermissions,
-          )
-        ) {
+        if (!equalPermissionSets(current, input.expectedPermissions)) {
           throw new ConflictException(
             'Role permissions have changed. Reload and try again.',
           );
         }
 
-        const diff = calculateRolePermissionDiff(
-          current,
-          input.permissions,
-        );
+        const diff = calculateRolePermissionDiff(current, input.permissions);
 
-        const registered =
-          await this.repository.resolvePermissions(
-            transaction,
-            diff.resulting,
-          );
-
-        await consumeStepUpAuthorization(
+        const registered = await this.repository.resolvePermissions(
           transaction,
-          getStepUpSecret(),
-          {
-            actorUserId: input.actorUserId,
-            actorSessionId: input.actorSessionId,
-            targetUserId: input.actorUserId,
-            roleCode: input.roleCode,
-            operation: StepUpOperation.UPDATE_ROLE_PERMISSIONS,
-            authorization: input.authorization,
-            requestDigest: digest,
-          },
+          diff.resulting,
         );
+
+        await consumeStepUpAuthorization(transaction, getStepUpSecret(), {
+          actorUserId: input.actorUserId,
+          actorSessionId: input.actorSessionId,
+          targetUserId: input.actorUserId,
+          roleCode: input.roleCode,
+          operation: StepUpOperation.UPDATE_ROLE_PERMISSIONS,
+          authorization: input.authorization,
+          requestDigest: digest,
+        });
 
         if (!diff.changed) {
           return {
@@ -203,20 +171,14 @@ export class RolePermissionManagementService {
         }
 
         const addedIds = registered
-          .filter((permission) =>
-            diff.added.includes(permission.code),
-          )
+          .filter((permission) => diff.added.includes(permission.code))
           .map((permission) => permission.id);
 
         const removedIds = role.permissions
           .filter((assignment) =>
-            diff.removed.includes(
-              assignment.permission.code,
-            ),
+            diff.removed.includes(assignment.permission.code),
           )
-          .map((assignment) =>
-            assignment.permission.id,
-          );
+          .map((assignment) => assignment.permission.id);
 
         const granted = await this.repository.grant(
           transaction,
@@ -230,20 +192,16 @@ export class RolePermissionManagementService {
           removedIds,
         );
 
-        if (
-          granted !== addedIds.length ||
-          revoked !== removedIds.length
-        ) {
+        if (granted !== addedIds.length || revoked !== removedIds.length) {
           throw new ConflictException(
             'Concurrent permission modification detected',
           );
         }
 
-        const invalidation =
-          await this.invalidation.invalidate(
-            transaction,
-            role.id,
-          );
+        const invalidation = await this.invalidation.invalidate(
+          transaction,
+          role.id,
+        );
 
         await this.audit.record(transaction, {
           actorUserId: input.actorUserId,

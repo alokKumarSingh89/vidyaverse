@@ -16,10 +16,7 @@ export class CreateStepUpChallengeDto {
   @IsEnum(RoleCode)
   roleCode!: RoleCode;
 
-  @IsIn([
-    StepUpOperation.ASSIGN_ROLE,
-    StepUpOperation.REVOKE_ROLE,
-  ])
+  @IsIn([StepUpOperation.ASSIGN_ROLE, StepUpOperation.REVOKE_ROLE])
   operation!: StepUpOperation;
 
   @IsString()

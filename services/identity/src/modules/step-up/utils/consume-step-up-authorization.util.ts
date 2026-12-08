@@ -36,10 +36,7 @@ export async function consumeStepUpAuthorization(
 ): Promise<void> {
   if (
     input.operation === StepUpOperation.UPDATE_ROLE_PERMISSIONS &&
-    (
-      !input.requestDigest ||
-      !/^[a-f0-9]{64}$/.test(input.requestDigest)
-    )
+    (!input.requestDigest || !/^[a-f0-9]{64}$/.test(input.requestDigest))
   ) {
     throw invalidAuthorization();
   }
@@ -92,7 +89,6 @@ export async function consumeStepUpAuthorization(
       ...(input.requestDigest !== undefined
         ? { requestDigest: input.requestDigest }
         : {}),
-
 
       status: StepUpChallengeStatus.VERIFIED,
 
