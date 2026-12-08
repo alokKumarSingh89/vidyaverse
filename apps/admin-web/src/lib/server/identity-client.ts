@@ -1,29 +1,45 @@
 import 'server-only';
 
-import { randomUUID } from 'node:crypto';
+import type { AdminPrincipal, LoginInput } from '@/lib/auth/auth.types';
 
-import type { AccessSession, AdminPrincipal, LoginInput } from '@/lib/auth/auth.types';
+import { parsePrincipal } from '@/lib/auth/validation';
 
-import { parseAccessSession, parsePrincipal } from '@/lib/auth/validation';
+import { parseLoginTokenBundle, parseTokenBundle } from './session/token-validation';
+
+import type { LoginTokenBundle, TokenBundle } from './session/session.types';
 
 import { readServiceJson, serviceRequest, ServiceError } from './service-client';
 
-export async function loginToIdentity(input: LoginInput): Promise<AccessSession> {
+export async function loginToIdentity(
+  input: LoginInput,
+  clientId: string,
+): Promise<LoginTokenBundle> {
   const response = await serviceRequest('identity', '/api/v1/auth/login', {
     method: 'POST',
     body: {
       ...input,
-      clientId: randomUUID(),
+      clientId,
       clientType: 'WEB',
       deviceName: 'VidyaVerse Admin',
     },
   });
 
-  const result = parseAccessSession(await readServiceJson(response, 16384));
+  const result = parseLoginTokenBundle(await readServiceJson(response, 16384));
 
-  if (!result) {
-    throw new ServiceError(503);
-  }
+  if (!result) throw new ServiceError(503);
+
+  return result;
+}
+
+export async function refreshFromIdentity(refreshToken: string): Promise<TokenBundle> {
+  const response = await serviceRequest('identity', '/api/v1/auth/refresh', {
+    method: 'POST',
+    body: { refreshToken },
+  });
+
+  const result = parseTokenBundle(await readServiceJson(response, 16384));
+
+  if (!result) throw new ServiceError(503);
 
   return result;
 }
@@ -35,9 +51,7 @@ export async function getAuthenticationContext(token: string): Promise<AdminPrin
 
   const principal = parsePrincipal(await readServiceJson(response, 65536));
 
-  if (!principal) {
-    throw new ServiceError(503);
-  }
+  if (!principal) throw new ServiceError(503);
 
   return principal;
 }
