@@ -22,3 +22,11 @@ export interface AuthorizationPolicy {
 
   readonly permissions?: AuthorizationRequirement;
 }
+
+export interface AuthenticationContext {
+  readonly userId: string;
+
+  readonly sessionId: string;
+
+  readonly permissions: readonly string[];
+}

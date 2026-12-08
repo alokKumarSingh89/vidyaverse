@@ -74,4 +74,48 @@ export const IDENTITY_PERMISSION_CATALOG = [
     code: IDENTITY_PERMISSION.AUDIT_READ,
     name: 'Read security audit events',
   },
+  {
+    code: IDENTITY_PERMISSION.CURRICULUM_READ,
+    name: 'Read curriculum',
+  },
+  {
+    code: IDENTITY_PERMISSION.CURRICULUM_CREATE,
+    name: 'Create curriculum',
+  },
+  {
+    code: IDENTITY_PERMISSION.CURRICULUM_UPDATE,
+    name: 'Update curriculum',
+  },
+  {
+    code: IDENTITY_PERMISSION.CURRICULUM_CLONE,
+    name: 'Clone curriculum versions',
+  },
+  {
+    code: IDENTITY_PERMISSION.CURRICULUM_SUBMIT_FOR_REVIEW,
+    name: 'Submit curriculum for review',
+  },
+  {
+    code: IDENTITY_PERMISSION.CURRICULUM_APPROVE,
+    name: 'Approve curriculum',
+  },
+  {
+    code: IDENTITY_PERMISSION.CURRICULUM_REQUEST_CHANGES,
+    name: 'Request curriculum changes',
+  },
+  {
+    code: IDENTITY_PERMISSION.CURRICULUM_REOPEN_DRAFT,
+    name: 'Reopen curriculum draft',
+  },
+  {
+    code: IDENTITY_PERMISSION.CURRICULUM_PUBLISH,
+    name: 'Publish curriculum',
+  },
+  {
+    code: IDENTITY_PERMISSION.CURRICULUM_ARCHIVE,
+    name: 'Archive curriculum',
+  },
+  {
+    code: IDENTITY_PERMISSION.CURRICULUM_AUDIT_READ,
+    name: 'Read curriculum publication audit',
+  },
 ] as const satisfies readonly PermissionDefinition[];

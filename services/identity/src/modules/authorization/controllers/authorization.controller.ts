@@ -6,7 +6,10 @@ import type { AuthenticatedPrincipal } from '../../token/types/access-token.type
 
 import { AuthorizationService } from '../services/authorization.service.js';
 
-import type { AuthorizationSnapshot } from '../types/authorization.types.js';
+import type {
+  AuthorizationSnapshot,
+  AuthenticationContext,
+} from '../types/authorization.types.js';
 
 @Controller('users/me')
 export class AuthorizationController {
@@ -23,5 +26,21 @@ export class AuthorizationController {
     principal: AuthenticatedPrincipal,
   ): Promise<AuthorizationSnapshot> {
     return this.authorization.resolve(principal.userId);
+  }
+
+  @Get('authentication-context')
+  @Header('Cache-Control', 'no-store')
+  @Header('Pragma', 'no-cache')
+  async getAuthenticationContext(
+    @CurrentUser()
+    principal: AuthenticatedPrincipal,
+  ): Promise<AuthenticationContext> {
+    const snapshot = await this.authorization.resolve(principal.userId);
+
+    return Object.freeze({
+      userId: principal.userId,
+      sessionId: principal.sessionId,
+      permissions: Object.freeze([...snapshot.permissions]),
+    });
   }
 }

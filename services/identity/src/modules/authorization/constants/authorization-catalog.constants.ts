@@ -121,6 +121,50 @@ export const PERMISSION_CATALOG = [
 
     name: 'Read security audit events',
   },
+  {
+    code: P.CURRICULUM_READ,
+    name: 'Read curriculum',
+  },
+  {
+    code: P.CURRICULUM_CREATE,
+    name: 'Create curriculum',
+  },
+  {
+    code: P.CURRICULUM_UPDATE,
+    name: 'Update curriculum',
+  },
+  {
+    code: P.CURRICULUM_CLONE,
+    name: 'Clone curriculum versions',
+  },
+  {
+    code: P.CURRICULUM_SUBMIT_FOR_REVIEW,
+    name: 'Submit curriculum for review',
+  },
+  {
+    code: P.CURRICULUM_APPROVE,
+    name: 'Approve curriculum',
+  },
+  {
+    code: P.CURRICULUM_REQUEST_CHANGES,
+    name: 'Request curriculum changes',
+  },
+  {
+    code: P.CURRICULUM_REOPEN_DRAFT,
+    name: 'Reopen curriculum draft',
+  },
+  {
+    code: P.CURRICULUM_PUBLISH,
+    name: 'Publish curriculum',
+  },
+  {
+    code: P.CURRICULUM_ARCHIVE,
+    name: 'Archive curriculum',
+  },
+  {
+    code: P.CURRICULUM_AUDIT_READ,
+    name: 'Read curriculum publication audit',
+  },
 ] as const satisfies readonly PermissionDefinition[];
 
 export const ROLE_CATALOG = [
