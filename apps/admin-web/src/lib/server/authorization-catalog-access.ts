@@ -8,26 +8,17 @@ import { requireAdminSession } from './session';
 
 import { ServiceError } from './service-client';
 
-export async function requireCatalogAccess(
-  permission: string,
-) {
+export async function requireCatalogAccess(permission: string) {
   const session = await requireAdminSession();
 
-  if (
-    !hasPermission(
-      session.principal.permissions,
-      permission,
-    )
-  ) {
+  if (!hasPermission(session.principal.permissions, permission)) {
     return null;
   }
 
   return session;
 }
 
-export async function catalogRequest<T>(
-  request: () => Promise<T>,
-): Promise<T | null> {
+export async function catalogRequest<T>(request: () => Promise<T>): Promise<T | null> {
   try {
     return await request();
   } catch (error) {

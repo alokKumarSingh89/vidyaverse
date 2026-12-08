@@ -8,15 +8,9 @@ import { AuthorizationRoleList } from '@/components/authorization-role-list';
 
 import { ADMIN_PERMISSION } from '@/lib/auth/permissions';
 
-import {
-  filterCatalog,
-  normalizeCatalogSearch,
-} from '@/lib/auth/authorization-catalog.utils';
+import { filterCatalog, normalizeCatalogSearch } from '@/lib/auth/authorization-catalog.utils';
 
-import {
-  catalogRequest,
-  requireCatalogAccess,
-} from '@/lib/server/authorization-catalog-access';
+import { catalogRequest, requireCatalogAccess } from '@/lib/server/authorization-catalog-access';
 
 import { listRoles } from '@/lib/server/authorization-catalog-client';
 
@@ -26,20 +20,14 @@ interface Props {
   }>;
 }
 
-export default async function RolesPage({
-  searchParams,
-}: Props) {
-  const session = await requireCatalogAccess(
-    ADMIN_PERMISSION.ROLE_READ,
-  );
+export default async function RolesPage({ searchParams }: Props) {
+  const session = await requireCatalogAccess(ADMIN_PERMISSION.ROLE_READ);
 
   if (!session) {
     return <AdminAccessDenied />;
   }
 
-  const catalog = await catalogRequest(() =>
-    listRoles(session.token),
-  );
+  const catalog = await catalogRequest(() => listRoles(session.token));
 
   if (!catalog) {
     return <AdminAccessDenied />;
@@ -47,14 +35,9 @@ export default async function RolesPage({
 
   const query = await searchParams;
 
-  const search = normalizeCatalogSearch(
-    query.search,
-  );
+  const search = normalizeCatalogSearch(query.search);
 
-  const roles = filterCatalog(
-    catalog.items,
-    search,
-  );
+  const roles = filterCatalog(catalog.items, search);
 
   return (
     <div className="space-y-6">
@@ -64,9 +47,7 @@ export default async function RolesPage({
             Identity and access management
           </p>
 
-          <h1 className="text-3xl font-bold tracking-tight text-heading">
-            Roles
-          </h1>
+          <h1 className="text-3xl font-bold tracking-tight text-heading">Roles</h1>
 
           <p className="mt-2 text-sm text-muted">
             Inspect platform roles and assigned permissions.
@@ -74,19 +55,12 @@ export default async function RolesPage({
         </div>
 
         <div className="flex items-center gap-3 rounded-xl border border-line bg-surface px-5 py-3">
-          <ShieldCheck
-            size={24}
-            className="text-primary"
-          />
+          <ShieldCheck size={24} className="text-primary" />
 
           <div>
-            <p className="text-xs text-muted">
-              Matching roles
-            </p>
+            <p className="text-xs text-muted">Matching roles</p>
 
-            <p className="text-xl font-bold text-heading">
-              {roles.length}
-            </p>
+            <p className="text-xl font-bold text-heading">{roles.length}</p>
           </div>
         </div>
       </header>

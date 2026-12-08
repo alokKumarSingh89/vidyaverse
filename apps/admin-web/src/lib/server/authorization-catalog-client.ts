@@ -7,22 +7,14 @@ import {
   parseRoleCatalog,
 } from '@/lib/auth/authorization-catalog.validation';
 
-import {
-  readServiceJson,
-  serviceRequest,
-  ServiceError,
-} from './service-client';
+import { readServiceJson, serviceRequest, ServiceError } from './service-client';
 
 async function getCatalogResource<T>(
   token: string,
   path: string,
   parser: (value: unknown) => T | null,
 ): Promise<T> {
-  const response = await serviceRequest(
-    'identity',
-    path,
-    { token },
-  );
+  const response = await serviceRequest('identity', path, { token });
 
   const value = await readServiceJson(response);
 
@@ -36,17 +28,10 @@ async function getCatalogResource<T>(
 }
 
 export function listRoles(token: string) {
-  return getCatalogResource(
-    token,
-    '/api/v1/admin/roles',
-    parseRoleCatalog,
-  );
+  return getCatalogResource(token, '/api/v1/admin/roles', parseRoleCatalog);
 }
 
-export async function getRole(
-  token: string,
-  code: string,
-) {
+export async function getRole(token: string, code: string) {
   if (!isRoleCode(code)) {
     throw new ServiceError(404);
   }
@@ -65,9 +50,5 @@ export async function getRole(
 }
 
 export function listPermissions(token: string) {
-  return getCatalogResource(
-    token,
-    '/api/v1/admin/permissions',
-    parsePermissionCatalog,
-  );
+  return getCatalogResource(token, '/api/v1/admin/permissions', parsePermissionCatalog);
 }

@@ -4,13 +4,7 @@ import Link from 'next/link';
 
 import { usePathname } from 'next/navigation';
 
-import {
-  BookOpen,
-  KeyRound,
-  LayoutDashboard,
-  ShieldCheck,
-  Users,
-} from 'lucide-react';
+import { BookOpen, KeyRound, LayoutDashboard, ShieldCheck, Users } from 'lucide-react';
 
 import { ADMIN_PERMISSION, hasPermission } from '@/lib/auth/permissions';
 

@@ -8,15 +8,9 @@ import { AuthorizationPermissionList } from '@/components/authorization-permissi
 
 import { ADMIN_PERMISSION } from '@/lib/auth/permissions';
 
-import {
-  filterCatalog,
-  normalizeCatalogSearch,
-} from '@/lib/auth/authorization-catalog.utils';
+import { filterCatalog, normalizeCatalogSearch } from '@/lib/auth/authorization-catalog.utils';
 
-import {
-  catalogRequest,
-  requireCatalogAccess,
-} from '@/lib/server/authorization-catalog-access';
+import { catalogRequest, requireCatalogAccess } from '@/lib/server/authorization-catalog-access';
 
 import { listPermissions } from '@/lib/server/authorization-catalog-client';
 
@@ -26,20 +20,14 @@ interface Props {
   }>;
 }
 
-export default async function PermissionsPage({
-  searchParams,
-}: Props) {
-  const session = await requireCatalogAccess(
-    ADMIN_PERMISSION.PERMISSION_READ,
-  );
+export default async function PermissionsPage({ searchParams }: Props) {
+  const session = await requireCatalogAccess(ADMIN_PERMISSION.PERMISSION_READ);
 
   if (!session) {
     return <AdminAccessDenied />;
   }
 
-  const catalog = await catalogRequest(() =>
-    listPermissions(session.token),
-  );
+  const catalog = await catalogRequest(() => listPermissions(session.token));
 
   if (!catalog) {
     return <AdminAccessDenied />;
@@ -47,14 +35,9 @@ export default async function PermissionsPage({
 
   const query = await searchParams;
 
-  const search = normalizeCatalogSearch(
-    query.search,
-  );
+  const search = normalizeCatalogSearch(query.search);
 
-  const permissions = filterCatalog(
-    catalog.items,
-    search,
-  );
+  const permissions = filterCatalog(catalog.items, search);
 
   return (
     <div className="space-y-6">
@@ -64,29 +47,18 @@ export default async function PermissionsPage({
             Identity and access management
           </p>
 
-          <h1 className="text-3xl font-bold tracking-tight text-heading">
-            Permissions
-          </h1>
+          <h1 className="text-3xl font-bold tracking-tight text-heading">Permissions</h1>
 
-          <p className="mt-2 text-sm text-muted">
-            Browse registered platform permissions.
-          </p>
+          <p className="mt-2 text-sm text-muted">Browse registered platform permissions.</p>
         </div>
 
         <div className="flex items-center gap-3 rounded-xl border border-line bg-surface px-5 py-3">
-          <KeyRound
-            size={24}
-            className="text-primary"
-          />
+          <KeyRound size={24} className="text-primary" />
 
           <div>
-            <p className="text-xs text-muted">
-              Matching permissions
-            </p>
+            <p className="text-xs text-muted">Matching permissions</p>
 
-            <p className="text-xl font-bold text-heading">
-              {permissions.length}
-            </p>
+            <p className="text-xl font-bold text-heading">{permissions.length}</p>
           </div>
         </div>
       </header>
@@ -97,9 +69,7 @@ export default async function PermissionsPage({
         placeholder="Search permissions by name or code"
       />
 
-      <AuthorizationPermissionList
-        permissions={permissions}
-      />
+      <AuthorizationPermissionList permissions={permissions} />
     </div>
   );
 }

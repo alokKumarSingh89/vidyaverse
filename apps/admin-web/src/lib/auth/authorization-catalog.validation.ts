@@ -10,41 +10,22 @@ import { isRecord } from './validation';
 import { isUuid } from './admin-user.validation';
 
 export function isRoleCode(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    /^[A-Z][A-Z0-9_]{0,79}$/.test(value)
-  );
+  return typeof value === 'string' && /^[A-Z][A-Z0-9_]{0,79}$/.test(value);
 }
 
-export function isPermissionCode(
-  value: unknown,
-): value is string {
-  return (
-    typeof value === 'string' &&
-    /^[a-z][a-z0-9._:-]{0,127}$/.test(value)
-  );
+export function isPermissionCode(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z][a-z0-9._:-]{0,127}$/.test(value);
 }
 
 function isName(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.trim().length > 0 &&
-    value.length <= 500
-  );
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= 500;
 }
 
-function isDescription(
-  value: unknown,
-): value is string | null {
-  return (
-    value === null ||
-    (typeof value === 'string' && value.length <= 10000)
-  );
+function isDescription(value: unknown): value is string | null {
+  return value === null || (typeof value === 'string' && value.length <= 10000);
 }
 
-export function parsePermission(
-  value: unknown,
-): PermissionCatalogItem | null {
+export function parsePermission(value: unknown): PermissionCatalogItem | null {
   if (
     !isRecord(value) ||
     typeof value.id !== 'string' ||
@@ -64,10 +45,7 @@ export function parsePermission(
   };
 }
 
-function parseItems<T>(
-  values: unknown,
-  parser: (value: unknown) => T | null,
-): T[] | null {
+function parseItems<T>(values: unknown, parser: (value: unknown) => T | null): T[] | null {
   if (!Array.isArray(values) || values.length > 5000) {
     return null;
   }
@@ -87,9 +65,7 @@ function parseItems<T>(
   return result;
 }
 
-export function parseRole(
-  value: unknown,
-): RoleCatalogItem | null {
+export function parseRole(value: unknown): RoleCatalogItem | null {
   if (
     !isRecord(value) ||
     typeof value.id !== 'string' ||
@@ -101,10 +77,7 @@ export function parseRole(
     return null;
   }
 
-  const permissions = parseItems(
-    value.permissions,
-    parsePermission,
-  );
+  const permissions = parseItems(value.permissions, parsePermission);
 
   if (!permissions) {
     return null;
@@ -119,9 +92,7 @@ export function parseRole(
   };
 }
 
-export function parseRoleCatalog(
-  value: unknown,
-): RoleCatalog | null {
+export function parseRoleCatalog(value: unknown): RoleCatalog | null {
   if (!isRecord(value)) {
     return null;
   }
@@ -131,17 +102,12 @@ export function parseRoleCatalog(
   return items ? { items } : null;
 }
 
-export function parsePermissionCatalog(
-  value: unknown,
-): PermissionCatalog | null {
+export function parsePermissionCatalog(value: unknown): PermissionCatalog | null {
   if (!isRecord(value)) {
     return null;
   }
 
-  const items = parseItems(
-    value.items,
-    parsePermission,
-  );
+  const items = parseItems(value.items, parsePermission);
 
   return items ? { items } : null;
 }
