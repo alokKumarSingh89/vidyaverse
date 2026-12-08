@@ -125,4 +125,42 @@ export class CurriculumAuthoringService {
       throwAuthoringError(error);
     }
   }
+
+  async createUnit(versionId: string, input: CreateCurriculumUnitDto) {
+    return this.transactions.executeDraft(versionId, async (tx) => {
+      try {
+        const count = await tx.curriculumUnit.count({
+          where: {
+            curriculumVersionId: versionId,
+          },
+        });
+
+        if (count >= CURRICULUM_TRANSACTION_POLICY.maxUnits) {
+          throw new ConflictException('Curriculum unit limit exceeded');
+        }
+
+        if (input.parentUnitId !== undefined) {
+          const parent = await tx.curriculumUnit.findFirst({
+            where: {
+              id: input.parentUnitId,
+              curriculumVersionId: versionId,
+            },
+          });
+
+          if (!parent) {
+            throw new NotFoundException('Parent curriculum unit not found');
+          }
+        }
+
+        return await tx.curriculumUnit.create({
+          data: {
+            ...input,
+            curriculumVersionId: versionId,
+          },
+        });
+      } catch (error) {
+        throwAuthoringError(error);
+      }
+    });
+  }
 }
