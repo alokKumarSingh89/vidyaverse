@@ -10,31 +10,43 @@ import { UserAdministrationRepository } from './repositories/user-administration
 
 import { AdminUserActivityRepository } from './repositories/admin-user-activity.repository.js';
 
+import { AccountLifecycleRepository } from './repositories/account-lifecycle.repository.js';
+
 import { AdminActorAuthorizationService } from './services/admin-actor-authorization.service.js';
 
 import { UserAdministrationService } from './services/user-administration.service.js';
 
 import { AdminUserDetailsService } from './services/admin-user-details.service.js';
 
+import { AccountLifecycleAuditService } from './services/account-lifecycle-audit.service.js';
+
+import { AccountLifecycleService } from './services/account-lifecycle.service.js';
+
 import { AdminUsersController } from './controllers/admin-users.controller.js';
+
+import { AdminAccountLifecycleController } from './controllers/admin-account-lifecycle.controller.js';
 
 @Module({
   imports: [DatabaseModule, AuthorizationModule, RateLimitModule],
 
-  controllers: [AdminUsersController],
+  controllers: [AdminUsersController, AdminAccountLifecycleController],
 
   providers: [
     UserAdministrationRepository,
     AdminUserActivityRepository,
+    AccountLifecycleRepository,
     AdminActorAuthorizationService,
     UserAdministrationService,
     AdminUserDetailsService,
+    AccountLifecycleAuditService,
+    AccountLifecycleService,
   ],
 
   exports: [
     UserAdministrationRepository,
     UserAdministrationService,
     AdminUserDetailsService,
+    AccountLifecycleService,
   ],
 })
 export class UserAdministrationModule {}
