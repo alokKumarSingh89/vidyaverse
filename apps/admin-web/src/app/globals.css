@@ -1,0 +1,58 @@
+@import 'tailwindcss';
+@import '@vidyaverse/ui/theme.css';
+
+@theme inline {
+  --font-sans: var(--font-inter), Arial, sans-serif;
+  --font-hindi: var(--font-devanagari), sans-serif;
+}
+
+@layer base {
+  html {
+    @apply scroll-smooth;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-body antialiased;
+  }
+
+  button:not(:disabled) {
+    @apply cursor-pointer;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-4 outline-primary;
+  }
+
+  ::selection {
+    @apply bg-primary-soft text-primary-hover;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+:root {
+  --font-inter: Arial;
+  --font-devanagari: sans-serif;
+}
+
+@layer components {
+  .admin-panel {
+    @apply rounded-2xl border border-line bg-surface shadow-card;
+  }
+
+  .admin-input {
+    @apply w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-sm text-heading;
+  }
+
+  .admin-button {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .admin-secondary-button {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-sm font-medium text-heading hover:bg-surface-muted;
+  }
+}
