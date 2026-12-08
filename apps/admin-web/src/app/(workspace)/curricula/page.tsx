@@ -1,7 +1,4 @@
-import {
-  ADMIN_PERMISSION,
-  hasPermission,
-} from '@/lib/auth/permissions';
+import { ADMIN_PERMISSION, hasPermission } from '@/lib/auth/permissions';
 
 import Link from 'next/link';
 
@@ -21,7 +18,8 @@ export default async function CurriculaPage({
 }: {
   searchParams: Promise<SearchParameters>;
 }) {
-  const { token } = await requireAdminSession();
+  const session = await requireAdminSession();
+  const { token } = session;
   const params = await searchParams;
 
   const requestedPage = typeof params.page === 'string' ? Number(params.page) : 1;
@@ -91,21 +89,15 @@ export default async function CurriculaPage({
           </form>
         </div>
 
-              {hasPermission(
-        session.principal.permissions,
-        ADMIN_PERMISSION.CURRICULUM_CREATE,
-      ) && (
-        <div className="flex justify-end">
-          <Link
-            href="/curricula/new"
-            className="admin-button"
-          >
-            Create curriculum
-          </Link>
-        </div>
-      )}
+        {hasPermission(session.principal.permissions, ADMIN_PERMISSION.CURRICULUM_CREATE) && (
+          <div className="flex justify-end">
+            <Link href="/curricula/new" className="admin-button">
+              Create curriculum
+            </Link>
+          </div>
+        )}
 
-      <CurriculumTable items={result.items} />
+        <CurriculumTable items={result.items} />
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line p-6">
           <p className="text-sm text-muted">
