@@ -67,4 +67,62 @@ export class CurriculumAuthoringService {
       throwAuthoringError(error);
     }
   }
+
+  async createVersion(
+    curriculumId: string,
+    input: CreateCurriculumVersionDto,
+    actorUserId: string,
+  ) {
+    try {
+      return await this.prisma.$transaction(
+        async (tx) => {
+          await this.locks.lockCurriculum(tx, curriculumId);
+
+          const curriculum = await tx.curriculum.findUniqueOrThrow({
+            where: {
+              id: curriculumId,
+            },
+          });
+
+          if (curriculum.status !== CatalogStatus.ACTIVE) {
+            throw new ConflictException('Curriculum is not active');
+          }
+
+          const maximum = await tx.curriculumVersion.aggregate({
+            where: {
+              curriculumId,
+            },
+            _max: {
+              version: true,
+            },
+          });
+
+          const versionNumber =
+            maximum._max.version === null ? 1 : calculateNextVersion(maximum._max.version);
+
+          return tx.curriculumVersion.create({
+            data: {
+              curriculumId,
+              version: versionNumber,
+              title: input.title,
+              status: CurriculumStatus.DRAFT,
+              defaultLocale: input.defaultLocale ?? 'en',
+              createdByUserId: actorUserId,
+
+              ...(input.description !== undefined ? { description: input.description } : {}),
+
+              ...(input.changeSummary !== undefined ? { changeSummary: input.changeSummary } : {}),
+            },
+          });
+        },
+        {
+          isolationLevel: 'ReadCommitted',
+          maxWait: CURRICULUM_TRANSACTION_POLICY.maxWait,
+          timeout: CURRICULUM_TRANSACTION_POLICY.timeout,
+        },
+      );
+    } catch (error) {
+      throwAuthoringError(error);
+    }
+  }
 }
