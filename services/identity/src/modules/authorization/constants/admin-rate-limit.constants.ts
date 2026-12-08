@@ -26,6 +26,18 @@ export const ADMIN_RATE_LIMIT_POLICY = {
     windowMs: 60_000,
   },
 
+  STEP_UP_CREATE: {
+    name: 'admin-step-up-create',
+    limit: 5,
+    windowMs: 60_000,
+  },
+
+  STEP_UP_VERIFY: {
+    name: 'admin-step-up-verify',
+    limit: 10,
+    windowMs: 60_000,
+  },
+
   AUDIT_READ: {
     name: 'admin-audit-read',
     limit: 30,

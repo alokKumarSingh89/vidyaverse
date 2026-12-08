@@ -1,3 +1,7 @@
+import { createTestStepUpAuthorization } from './helpers/step-up-test-fixture.js';
+
+import { StepUpOperation } from '../src/generated/prisma/enums.js';
+
 import { randomUUID } from 'node:crypto';
 
 import type { INestApplication } from '@nestjs/common';
@@ -103,6 +107,42 @@ describe('Real administrative authorization E2E', () => {
     return `Bearer ${user.accessToken}`;
   }
 
+  async function stepUpAuthorization(
+    actor: AuthenticatedTestUser,
+    endpoint: string,
+    operation: StepUpOperation,
+  ): Promise<string> {
+    const match = /^\/api\/v1\/admin\/users\/([^/]+)\/roles\/([^/]+)$/.exec(
+      endpoint,
+    );
+
+    if (!match) {
+      throw new Error('Invalid role mutation endpoint');
+    }
+
+    const targetUserId = match[1];
+    const roleCode = match[2] as RoleCode;
+
+    if (!targetUserId || !Object.values(RoleCode).includes(roleCode)) {
+      throw new Error('Invalid role mutation target');
+    }
+
+    const result = await createTestStepUpAuthorization(
+      prisma,
+      {
+        actor: {
+          userId: actor.userId,
+          sessionId: actor.sessionId,
+        },
+        targetUserId,
+        roleCode,
+      },
+      operation,
+    );
+
+    return result.authorization;
+  }
+
   function roleEndpoint(
     userId: string,
 
@@ -139,6 +179,12 @@ describe('Real administrative authorization E2E', () => {
     }
 
     await prisma.$transaction([
+      prisma.stepUpChallenge.deleteMany({
+        where: {
+          OR: [{ actorUserId: { in: ids } }, { targetUserId: { in: ids } }],
+        },
+      }),
+
       prisma.securityAuditEvent.deleteMany({
         where: {
           OR: [
@@ -295,6 +341,18 @@ describe('Real administrative authorization E2E', () => {
           ),
         )
         .set('Authorization', authorization(admin))
+        .set(
+          'X-Step-Up-Authorization',
+          await stepUpAuthorization(
+            admin,
+            roleEndpoint(
+              student.userId,
+
+              RoleCode.CONTENT_MANAGER,
+            ),
+            StepUpOperation.ASSIGN_ROLE,
+          ),
+        )
         .expect(200);
 
       expect(response.body).toMatchObject({
@@ -352,6 +410,18 @@ describe('Real administrative authorization E2E', () => {
           ),
         )
         .set('Authorization', authorization(admin))
+        .set(
+          'X-Step-Up-Authorization',
+          await stepUpAuthorization(
+            admin,
+            roleEndpoint(
+              student.userId,
+
+              RoleCode.CONTENT_MANAGER,
+            ),
+            StepUpOperation.ASSIGN_ROLE,
+          ),
+        )
         .expect(200);
 
       await request(app.getHttpServer())
@@ -386,6 +456,18 @@ describe('Real administrative authorization E2E', () => {
           ),
         )
         .set('Authorization', authorization(admin))
+        .set(
+          'X-Step-Up-Authorization',
+          await stepUpAuthorization(
+            admin,
+            roleEndpoint(
+              student.userId,
+
+              RoleCode.CONTENT_MANAGER,
+            ),
+            StepUpOperation.ASSIGN_ROLE,
+          ),
+        )
         .expect(200);
 
       await request(app.getHttpServer())
@@ -406,6 +488,18 @@ describe('Real administrative authorization E2E', () => {
           ),
         )
         .set('Authorization', authorization(admin))
+        .set(
+          'X-Step-Up-Authorization',
+          await stepUpAuthorization(
+            admin,
+            roleEndpoint(
+              admin.userId,
+
+              RoleCode.SUPER_ADMIN,
+            ),
+            StepUpOperation.ASSIGN_ROLE,
+          ),
+        )
         .expect(403);
 
       expect(
@@ -459,6 +553,18 @@ describe('Real administrative authorization E2E', () => {
           ),
         )
         .set('Authorization', authorization(superAdmin))
+        .set(
+          'X-Step-Up-Authorization',
+          await stepUpAuthorization(
+            superAdmin,
+            roleEndpoint(
+              student.userId,
+
+              RoleCode.ADMIN,
+            ),
+            StepUpOperation.ASSIGN_ROLE,
+          ),
+        )
         .expect(200);
 
       expect(
@@ -488,6 +594,18 @@ describe('Real administrative authorization E2E', () => {
           ),
         )
         .set('Authorization', authorization(admin))
+        .set(
+          'X-Step-Up-Authorization',
+          await stepUpAuthorization(
+            admin,
+            roleEndpoint(
+              student.userId,
+
+              RoleCode.CONTENT_MANAGER,
+            ),
+            StepUpOperation.ASSIGN_ROLE,
+          ),
+        )
         .expect(200);
 
       expect(response.body).toMatchObject({
@@ -522,6 +640,18 @@ describe('Real administrative authorization E2E', () => {
           ),
         )
         .set('Authorization', authorization(admin))
+        .set(
+          'X-Step-Up-Authorization',
+          await stepUpAuthorization(
+            admin,
+            roleEndpoint(
+              target.userId,
+
+              RoleCode.CONTENT_MANAGER,
+            ),
+            StepUpOperation.REVOKE_ROLE,
+          ),
+        )
         .expect(200);
 
       expect(response.body).toMatchObject({
@@ -564,6 +694,18 @@ describe('Real administrative authorization E2E', () => {
           ),
         )
         .set('Authorization', authorization(admin))
+        .set(
+          'X-Step-Up-Authorization',
+          await stepUpAuthorization(
+            admin,
+            roleEndpoint(
+              admin.userId,
+
+              RoleCode.ADMIN,
+            ),
+            StepUpOperation.REVOKE_ROLE,
+          ),
+        )
         .expect(403);
     });
 
@@ -581,6 +723,18 @@ describe('Real administrative authorization E2E', () => {
           ),
         )
         .set('Authorization', authorization(admin))
+        .set(
+          'X-Step-Up-Authorization',
+          await stepUpAuthorization(
+            admin,
+            roleEndpoint(
+              target.userId,
+
+              RoleCode.SUPER_ADMIN,
+            ),
+            StepUpOperation.REVOKE_ROLE,
+          ),
+        )
         .expect(403);
     });
   });
@@ -625,6 +779,18 @@ describe('Real administrative authorization E2E', () => {
             ),
           )
           .set('Authorization', authorization(admin))
+          .set(
+            'X-Step-Up-Authorization',
+            await stepUpAuthorization(
+              admin,
+              roleEndpoint(
+                student.userId,
+
+                RoleCode.CONTENT_MANAGER,
+              ),
+              StepUpOperation.ASSIGN_ROLE,
+            ),
+          )
           .expect(403);
 
         expect(
@@ -668,12 +834,28 @@ describe('Real administrative authorization E2E', () => {
         await request(app.getHttpServer())
           .put(endpoint)
           .set('Authorization', authorization(admin))
+          .set(
+            'X-Step-Up-Authorization',
+            await stepUpAuthorization(
+              admin,
+              endpoint,
+              StepUpOperation.ASSIGN_ROLE,
+            ),
+          )
           .expect(200);
       }
 
       const response = await request(app.getHttpServer())
         .put(endpoint)
         .set('Authorization', authorization(admin))
+        .set(
+          'X-Step-Up-Authorization',
+          await stepUpAuthorization(
+            admin,
+            endpoint,
+            StepUpOperation.ASSIGN_ROLE,
+          ),
+        )
         .expect(429);
 
       expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
@@ -702,17 +884,41 @@ describe('Real administrative authorization E2E', () => {
         await request(app.getHttpServer())
           .put(endpoint)
           .set('Authorization', authorization(first))
+          .set(
+            'X-Step-Up-Authorization',
+            await stepUpAuthorization(
+              first,
+              endpoint,
+              StepUpOperation.ASSIGN_ROLE,
+            ),
+          )
           .expect(200);
       }
 
       await request(app.getHttpServer())
         .put(endpoint)
         .set('Authorization', authorization(first))
+        .set(
+          'X-Step-Up-Authorization',
+          await stepUpAuthorization(
+            first,
+            endpoint,
+            StepUpOperation.ASSIGN_ROLE,
+          ),
+        )
         .expect(429);
 
       await request(app.getHttpServer())
         .put(endpoint)
         .set('Authorization', authorization(second))
+        .set(
+          'X-Step-Up-Authorization',
+          await stepUpAuthorization(
+            second,
+            endpoint,
+            StepUpOperation.ASSIGN_ROLE,
+          ),
+        )
         .expect(200);
     });
   });
@@ -743,6 +949,18 @@ describe('Real administrative authorization E2E', () => {
           ),
         )
         .set('Authorization', authorization(admin))
+        .set(
+          'X-Step-Up-Authorization',
+          await stepUpAuthorization(
+            admin,
+            roleEndpoint(
+              target.userId,
+
+              RoleCode.CONTENT_MANAGER,
+            ),
+            StepUpOperation.ASSIGN_ROLE,
+          ),
+        )
         .expect(200);
 
       const response = await request(app.getHttpServer())
@@ -787,11 +1005,27 @@ describe('Real administrative authorization E2E', () => {
       await request(app.getHttpServer())
         .put(endpoint)
         .set('Authorization', authorization(admin))
+        .set(
+          'X-Step-Up-Authorization',
+          await stepUpAuthorization(
+            admin,
+            endpoint,
+            StepUpOperation.ASSIGN_ROLE,
+          ),
+        )
         .expect(200);
 
       await request(app.getHttpServer())
         .delete(endpoint)
         .set('Authorization', authorization(admin))
+        .set(
+          'X-Step-Up-Authorization',
+          await stepUpAuthorization(
+            admin,
+            endpoint,
+            StepUpOperation.REVOKE_ROLE,
+          ),
+        )
         .expect(200);
 
       const first = await request(app.getHttpServer())
@@ -846,6 +1080,100 @@ describe('Real administrative authorization E2E', () => {
         .query(query)
         .set('Authorization', authorization(superAdmin))
         .expect(400);
+    });
+  });
+
+  describe('Real step-up authorization enforcement', () => {
+    it('rejects role assignment without step-up authorization', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+      const target = await createUser(RoleCode.STUDENT);
+
+      await request(app.getHttpServer())
+        .put(roleEndpoint(target.userId, RoleCode.CONTENT_MANAGER))
+        .set('Authorization', authorization(admin))
+        .expect(403);
+
+      expect(await hasRole(target.userId, RoleCode.CONTENT_MANAGER)).toBe(
+        false,
+      );
+    });
+
+    it('rejects role revocation without step-up authorization', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(
+        RoleCode.STUDENT,
+        RoleCode.CONTENT_MANAGER,
+      );
+
+      await request(app.getHttpServer())
+        .delete(roleEndpoint(target.userId, RoleCode.CONTENT_MANAGER))
+        .set('Authorization', authorization(admin))
+        .expect(403);
+
+      expect(await hasRole(target.userId, RoleCode.CONTENT_MANAGER)).toBe(true);
+    });
+
+    it('rejects replay of a consumed authorization', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+      const target = await createUser(RoleCode.STUDENT);
+
+      const endpoint = roleEndpoint(target.userId, RoleCode.CONTENT_MANAGER);
+
+      const token = await stepUpAuthorization(
+        admin,
+        endpoint,
+        StepUpOperation.ASSIGN_ROLE,
+      );
+
+      await request(app.getHttpServer())
+        .put(endpoint)
+        .set('Authorization', authorization(admin))
+        .set('X-Step-Up-Authorization', token)
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .put(endpoint)
+        .set('Authorization', authorization(admin))
+        .set('X-Step-Up-Authorization', token)
+        .expect(403);
+
+      expect(await hasRole(target.userId, RoleCode.CONTENT_MANAGER)).toBe(true);
+
+      expect(
+        await prisma.securityAuditEvent.count({
+          where: {
+            actorUserId: admin.userId,
+            targetUserId: target.userId,
+            action: SecurityAuditAction.ROLE_ASSIGNED,
+          },
+        }),
+      ).toBe(1);
+    });
+
+    it('rejects assignment authorization used for revocation', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(
+        RoleCode.STUDENT,
+        RoleCode.CONTENT_MANAGER,
+      );
+
+      const endpoint = roleEndpoint(target.userId, RoleCode.CONTENT_MANAGER);
+
+      const token = await stepUpAuthorization(
+        admin,
+        endpoint,
+        StepUpOperation.ASSIGN_ROLE,
+      );
+
+      await request(app.getHttpServer())
+        .delete(endpoint)
+        .set('Authorization', authorization(admin))
+        .set('X-Step-Up-Authorization', token)
+        .expect(403);
+
+      expect(await hasRole(target.userId, RoleCode.CONTENT_MANAGER)).toBe(true);
     });
   });
 });

@@ -7,6 +7,8 @@ export interface RoleManagementActor {
 }
 
 export interface AssignRoleInput {
+  readonly authorization: string;
+
   readonly actor: RoleManagementActor;
 
   readonly targetUserId: string;
@@ -15,6 +17,8 @@ export interface AssignRoleInput {
 }
 
 export interface RevokeRoleInput {
+  readonly authorization: string;
+
   readonly actor: RoleManagementActor;
 
   readonly targetUserId: string;

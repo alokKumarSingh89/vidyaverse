@@ -1,3 +1,5 @@
+import { StepUpModule } from './modules/step-up/step-up.module.js';
+
 import { UserAdministrationModule } from './modules/user-administration/user-administration.module.js';
 import { Module } from '@nestjs/common';
 
@@ -47,6 +49,8 @@ import { PasswordManagementModule } from './modules/password-management/password
     SessionManagementModule,
 
     PasswordManagementModule,
+
+    StepUpModule,
   ],
 })
 export class AppModule {}

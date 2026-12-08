@@ -104,4 +104,37 @@ export class OutboxService {
       },
     });
   }
+
+  async enqueueStepUpOtp(
+    transaction: Prisma.TransactionClient,
+    input: {
+      userId: string;
+      challengeId: string;
+      otp: string;
+    },
+  ): Promise<void> {
+    const context = [
+      OUTBOX_EVENT_TYPE.STEP_UP_OTP_REQUESTED,
+      input.userId,
+      input.challengeId,
+    ].join(':');
+
+    const encryptedOtp = this.encryption.encrypt(input.otp, context);
+
+    await transaction.outboxEvent.create({
+      data: {
+        eventType: OUTBOX_EVENT_TYPE.STEP_UP_OTP_REQUESTED,
+        aggregateId: input.userId,
+        payload: {
+          challengeId: input.challengeId,
+          encryptedOtp: {
+            version: encryptedOtp.version,
+            iv: encryptedOtp.iv,
+            ciphertext: encryptedOtp.ciphertext,
+            authTag: encryptedOtp.authTag,
+          },
+        },
+      },
+    });
+  }
 }

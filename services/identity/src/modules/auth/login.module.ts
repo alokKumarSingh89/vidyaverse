@@ -34,6 +34,6 @@ import { RefreshService } from './services/refresh.service.js';
     RefreshService,
   ],
 
-  exports: [LoginService, RefreshService],
+  exports: [LoginService, RefreshService, CredentialVerificationService],
 })
 export class LoginModule {}

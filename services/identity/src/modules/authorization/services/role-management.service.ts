@@ -1,3 +1,11 @@
+import { consumeStepUpAuthorization } from '../../step-up/utils/consume-step-up-authorization.util.js';
+
+import { getStepUpSecret } from '../../step-up/utils/step-up-secret.util.js';
+
+import { STEP_UP_ERROR } from '../../step-up/constants/step-up.constants.js';
+
+import { isStepUpAuthorization } from '../../step-up/utils/step-up-crypto.util.js';
+
 import {
   ConflictException,
   ForbiddenException,
@@ -15,6 +23,7 @@ import {
   RoleCode,
   SecurityAuditAction,
   SecurityAuditOutcome,
+  StepUpOperation,
   UserStatus,
 } from '../../../generated/prisma/enums.js';
 
@@ -140,6 +149,10 @@ export class RoleManagementService {
 
     const roleCode = input.roleCode;
 
+    if (!isStepUpAuthorization(input.authorization)) {
+      throw new ForbiddenException(STEP_UP_ERROR.INVALID_AUTHORIZATION);
+    }
+
     return this.executeTransaction(async (transaction) => {
       const context = await this.loadContext(
         transaction,
@@ -169,6 +182,15 @@ export class RoleManagementService {
       if (action === SecurityAuditAction.ROLE_ASSIGNED) {
         await this.assertAssignmentEligibility(transaction, context, roleCode);
 
+        await consumeStepUpAuthorization(transaction, getStepUpSecret(), {
+          actorUserId: actor.userId,
+          actorSessionId: actor.sessionId,
+          targetUserId,
+          roleCode,
+          operation: StepUpOperation.ASSIGN_ROLE,
+          authorization: input.authorization,
+        });
+
         changed = await this.repository.assignRole(
           transaction,
           targetUserId,
@@ -176,6 +198,15 @@ export class RoleManagementService {
         );
       } else {
         await this.assertRevocationAllowed(transaction, context, roleCode);
+
+        await consumeStepUpAuthorization(transaction, getStepUpSecret(), {
+          actorUserId: actor.userId,
+          actorSessionId: actor.sessionId,
+          targetUserId,
+          roleCode,
+          operation: StepUpOperation.REVOKE_ROLE,
+          authorization: input.authorization,
+        });
 
         changed = await this.repository.revokeRole(
           transaction,

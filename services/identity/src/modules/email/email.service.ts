@@ -118,6 +118,55 @@ export class EmailService {
     });
   }
 
+  async sendStepUpOtpEmail(email: string, otp: string): Promise<void> {
+    if (!/^[0-9]{6}$/.test(otp)) {
+      throw new Error('Invalid verification code');
+    }
+
+    await this.transporter.sendMail({
+      from: this.config.getOrThrow<string>('EMAIL_FROM'),
+      to: email,
+      subject: 'VidyaVerse administrator verification',
+      text: [
+        'Administrator security verification',
+        '',
+        'Your verification code is: ' + otp,
+        '',
+        'This code expires five minutes after issuance.',
+        'Never share this code with anyone.',
+        'If you did not request this operation, review your account security.',
+      ].join('\n'),
+      html: `
+        <div style="background:#f8fafc;padding:32px;font-family:Arial,sans-serif">
+          <div style="max-width:480px;margin:auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden">
+            <div style="background:#4f46e5;padding:24px;color:#ffffff">
+              <h2 style="margin:0">VidyaVerse</h2>
+              <p style="margin:8px 0 0">Administration Security</p>
+            </div>
+            <div style="padding:28px;color:#0f172a">
+              <h2 style="font-size:20px">Verify your identity</h2>
+              <p style="line-height:1.7;color:#475569">
+                Use the following verification code to confirm
+                your administrative operation.
+              </p>
+              <div style="background:#eef2ff;padding:24px;border-radius:12px;text-align:center;font-size:32px;font-weight:bold;letter-spacing:8px;color:#4338ca">
+                ${otp}
+              </div>
+              <p style="font-size:13px;color:#64748b;line-height:1.7">
+                This code expires five minutes after issuance.
+                Never share your verification code.
+              </p>
+              <p style="font-size:13px;color:#64748b;line-height:1.7">
+                If you did not request this operation,
+                review your account security.
+              </p>
+            </div>
+          </div>
+        </div>
+      `,
+    });
+  }
+
   private async sendActionEmail(input: ActionEmailInput): Promise<void> {
     const webAppUrl = this.config.getOrThrow<string>('WEB_APP_URL');
 

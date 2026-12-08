@@ -1,4 +1,9 @@
 import {
+  createTestStepUpAuthorization,
+  type StepUpTestInput,
+} from './helpers/step-up-test-fixture.js';
+
+import {
   ForbiddenException,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -23,6 +28,8 @@ import {
   RoleCode,
   SecurityAuditAction,
   SecurityAuditOutcome,
+  StepUpOperation,
+  StepUpChallengeStatus,
   SessionRevocationReason,
   SessionStatus,
   UserStatus,
@@ -126,6 +133,22 @@ describe('Role management PostgreSQL integration', () => {
     };
   }
 
+  async function authorize(input: StepUpTestInput, operation: StepUpOperation) {
+    return createTestStepUpAuthorization(prisma, input, operation);
+  }
+
+  async function assignRole(input: StepUpTestInput) {
+    return service.assignRole(
+      await authorize(input, StepUpOperation.ASSIGN_ROLE),
+    );
+  }
+
+  async function revokeRole(input: StepUpTestInput) {
+    return service.revokeRole(
+      await authorize(input, StepUpOperation.REVOKE_ROLE),
+    );
+  }
+
   async function readTargetSession() {
     return prisma.session.findUniqueOrThrow({
       where: {
@@ -208,6 +231,15 @@ describe('Role management PostgreSQL integration', () => {
     const userIds = [...createdUserIds];
 
     await prisma.$transaction([
+      prisma.stepUpChallenge.deleteMany({
+        where: {
+          OR: [
+            { actorUserId: { in: userIds } },
+            { targetUserId: { in: userIds } },
+          ],
+        },
+      }),
+
       prisma.securityAuditEvent.deleteMany({
         where: {
           OR: [
@@ -258,7 +290,7 @@ describe('Role management PostgreSQL integration', () => {
   });
 
   it('persists role assignment', async () => {
-    const result = await service.assignRole(mutationInput());
+    const result = await assignRole(mutationInput());
 
     expect(result).toMatchObject({
       success: true,
@@ -274,7 +306,7 @@ describe('Role management PostgreSQL integration', () => {
   });
 
   it('persists role revocation', async () => {
-    const result = await service.revokeRole(mutationInput(RoleCode.STUDENT));
+    const result = await revokeRole(mutationInput(RoleCode.STUDENT));
 
     expect(result.changed).toBe(true);
 
@@ -284,7 +316,7 @@ describe('Role management PostgreSQL integration', () => {
   });
 
   it('revokes target sessions after assignment', async () => {
-    await service.assignRole(mutationInput());
+    await assignRole(mutationInput());
 
     const session = await readTargetSession();
 
@@ -298,13 +330,13 @@ describe('Role management PostgreSQL integration', () => {
   });
 
   it('revokes target sessions after role removal', async () => {
-    await service.revokeRole(mutationInput(RoleCode.STUDENT));
+    await revokeRole(mutationInput(RoleCode.STUDENT));
 
     expect((await readTargetSession()).status).toBe(SessionStatus.REVOKED);
   });
 
   it('preserves actor sessions', async () => {
-    await service.assignRole(mutationInput());
+    await assignRole(mutationInput());
 
     const session = await prisma.session.findUniqueOrThrow({
       where: {
@@ -318,7 +350,7 @@ describe('Role management PostgreSQL integration', () => {
   it('preserves unrelated user sessions', async () => {
     const unrelated = await createUser(RoleCode.STUDENT);
 
-    await service.assignRole(mutationInput());
+    await assignRole(mutationInput());
 
     const session = await prisma.session.findUniqueOrThrow({
       where: {
@@ -330,7 +362,7 @@ describe('Role management PostgreSQL integration', () => {
   });
 
   it('preserves sessions for duplicate assignments', async () => {
-    const result = await service.assignRole(mutationInput(RoleCode.STUDENT));
+    const result = await assignRole(mutationInput(RoleCode.STUDENT));
 
     expect(result).toMatchObject({
       changed: false,
@@ -342,7 +374,7 @@ describe('Role management PostgreSQL integration', () => {
   });
 
   it('preserves sessions when revoking an absent role', async () => {
-    const result = await service.revokeRole(mutationInput());
+    const result = await revokeRole(mutationInput());
 
     expect(result).toMatchObject({
       changed: false,
@@ -354,7 +386,7 @@ describe('Role management PostgreSQL integration', () => {
   });
 
   it('persists a successful audit event', async () => {
-    await service.assignRole(mutationInput());
+    await assignRole(mutationInput());
 
     const events = await readAuditEvents();
 
@@ -376,7 +408,7 @@ describe('Role management PostgreSQL integration', () => {
   });
 
   it('persists no-change audit events', async () => {
-    await service.assignRole(mutationInput(RoleCode.STUDENT));
+    await assignRole(mutationInput(RoleCode.STUDENT));
 
     const events = await readAuditEvents();
 
@@ -387,7 +419,7 @@ describe('Role management PostgreSQL integration', () => {
 
   it('rejects ADMIN assigning SUPER_ADMIN', async () => {
     await expect(
-      service.assignRole(mutationInput(RoleCode.SUPER_ADMIN)),
+      assignRole(mutationInput(RoleCode.SUPER_ADMIN)),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
     expect(await readAuditEvents()).toHaveLength(0);
@@ -395,13 +427,13 @@ describe('Role management PostgreSQL integration', () => {
 
   it('rejects ADMIN assigning ADMIN', async () => {
     await expect(
-      service.assignRole(mutationInput(RoleCode.ADMIN)),
+      assignRole(mutationInput(RoleCode.ADMIN)),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('rejects administrative self-modification', async () => {
     await expect(
-      service.assignRole({
+      assignRole({
         ...mutationInput(),
 
         targetUserId: actor.userId,
@@ -424,7 +456,7 @@ describe('Role management PostgreSQL integration', () => {
       },
     });
 
-    await expect(service.assignRole(mutationInput())).rejects.toBeInstanceOf(
+    await expect(assignRole(mutationInput())).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
   });
@@ -444,7 +476,7 @@ describe('Role management PostgreSQL integration', () => {
       },
     });
 
-    await expect(service.assignRole(mutationInput())).rejects.toBeInstanceOf(
+    await expect(assignRole(mutationInput())).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
   });
@@ -460,7 +492,7 @@ describe('Role management PostgreSQL integration', () => {
       },
     });
 
-    await expect(service.assignRole(mutationInput())).rejects.toBeInstanceOf(
+    await expect(assignRole(mutationInput())).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
   });
@@ -476,7 +508,7 @@ describe('Role management PostgreSQL integration', () => {
       },
     });
 
-    await expect(service.assignRole(mutationInput())).rejects.toBeInstanceOf(
+    await expect(assignRole(mutationInput())).rejects.toBeInstanceOf(
       ForbiddenException,
     );
   });
@@ -501,9 +533,9 @@ describe('Role management PostgreSQL integration', () => {
 
   it('serializes concurrent duplicate assignments', async () => {
     const results = await Promise.all([
-      service.assignRole(mutationInput()),
+      assignRole(mutationInput()),
 
-      service.assignRole(mutationInput()),
+      assignRole(mutationInput()),
     ]);
 
     expect(results.filter((result) => result.changed)).toHaveLength(1);
@@ -529,9 +561,9 @@ describe('Role management PostgreSQL integration', () => {
 
   it('serializes concurrent duplicate revocations', async () => {
     const results = await Promise.all([
-      service.revokeRole(mutationInput(RoleCode.STUDENT)),
+      revokeRole(mutationInput(RoleCode.STUDENT)),
 
-      service.revokeRole(mutationInput(RoleCode.STUDENT)),
+      revokeRole(mutationInput(RoleCode.STUDENT)),
     ]);
 
     expect(results.filter((result) => result.changed)).toHaveLength(1);
@@ -568,7 +600,7 @@ describe('Role management PostgreSQL integration', () => {
       },
     );
 
-    await expect(service.assignRole(mutationInput())).rejects.toBeInstanceOf(
+    await expect(assignRole(mutationInput())).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );
 
@@ -581,7 +613,7 @@ describe('Role management PostgreSQL integration', () => {
     expect(await readAuditEvents()).toHaveLength(0);
 
     // A new request must succeed after rollback.
-    await expect(service.assignRole(mutationInput())).resolves.toMatchObject({
+    await expect(assignRole(mutationInput())).resolves.toMatchObject({
       changed: true,
 
       revokedSessions: 1,
@@ -594,7 +626,7 @@ describe('Role management PostgreSQL integration', () => {
     );
 
     await expect(
-      service.revokeRole(mutationInput(RoleCode.STUDENT)),
+      revokeRole(mutationInput(RoleCode.STUDENT)),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
 
     expect(await hasTestUserRole(prisma, target.userId, RoleCode.STUDENT)).toBe(
@@ -609,7 +641,7 @@ describe('Role management PostgreSQL integration', () => {
       new Error('Simulated session invalidation failure'),
     );
 
-    await expect(service.assignRole(mutationInput())).rejects.toBeInstanceOf(
+    await expect(assignRole(mutationInput())).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );
 
@@ -626,7 +658,7 @@ describe('Role management PostgreSQL integration', () => {
     const second = await createUser(RoleCode.SUPER_ADMIN);
 
     const results = await Promise.allSettled([
-      service.revokeRole({
+      revokeRole({
         actor: {
           userId: first.userId,
 
@@ -638,7 +670,7 @@ describe('Role management PostgreSQL integration', () => {
         roleCode: RoleCode.SUPER_ADMIN,
       }),
 
-      service.revokeRole({
+      revokeRole({
         actor: {
           userId: second.userId,
 
@@ -678,5 +710,173 @@ describe('Role management PostgreSQL integration', () => {
     });
 
     expect(remaining).toBe(1);
+  });
+
+  describe('Step-up authorization enforcement', () => {
+    it('rejects a missing authorization', async () => {
+      await expect(
+        service.assignRole({
+          ...mutationInput(),
+          authorization: '',
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(
+        await hasTestUserRole(prisma, target.userId, RoleCode.CONTENT_MANAGER),
+      ).toBe(false);
+    });
+
+    it('rejects an unknown authorization', async () => {
+      await expect(
+        service.assignRole({
+          ...mutationInput(),
+          authorization: 'a'.repeat(43),
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(await readAuditEvents()).toHaveLength(0);
+    });
+
+    it('rejects an expired authorization', async () => {
+      const input = await createTestStepUpAuthorization(
+        prisma,
+        mutationInput(),
+        StepUpOperation.ASSIGN_ROLE,
+        { expired: true },
+      );
+
+      await expect(service.assignRole(input)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    });
+
+    it('rejects authorization for another target', async () => {
+      const other = await createUser(RoleCode.STUDENT);
+
+      const input = await authorize(
+        mutationInput(),
+        StepUpOperation.ASSIGN_ROLE,
+      );
+
+      await expect(
+        service.assignRole({
+          ...input,
+          targetUserId: other.userId,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(
+        await hasTestUserRole(prisma, other.userId, RoleCode.CONTENT_MANAGER),
+      ).toBe(false);
+    });
+
+    it('rejects authorization for another role', async () => {
+      const input = await authorize(
+        mutationInput(),
+        StepUpOperation.ASSIGN_ROLE,
+      );
+
+      await expect(
+        service.assignRole({
+          ...input,
+          roleCode: RoleCode.CONTENT_REVIEWER,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('rejects authorization for another operation', async () => {
+      const input = await authorize(
+        mutationInput(RoleCode.STUDENT),
+        StepUpOperation.ASSIGN_ROLE,
+      );
+
+      await expect(service.revokeRole(input)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+
+      expect(
+        await hasTestUserRole(prisma, target.userId, RoleCode.STUDENT),
+      ).toBe(true);
+    });
+
+    it('allows only one concurrent use of an authorization', async () => {
+      const input = await authorize(
+        mutationInput(),
+        StepUpOperation.ASSIGN_ROLE,
+      );
+
+      const results = await Promise.allSettled([
+        service.assignRole(input),
+        service.assignRole(input),
+      ]);
+
+      const successful = results.filter(
+        (result) => result.status === 'fulfilled',
+      );
+
+      const rejected = results.filter((result) => result.status === 'rejected');
+
+      expect(successful).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+
+      if (rejected[0]?.status === 'rejected') {
+        expect(rejected[0].reason).toBeInstanceOf(ForbiddenException);
+      }
+
+      expect(await readAuditEvents()).toHaveLength(1);
+
+      const consumed = await prisma.stepUpChallenge.count({
+        where: {
+          actorUserId: actor.userId,
+          targetUserId: target.userId,
+          status: StepUpChallengeStatus.CONSUMED,
+          authorizationHash: null,
+          consumedAt: { not: null },
+        },
+      });
+
+      expect(consumed).toBe(1);
+    });
+
+    it('rolls back authorization consumption when auditing fails', async () => {
+      const input = await authorize(
+        mutationInput(),
+        StepUpOperation.ASSIGN_ROLE,
+      );
+
+      const auditFailure = vi
+        .spyOn(audit, 'recordRoleMutation')
+        .mockRejectedValueOnce(new Error('Simulated audit failure'));
+
+      await expect(service.assignRole(input)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+
+      expect(
+        await hasTestUserRole(prisma, target.userId, RoleCode.CONTENT_MANAGER),
+      ).toBe(false);
+
+      expect(await readAuditEvents()).toHaveLength(0);
+
+      expect((await readTargetSession()).status).toBe(SessionStatus.ACTIVE);
+
+      const verified = await prisma.stepUpChallenge.count({
+        where: {
+          actorUserId: actor.userId,
+          targetUserId: target.userId,
+          status: StepUpChallengeStatus.VERIFIED,
+          consumedAt: null,
+        },
+      });
+
+      expect(verified).toBe(1);
+
+      auditFailure.mockRestore();
+
+      await expect(service.assignRole(input)).resolves.toMatchObject({
+        success: true,
+        changed: true,
+      });
+    });
   });
 });
