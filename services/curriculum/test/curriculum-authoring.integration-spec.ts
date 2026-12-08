@@ -27,6 +27,7 @@ import { createTestDatabase } from './helpers/test-database.js';
 
 import {
   createAuthoringFixture,
+  createAuthoringConceptFixture,
   createAuthoringService,
   findAuthoringProgramCourse,
 } from './helpers/curriculum-authoring-test-fixture.js';
@@ -469,6 +470,101 @@ describe('Curriculum authoring - PostgreSQL', () => {
       await prisma.learningConcept.count({
         where: {
           curriculumVersionId: fixture.version.id,
+          code: input.code,
+        },
+      }),
+    ).toBe(1);
+  });
+
+  it('persists measurable learning objectives', async () => {
+    const fixture =
+      await createAuthoringConceptFixture(prisma);
+
+    const objective =
+      await fixture.authoring.createObjective(
+        fixture.version.id,
+        fixture.concept.id,
+        {
+          code: 'CALCULATE_ANGLE',
+          title: 'Calculate a missing angle',
+          type: LearningObjectiveType.APPLICATION,
+          sortOrder: 1,
+        },
+      );
+
+    const stored =
+      await prisma.learningObjective.findUniqueOrThrow({
+        where: {
+          id: objective.id,
+        },
+      });
+
+    expect(stored).toMatchObject({
+      learningConceptId: fixture.concept.id,
+      code: 'CALCULATE_ANGLE',
+      type: LearningObjectiveType.APPLICATION,
+      sortOrder: 1,
+    });
+  });
+
+  it('rejects objectives assigned to unrelated concepts', async () => {
+    const first =
+      await createAuthoringConceptFixture(prisma);
+
+    const second =
+      await createAuthoringFixture(prisma);
+
+    await expect(
+      second.authoring.createObjective(
+        second.version.id,
+        first.concept.id,
+        {
+          code: 'INVALID_OBJECTIVE',
+          title: 'Invalid Objective',
+          type: LearningObjectiveType.APPLICATION,
+          sortOrder: 1,
+        },
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(
+      await prisma.learningObjective.count({
+        where: {
+          learningConceptId: first.concept.id,
+        },
+      }),
+    ).toBe(0);
+  });
+
+  it('rejects duplicate objective codes for a concept', async () => {
+    const fixture =
+      await createAuthoringConceptFixture(prisma);
+
+    const input = {
+      code: 'CALCULATE_ANGLE',
+      title: 'Calculate a missing angle',
+      type: LearningObjectiveType.APPLICATION,
+      sortOrder: 1,
+    };
+
+    await fixture.authoring.createObjective(
+      fixture.version.id,
+      fixture.concept.id,
+      input,
+    );
+
+    await expect(
+      fixture.authoring.createObjective(
+        fixture.version.id,
+        fixture.concept.id,
+        input,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(
+      await prisma.learningObjective.count({
+        where: {
+          learningConceptId: fixture.concept.id,
           code: input.code,
         },
       }),
