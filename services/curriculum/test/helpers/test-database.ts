@@ -14,12 +14,25 @@ export function assertTestDatabase(): string {
   if (
     !['postgres:', 'postgresql:'].includes(url.protocol) ||
     !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
-    url.pathname !== '/curriculum_test_db'
+    url.pathname !== '/curriculum_test_db' ||
+    url.hash
   ) {
     throw new Error('Unsafe test database');
   }
 
-  return databaseUrl;
+  for (const [key, value] of url.searchParams) {
+    if (key !== 'schema' || value !== 'public') {
+      throw new Error(`Unsupported database query parameter: ${key}`);
+    }
+  }
+
+  if (url.searchParams.getAll('schema').length > 1) {
+    throw new Error('Duplicate database schema parameter');
+  }
+
+  url.searchParams.delete('schema');
+
+  return url.toString();
 }
 
 export function createTestDatabase(): PrismaClient {

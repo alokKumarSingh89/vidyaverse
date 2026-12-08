@@ -206,7 +206,11 @@ export class CurriculumCloningRepository {
       }
 
       const configuration = validateExperienceConfiguration(
-        cloneExperienceConfiguration(experience.configuration, objectiveMapping),
+        cloneExperienceConfiguration(
+          experience.configuration,
+          objectiveMapping,
+          mappings.experiences,
+        ),
         experience.renderer,
       );
 

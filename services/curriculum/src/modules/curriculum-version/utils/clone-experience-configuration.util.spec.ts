@@ -5,10 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { cloneExperienceConfiguration } from './clone-experience-configuration.util.js';
 
 describe('Interactive experience cloning', () => {
-  const mapping = new Map([
+  const objectives = new Map([
     ['objective-a', 'new-objective-a'],
     ['objective-b', 'new-objective-b'],
   ]);
+
+  const experiences = new Map<string, string>();
 
   it('remaps learning objectives', () => {
     const result = cloneExperienceConfiguration(
@@ -16,7 +18,8 @@ describe('Interactive experience cloning', () => {
         schemaVersion: 1,
         learningObjectiveIds: ['objective-a', 'objective-b'],
       },
-      mapping,
+      objectives,
+      experiences,
     );
 
     expect(result.learningObjectiveIds).toEqual(['new-objective-a', 'new-objective-b']);
@@ -45,11 +48,11 @@ describe('Interactive experience cloning', () => {
         learningObjectiveIds: ['objective-a'],
         scene,
       },
-      mapping,
+      objectives,
+      experiences,
     );
 
     expect(result.scene).toEqual(scene);
-
     expect(result.scene).not.toBe(scene);
   });
 
@@ -68,7 +71,8 @@ describe('Interactive experience cloning', () => {
         learningObjectiveIds: ['objective-a'],
         simulation,
       },
-      mapping,
+      objectives,
+      experiences,
     );
 
     expect(result.simulation).toEqual(simulation);
@@ -79,7 +83,7 @@ describe('Interactive experience cloning', () => {
       learningObjectiveIds: ['objective-a'],
     };
 
-    cloneExperienceConfiguration(source, mapping);
+    cloneExperienceConfiguration(source, objectives, experiences);
 
     expect(source.learningObjectiveIds).toEqual(['objective-a']);
   });
@@ -90,21 +94,28 @@ describe('Interactive experience cloning', () => {
         {
           learningObjectiveIds: ['unknown'],
         },
-        mapping,
+        objectives,
+        experiences,
       ),
     ).toThrow(ConflictException);
   });
 
   it('rejects null configuration', () => {
-    expect(() => cloneExperienceConfiguration(null, mapping)).toThrow(ConflictException);
+    expect(() => cloneExperienceConfiguration(null, objectives, experiences)).toThrow(
+      ConflictException,
+    );
   });
 
   it('rejects array configuration', () => {
-    expect(() => cloneExperienceConfiguration([], mapping)).toThrow(ConflictException);
+    expect(() => cloneExperienceConfiguration([], objectives, experiences)).toThrow(
+      ConflictException,
+    );
   });
 
   it('rejects missing objective references', () => {
-    expect(() => cloneExperienceConfiguration({}, mapping)).toThrow(ConflictException);
+    expect(() => cloneExperienceConfiguration({}, objectives, experiences)).toThrow(
+      ConflictException,
+    );
   });
 
   it('rejects non-string objective references', () => {
@@ -113,17 +124,19 @@ describe('Interactive experience cloning', () => {
         {
           learningObjectiveIds: [123],
         },
-        mapping,
+        objectives,
+        experiences,
       ),
     ).toThrow(ConflictException);
   });
 
-  it('supports empty objective references', () => {
+  it('supports empty objective references at mapping level', () => {
     const result = cloneExperienceConfiguration(
       {
         learningObjectiveIds: [],
       },
-      mapping,
+      objectives,
+      experiences,
     );
 
     expect(result.learningObjectiveIds).toEqual([]);

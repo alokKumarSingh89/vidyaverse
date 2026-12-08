@@ -7,6 +7,7 @@ import { requireMappedId } from './clone-mapping.util.js';
 export function cloneExperienceConfiguration(
   configuration: Prisma.JsonValue,
   objectiveMapping: ReadonlyMap<string, string>,
+  experienceMapping: ReadonlyMap<string, string>,
 ): Prisma.InputJsonObject {
   if (configuration === null || typeof configuration !== 'object' || Array.isArray(configuration)) {
     throw new ConflictException('Invalid experience configuration');
@@ -20,7 +21,7 @@ export function cloneExperienceConfiguration(
     throw new ConflictException('Invalid experience objective references');
   }
 
-  const mappedIds = objectiveIds.map((id) => {
+  cloned.learningObjectiveIds = objectiveIds.map((id) => {
     if (typeof id !== 'string') {
       throw new ConflictException('Invalid objective identifier');
     }
@@ -28,8 +29,27 @@ export function cloneExperienceConfiguration(
     return requireMappedId(objectiveMapping, id);
   });
 
-  return {
-    ...cloned,
-    learningObjectiveIds: mappedIds,
-  } as Prisma.InputJsonObject;
+  const accessibility = cloned.accessibility;
+
+  if (accessibility !== undefined) {
+    if (
+      accessibility === null ||
+      typeof accessibility !== 'object' ||
+      Array.isArray(accessibility)
+    ) {
+      throw new ConflictException('Invalid accessibility configuration');
+    }
+
+    const alternativeId = accessibility.alternativeExperienceId;
+
+    if (alternativeId !== undefined) {
+      if (typeof alternativeId !== 'string') {
+        throw new ConflictException('Invalid alternative experience reference');
+      }
+
+      accessibility.alternativeExperienceId = requireMappedId(experienceMapping, alternativeId);
+    }
+  }
+
+  return cloned as Prisma.InputJsonObject;
 }
