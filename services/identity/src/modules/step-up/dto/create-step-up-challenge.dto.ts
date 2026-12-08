@@ -1,5 +1,6 @@
 import {
   IsEnum,
+  IsIn,
   IsString,
   IsUUID,
   MaxLength,
@@ -15,7 +16,10 @@ export class CreateStepUpChallengeDto {
   @IsEnum(RoleCode)
   roleCode!: RoleCode;
 
-  @IsEnum(StepUpOperation)
+  @IsIn([
+    StepUpOperation.ASSIGN_ROLE,
+    StepUpOperation.REVOKE_ROLE,
+  ])
   operation!: StepUpOperation;
 
   @IsString()

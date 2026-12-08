@@ -1,3 +1,7 @@
+import {
+  assertCanManageRolePermissions,
+} from '../../authorization/utils/role-permission-policy.util.js';
+
 import { acquireRoleManagementLock } from '../../authorization/utils/authorization-lock.util.js';
 
 import {
@@ -147,6 +151,47 @@ export class StepUpChallengeService {
           transaction,
           input.actor.userId,
         );
+
+        if (
+          input.operation === StepUpOperation.UPDATE_ROLE_PERMISSIONS
+        ) {
+          assertCanManageRolePermissions(
+            authorization.roles,
+            input.roleCode,
+          );
+
+          if (
+            input.targetUserId !== input.actor.userId ||
+            !input.requestDigest ||
+            !/^[a-f0-9]{64}$/.test(input.requestDigest) ||
+            !authorization.permissions.includes(
+              IDENTITY_PERMISSION.ROLE_READ,
+            ) ||
+            !authorization.permissions.includes(
+              IDENTITY_PERMISSION.PERMISSION_READ,
+            )
+          ) {
+            throw new ForbiddenException(
+              STEP_UP_ERROR.INVALID_AUTHORIZATION,
+            );
+          }
+
+          return issueStepUpChallenge(
+            transaction,
+            this.repository,
+            this.outbox,
+            input,
+          );
+        }
+
+        if (
+          input.operation !== StepUpOperation.ASSIGN_ROLE &&
+          input.operation !== StepUpOperation.REVOKE_ROLE
+        ) {
+          throw new ForbiddenException(
+            STEP_UP_ERROR.INVALID_AUTHORIZATION,
+          );
+        }
 
         const permission =
           input.operation === StepUpOperation.ASSIGN_ROLE
