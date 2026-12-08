@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
+import { CredentialVerificationService } from '../src/modules/auth/services/credential-verification.service.js';
+
+import { PasswordService } from '../src/modules/auth/services/password.service.js';
+
+import { LoginService } from '../src/modules/auth/services/login.service.js';
+
 import type { INestApplication } from '@nestjs/common';
 
 import { Test } from '@nestjs/testing';
@@ -470,6 +476,266 @@ describe('Real administrative account lifecycle E2E', () => {
         .expect(400);
 
       expect((await readAccount(target.userId)).status).toBe(UserStatus.ACTIVE);
+    });
+  });
+
+  describe('Concurrent login and account lifecycle', () => {
+    const password = 'Lifecycle-regression-password-2026';
+
+    async function createLoginTarget() {
+      const passwords = app.get(PasswordService);
+
+      const user = await prisma.user.create({
+        data: {
+          email: `lifecycle-${randomUUID()}@example.test`,
+          displayName: 'Lifecycle Regression User',
+          status: UserStatus.ACTIVE,
+          emailVerifiedAt: new Date(),
+          credential: {
+            create: {
+              passwordHash: await passwords.hash(password),
+            },
+          },
+        },
+      });
+
+      createdUserIds.add(user.id);
+
+      return user;
+    }
+
+    function loginInput(email: string) {
+      return {
+        email,
+        password,
+        clientId: randomUUID(),
+        clientType: ClientType.WEB,
+        deviceName: 'Lifecycle Regression Browser',
+      };
+    }
+
+    function countSessions(userId: string) {
+      return prisma.session.count({
+        where: { userId },
+      });
+    }
+
+    function createGate() {
+      let resolve!: () => void;
+
+      const promise = new Promise<void>((complete) => {
+        resolve = complete;
+      });
+
+      return { promise, resolve };
+    }
+
+    it('increments authentication revision on suspension', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+      const target = await createLoginTarget();
+
+      await suspend(admin, target.id).expect(200);
+
+      const updated = await readAccount(target.id);
+
+      expect(updated.status).toBe(UserStatus.SUSPENDED);
+      expect(updated.authVersion).toBe(target.authVersion + 1);
+    });
+
+    it('increments authentication revision on reactivation', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+      const target = await createLoginTarget();
+
+      await suspend(admin, target.id).expect(200);
+      await reactivate(admin, target.id).expect(200);
+
+      const updated = await readAccount(target.id);
+
+      expect(updated.status).toBe(UserStatus.ACTIVE);
+      expect(updated.authVersion).toBe(target.authVersion + 2);
+    });
+
+    it('does not increment revision for repeated suspension', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+      const target = await createLoginTarget();
+
+      await suspend(admin, target.id).expect(200);
+
+      const suspended = await readAccount(target.id);
+
+      await suspend(admin, target.id).expect(200);
+
+      const repeated = await readAccount(target.id);
+
+      expect(repeated.authVersion).toBe(suspended.authVersion);
+    });
+
+    it('does not increment revision for repeated reactivation', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+      const target = await createLoginTarget();
+
+      await suspend(admin, target.id).expect(200);
+      await reactivate(admin, target.id).expect(200);
+
+      const active = await readAccount(target.id);
+
+      await reactivate(admin, target.id).expect(200);
+
+      const repeated = await readAccount(target.id);
+
+      expect(repeated.authVersion).toBe(active.authVersion);
+    });
+
+    it.each([{ reactivateAccount: false }, { reactivateAccount: true }])(
+      'rejects an in-flight login after lifecycle change: %j',
+      async ({ reactivateAccount }) => {
+        const admin = await createUser(RoleCode.ADMIN);
+        const target = await createLoginTarget();
+
+        const login = app.get(LoginService);
+        const credentials = app.get(CredentialVerificationService);
+
+        const originalVerify = credentials.verify.bind(credentials);
+
+        const verifiedGate = createGate();
+        const resumeGate = createGate();
+
+        const verifySpy = vi
+          .spyOn(credentials, 'verify')
+          .mockImplementationOnce(async (input) => {
+            const verified = await originalVerify(input);
+
+            verifiedGate.resolve();
+
+            await resumeGate.promise;
+
+            return verified;
+          });
+
+        const pendingLogin = login.login(loginInput(target.email!)).then(
+          (value) => ({ success: true as const, value }),
+          (error: unknown) => ({ success: false as const, error }),
+        );
+
+        let timer: ReturnType<typeof setTimeout> | undefined;
+
+        try {
+          await Promise.race([
+            verifiedGate.promise,
+            pendingLogin.then(() => {
+              throw new Error('Login completed before verification gate');
+            }),
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(
+                () => reject(new Error('Credential verification timed out')),
+                5000,
+              );
+            }),
+          ]);
+
+          expect(await countSessions(target.id)).toBe(0);
+
+          await suspend(admin, target.id).expect(200);
+
+          if (reactivateAccount) {
+            await reactivate(admin, target.id).expect(200);
+          }
+
+          const updated = await readAccount(target.id);
+
+          expect(updated.status).toBe(
+            reactivateAccount ? UserStatus.ACTIVE : UserStatus.SUSPENDED,
+          );
+
+          expect(updated.authVersion).toBe(
+            target.authVersion + (reactivateAccount ? 2 : 1),
+          );
+
+          resumeGate.resolve();
+
+          const result = await pendingLogin;
+
+          expect(result.success).toBe(false);
+
+          if (result.success) {
+            throw new Error('Stale login unexpectedly succeeded');
+          }
+
+          expect(result.error).toMatchObject({
+            status: 401,
+          });
+
+          expect(await countSessions(target.id)).toBe(0);
+        } finally {
+          clearTimeout(timer);
+          resumeGate.resolve();
+
+          await pendingLogin;
+
+          verifySpy.mockRestore();
+        }
+      },
+      30000,
+    );
+
+    it('allows fresh login after suspension and reactivation', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+      const target = await createLoginTarget();
+
+      await suspend(admin, target.id).expect(200);
+      await reactivate(admin, target.id).expect(200);
+
+      const login = app.get(LoginService);
+
+      const result = await login.login(loginInput(target.email!));
+
+      expect(result.accessToken).toBeTruthy();
+      expect(result.refreshToken).toBeTruthy();
+
+      expect(await countSessions(target.id)).toBe(1);
+
+      const session = await readSession(result.session.id);
+
+      expect(session.status).toBe(SessionStatus.ACTIVE);
+
+      await request(app.getHttpServer())
+        .get(authorizationEndpoint)
+        .set('Authorization', `Bearer ${result.accessToken}`)
+        .expect(200);
+    });
+
+    it('keeps sessions issued before suspension permanently revoked', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+      const target = await createLoginTarget();
+
+      const login = app.get(LoginService);
+
+      const previous = await login.login(loginInput(target.email!));
+
+      await suspend(admin, target.id).expect(200);
+      await reactivate(admin, target.id).expect(200);
+
+      const current = await login.login(loginInput(target.email!));
+
+      expect(current.session.id).not.toBe(previous.session.id);
+
+      expect((await readSession(previous.session.id)).status).toBe(
+        SessionStatus.REVOKED,
+      );
+
+      expect((await readSession(current.session.id)).status).toBe(
+        SessionStatus.ACTIVE,
+      );
+
+      await request(app.getHttpServer())
+        .get(authorizationEndpoint)
+        .set('Authorization', `Bearer ${previous.accessToken}`)
+        .expect(401);
+
+      await request(app.getHttpServer())
+        .get(authorizationEndpoint)
+        .set('Authorization', `Bearer ${current.accessToken}`)
+        .expect(200);
     });
   });
 
