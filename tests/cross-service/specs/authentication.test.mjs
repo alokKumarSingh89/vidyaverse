@@ -306,3 +306,105 @@ test('reactivated user can establish a fresh session', async () => {
     200,
   );
 });
+
+test('READ permission does not authorize cloning or publication', async () => {
+  const { createCurriculumDatabase, findPublishedVersion, countVersions } =
+    await import('../helpers/curriculum-fixture.mjs');
+
+  const curriculumDatabase = createCurriculumDatabase(
+    curriculum.databaseUrl,
+  );
+
+  try {
+    const version = await findPublishedVersion(curriculumDatabase);
+
+    const before = await countVersions(
+      curriculumDatabase,
+      version.curriculum_id,
+    );
+
+    const path = `/api/v1/curriculum-versions/${version.id}`;
+
+    expectStatus(
+      await request(curriculum.baseUrl, `${path}/clone`, {
+        method: 'POST',
+        token: authenticated.accessToken,
+        body: { title: 'Unauthorized clone' },
+      }),
+      403,
+    );
+
+    expectStatus(
+      await request(
+        curriculum.baseUrl,
+        `${path}/publication/archive`,
+        {
+          method: 'POST',
+          token: authenticated.accessToken,
+          body: {},
+        },
+      ),
+      403,
+    );
+
+    expectStatus(
+      await request(
+        curriculum.baseUrl,
+        `${path}/publication/audit`,
+        { token: authenticated.accessToken },
+      ),
+      403,
+    );
+
+    const after = await countVersions(
+      curriculumDatabase,
+      version.curriculum_id,
+    );
+
+    assert.equal(after, before);
+
+    const persisted = await curriculumDatabase.query(
+      'SELECT status FROM curriculum_versions WHERE id = $1',
+      [version.id],
+    );
+
+    assert.equal(persisted.rows[0].status, 'PUBLISHED');
+  } finally {
+    await curriculumDatabase.end();
+  }
+});
+
+test('audit permission can be granted to an existing session', async () => {
+  const { createCurriculumDatabase, findPublishedVersion } =
+    await import('../helpers/curriculum-fixture.mjs');
+
+  const curriculumDatabase = createCurriculumDatabase(
+    curriculum.databaseUrl,
+  );
+
+  try {
+    const version = await findPublishedVersion(curriculumDatabase);
+
+    await setPermissions(database, fixture.roleId, [
+      PERMISSION.READ,
+      PERMISSION.AUDIT_READ,
+    ]);
+
+    expectStatus(
+      await request(
+        curriculum.baseUrl,
+        `/api/v1/curriculum-versions/${version.id}/publication/audit`,
+        { token: authenticated.accessToken },
+      ),
+      200,
+    );
+  } finally {
+    try {
+      await setPermissions(database, fixture.roleId, [
+        PERMISSION.READ,
+      ]);
+    } finally {
+      await curriculumDatabase.end();
+    }
+  }
+});
