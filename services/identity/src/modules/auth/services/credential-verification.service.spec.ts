@@ -84,6 +84,8 @@ describe('CredentialVerificationService', () => {
 
       status,
 
+      authVersion: 7,
+
       emailVerifiedAt: new Date(),
 
       credential: {
@@ -103,6 +105,7 @@ describe('CredentialVerificationService', () => {
     findUnique.mockResolvedValue(createUser());
 
     await expect(service.verify(validInput)).resolves.toEqual({
+      authVersion: 7,
       userId,
       credentialId,
       passwordHash,

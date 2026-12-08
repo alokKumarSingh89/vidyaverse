@@ -46,6 +46,8 @@ describe('LoginService', () => {
   };
 
   const verified = {
+    authVersion: 0,
+
     userId,
 
     credentialId,
@@ -56,6 +58,8 @@ describe('LoginService', () => {
   };
 
   const user = {
+    authVersion: 0,
+
     id: userId,
 
     email: input.email,
@@ -260,6 +264,57 @@ describe('LoginService', () => {
     });
 
     await expect(service.login(input)).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('rejects credentials verified before account suspension and reactivation', async () => {
+    tx.user.findUnique.mockResolvedValue({
+      ...user,
+      status: UserStatus.ACTIVE,
+      authVersion: verified.authVersion + 2,
+    });
+
+    await expect(service.login(input)).rejects.toThrow(UnauthorizedException);
+
+    expect(sessions.createSession).not.toHaveBeenCalled();
+    expect(refreshTokens.issueInitialToken).not.toHaveBeenCalled();
+    expect(accessTokens.issue).not.toHaveBeenCalled();
+  });
+
+  it('accepts fresh credentials after account reactivation', async () => {
+    credentials.verify.mockResolvedValue({
+      ...verified,
+      authVersion: 2,
+    });
+
+    tx.user.findUnique.mockResolvedValue({
+      ...user,
+      authVersion: 2,
+    });
+
+    await expect(service.login(input)).resolves.toMatchObject({
+      accessToken: 'test-access-token',
+      refreshToken: 'test-refresh-token',
+    });
+
+    expect(sessions.createSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects any mismatched authentication revision', async () => {
+    credentials.verify.mockResolvedValue({
+      ...verified,
+      authVersion: 5,
+    });
+
+    tx.user.findUnique.mockResolvedValue({
+      ...user,
+      authVersion: 4,
+    });
+
+    await expect(service.login(input)).rejects.toThrow(UnauthorizedException);
+
+    expect(sessions.createSession).not.toHaveBeenCalled();
+    expect(refreshTokens.issueInitialToken).not.toHaveBeenCalled();
+    expect(accessTokens.issue).not.toHaveBeenCalled();
   });
 
   it('rejects a password changed during verification', async () => {

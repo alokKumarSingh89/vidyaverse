@@ -52,6 +52,7 @@ export class AccountReactivationRepository {
         },
       },
       data: {
+        authVersion: { increment: 1 },
         status: UserStatus.ACTIVE,
       },
     });
