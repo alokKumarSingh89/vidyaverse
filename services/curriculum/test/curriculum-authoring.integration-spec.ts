@@ -1,3 +1,5 @@
+import { createCurriculumCloningFixture } from './helpers/curriculum-cloning-test-fixture.js';
+
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -569,5 +571,157 @@ describe('Curriculum authoring - PostgreSQL', () => {
         },
       }),
     ).toBe(1);
+  });
+
+  it.each([
+    CurriculumStatus.IN_REVIEW,
+    CurriculumStatus.APPROVED,
+  ])('rejects unit authoring when status is %s', async (status) => {
+    const fixture =
+      await createAuthoringFixture(prisma);
+
+    await prisma.curriculumVersion.update({
+      where: {
+        id: fixture.version.id,
+      },
+      data: {
+        status: CurriculumStatus.IN_REVIEW,
+      },
+    });
+
+    if (status === CurriculumStatus.APPROVED) {
+      await prisma.curriculumVersion.update({
+        where: {
+          id: fixture.version.id,
+        },
+        data: {
+          status: CurriculumStatus.APPROVED,
+          reviewedByUserId: fixture.actorUserId,
+        },
+      });
+    }
+
+    await expect(
+      fixture.authoring.createUnit(
+        fixture.version.id,
+        {
+          code: 'BLOCKED_UNIT',
+          title: 'Blocked Unit',
+          type: CurriculumUnitType.CHAPTER,
+          sortOrder: 1,
+        },
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(
+      await prisma.curriculumUnit.count({
+        where: {
+          curriculumVersionId: fixture.version.id,
+        },
+      }),
+    ).toBe(0);
+  });
+
+  it('rejects authoring against a published version', async () => {
+    const fixture =
+      await prisma.$transaction(
+        (tx) =>
+          createCurriculumCloningFixture(tx),
+        {
+          timeout: 30000,
+        },
+      );
+
+    const { authoring } =
+      createAuthoringService(prisma);
+
+    const before =
+      await prisma.curriculumVersion.findUniqueOrThrow({
+        where: {
+          id: fixture.version.id,
+        },
+      });
+
+    await expect(
+      authoring.createUnit(
+        fixture.version.id,
+        {
+          code: 'BLOCKED_UNIT',
+          title: 'Blocked Unit',
+          type: CurriculumUnitType.CHAPTER,
+          sortOrder: 1,
+        },
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    await expect(
+      authoring.createConcept(
+        fixture.version.id,
+        {
+          curriculumUnitId: fixture.chapter.id,
+          code: 'BLOCKED_CONCEPT',
+          title: 'Blocked Concept',
+          type: LearningConceptType.INTERACTIVE,
+          sortOrder: 1,
+        },
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    await expect(
+      authoring.createObjective(
+        fixture.version.id,
+        fixture.concept.id,
+        {
+          code: 'BLOCKED_OBJECTIVE',
+          title: 'Blocked Objective',
+          type: LearningObjectiveType.APPLICATION,
+          sortOrder: 1,
+        },
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    const after =
+      await prisma.curriculumVersion.findUniqueOrThrow({
+        where: {
+          id: fixture.version.id,
+        },
+      });
+
+    expect(after).toEqual(before);
+  });
+
+  it('rolls back draft content when a transaction fails', async () => {
+    const fixture =
+      await createAuthoringFixture(prisma);
+
+    await expect(
+      fixture.transactions.executeDraft(
+        fixture.version.id,
+        async (tx) => {
+          await tx.curriculumUnit.create({
+            data: {
+              curriculumVersionId: fixture.version.id,
+              code: 'ROLLBACK_TEST',
+              title: 'Rollback Test',
+              type: CurriculumUnitType.CHAPTER,
+              sortOrder: 1,
+            },
+          });
+
+          throw new ConflictException(
+            'Simulated authoring failure',
+          );
+        },
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(
+      await prisma.curriculumUnit.count({
+        where: {
+          curriculumVersionId: fixture.version.id,
+          code: 'ROLLBACK_TEST',
+        },
+      }),
+    ).toBe(0);
   });
 });
