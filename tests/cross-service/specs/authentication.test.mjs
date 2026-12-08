@@ -408,3 +408,26 @@ test('audit permission can be granted to an existing session', async () => {
     }
   }
 });
+
+test('Curriculum fails closed when Identity becomes unavailable', async () => {
+  expectStatus(
+    await readCurricula(authenticated.accessToken),
+    200,
+  );
+
+  await stopService(identityProcess);
+  identityProcess = undefined;
+
+  expectStatus(
+    await readCurricula(authenticated.accessToken),
+    503,
+  );
+});
+
+test('missing credentials remain unauthorized during Identity outage', async () => {
+  expectStatus(await readCurricula(), 401);
+});
+
+test('malformed credentials remain unauthorized during Identity outage', async () => {
+  expectStatus(await readCurricula('malformed-token'), 401);
+});
