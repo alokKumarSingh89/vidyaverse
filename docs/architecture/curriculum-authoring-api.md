@@ -53,3 +53,55 @@ must pass before production readiness is claimed.
 ## Infrastructure
 
 No new database migration, dependency or microservice.
+
+## PostgreSQL integration coverage
+
+The authoring integration suite verifies:
+
+- Curriculum persistence.
+- Duplicate curriculum code rejection.
+- Unknown academic course rejection.
+- Draft version creator attribution.
+- Sequential version allocation.
+- Concurrent version allocation.
+- Nested learning unit persistence.
+- Cross-version parent isolation.
+- Duplicate unit code rejection.
+- Learning concept persistence.
+- Cross-version learning unit isolation.
+- Duplicate concept code rejection.
+- Learning objective persistence.
+- Cross-version concept isolation.
+- Duplicate objective code rejection.
+- Non-editable version protection.
+- Transaction rollback.
+
+## Test database safety
+
+Integration tests reuse the existing test database helper.
+
+The helper requires:
+
+- NODE_ENV=test.
+- Local PostgreSQL.
+- Database name curriculum_test_db.
+
+The suite must never run against the development database.
+
+Fixtures use unique curriculum codes. They are committed
+to the isolated test database because concurrency tests
+require independent PostgreSQL transactions.
+
+The fixtures remain in the test database after execution.
+Use the existing test database lifecycle for cleanup.
+
+## Remaining security verification
+
+- Real HTTP authentication and authorization tests.
+- Archived version authoring tests.
+- Concurrent publication and authoring race tests.
+- Authoring audit events.
+- Complete content size and hierarchy depth limits.
+
+Passing database integration tests does not independently
+establish production readiness.
