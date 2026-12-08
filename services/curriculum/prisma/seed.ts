@@ -1,4 +1,5 @@
 import { seedCurriculum } from './seed/curriculum.seed.js';
+import { seedDemoCurricula } from './seed/demo-curriculum.seed.js';
 import 'dotenv/config';
 
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -101,6 +102,14 @@ async function main(): Promise<void> {
 
     await seedCurriculum(prisma);
 
+    if (process.env.SEED_DEMO_CURRICULA === 'true') {
+      if (environment !== 'development') {
+        throw new Error('Demo curricula may only be seeded in development');
+      }
+
+      await seedDemoCurricula(prisma);
+    }
+
     console.log('[5/5] Program courses completed');
 
     console.table({
@@ -112,6 +121,12 @@ async function main(): Promise<void> {
       academicTerms: await prisma.academicTerm.count(),
       subjects: await prisma.subject.count(),
       programCourses: await prisma.programCourse.count(),
+      curricula: await prisma.curriculum.count(),
+      curriculumVersions: await prisma.curriculumVersion.count(),
+      curriculumUnits: await prisma.curriculumUnit.count(),
+      learningConcepts: await prisma.learningConcept.count(),
+      learningObjectives: await prisma.learningObjective.count(),
+      learningExperiences: await prisma.learningExperience.count(),
     });
 
     console.log('Academic catalog seeded successfully');

@@ -22,7 +22,8 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "db:migrate:test": "tsx scripts/migrate-test-database.ts",
-    "db:seed:test": "tsx scripts/seed-test-database.ts"
+    "db:seed:test": "tsx scripts/seed-test-database.ts",
+    "db:seed:demo": "NODE_ENV=development SEED_DEMO_CURRICULA=true prisma db seed"
   },
   "engines": {
     "node": ">=26.0.0"
