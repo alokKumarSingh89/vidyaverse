@@ -53,6 +53,8 @@ export class CredentialVerificationService {
 
         status: true,
 
+        authVersion: true,
+
         emailVerifiedAt: true,
 
         credential: {
@@ -87,6 +89,8 @@ export class CredentialVerificationService {
 
     return {
       userId: user.id,
+
+      authVersion: user.authVersion,
 
       credentialId: user.credential.id,
 

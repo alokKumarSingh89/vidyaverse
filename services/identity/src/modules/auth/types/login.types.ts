@@ -7,6 +7,8 @@ export interface VerifyCredentialsInput {
 }
 
 export interface VerifiedCredentials {
+  readonly authVersion: number;
+
   readonly userId: string;
 
   readonly credentialId: string;

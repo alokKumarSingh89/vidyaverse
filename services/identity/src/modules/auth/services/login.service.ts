@@ -106,6 +106,8 @@ export class LoginService {
 
         status: true,
 
+        authVersion: true,
+
         emailVerifiedAt: true,
       },
     });
@@ -113,6 +115,7 @@ export class LoginService {
     if (
       !user ||
       user.status !== UserStatus.ACTIVE ||
+      user.authVersion !== verified.authVersion ||
       user.emailVerifiedAt === null ||
       user.email !== input.email.trim().toLowerCase()
     ) {

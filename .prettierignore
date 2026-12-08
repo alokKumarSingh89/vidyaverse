@@ -11,3 +11,5 @@ uv.lock
 .terraform
 *.tfstate
 *.tfstate.*
+# Next.js generated TypeScript declarations
+**/next-env.d.ts

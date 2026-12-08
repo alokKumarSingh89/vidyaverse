@@ -47,6 +47,7 @@ describe('AccountLifecycleRepository', () => {
         status: UserStatus.ACTIVE,
       },
       data: {
+        authVersion: { increment: 1 },
         status: UserStatus.SUSPENDED,
       },
     });
