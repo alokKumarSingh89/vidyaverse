@@ -1,4 +1,4 @@
-import { BookOpen } from 'lucide-react';
+import Link from 'next/link';\n\nimport { BookOpen } from 'lucide-react';
 
 import type { CurriculumSummary } from '@/lib/auth/curriculum.types';
 
@@ -43,7 +43,12 @@ export function CurriculumTable({ items }: { items: readonly CurriculumSummary[]
                     <BookOpen size={18} />
                   </span>
 
-                  <span className="font-medium text-heading">{item.name}</span>
+                  <Link
+                    href={`/curricula/${encodeURIComponent(item.id)}/versions`}
+                    className="font-medium text-primary hover:underline"
+                  >
+                    {item.name}
+                  </Link>
                 </div>
               </td>
 
