@@ -609,3 +609,34 @@ model LearningExperienceTranslation {
   @@unique([learningExperienceId, locale])
   @@map("learning_experience_translations")
 }
+
+enum CurriculumPublicationAuditAction {
+  SUBMITTED_FOR_REVIEW
+  APPROVED
+  CHANGES_REQUESTED
+  REOPENED
+  PUBLISHED
+  ARCHIVED
+  SUPERSEDED
+}
+
+model CurriculumPublicationAuditEvent {
+  operationId          String                           @map("operation_id") @db.Uuid
+  id                   String                           @id @default(uuid()) @db.Uuid
+  curriculumId         String                           @map("curriculum_id") @db.Uuid
+  curriculumVersionId  String                           @map("curriculum_version_id") @db.Uuid
+  actorUserId          String                           @map("actor_user_id") @db.Uuid
+  action               CurriculumPublicationAuditAction
+  previousStatus       CurriculumStatus                 @map("previous_status")
+  resultingStatus      CurriculumStatus                 @map("resulting_status")
+  replacementVersionId String?                          @map("replacement_version_id") @db.Uuid
+  createdAt            DateTime                         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([operationId, curriculumVersionId], map: "publication_audit_operation_version_unique")
+  @@index([curriculumId, createdAt])
+  @@index([curriculumVersionId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([action, createdAt])
+  @@index([operationId])
+  @@map("curriculum_publication_audit_events")
+}

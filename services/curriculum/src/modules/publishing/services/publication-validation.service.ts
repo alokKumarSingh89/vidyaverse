@@ -8,6 +8,13 @@ import { validateExperienceConfiguration } from '../../learning-concept/utils/ex
 
 import { CURRICULUM_TRANSACTION_POLICY } from '../../curriculum-version/constants/curriculum-transaction.constants.js';
 
+import {
+  assertValidAccessibilityReferences,
+  type ExperienceAccessibilityReference,
+} from './publication-accessibility.util.js';
+
+import { validateAlternativeExperienceReferences } from './alternative-experience-validation.util.js';
+
 @Injectable()
 export class PublicationValidationService {
   async validate(tx: Prisma.TransactionClient, versionId: string): Promise<void> {
@@ -118,6 +125,10 @@ export class PublicationValidationService {
       throw new ConflictException('Invalid learning experience count');
     }
 
+    const accessibilityReferences: ExperienceAccessibilityReference[] = [];
+
+    validateAlternativeExperienceReferences(experiences);
+
     for (const experience of experiences) {
       const configuration = validateExperienceConfiguration(
         experience.configuration,
@@ -127,6 +138,27 @@ export class PublicationValidationService {
       if (configuration.schemaVersion !== experience.schemaVersion) {
         throw new ConflictException('Experience schema version mismatch');
       }
+
+      const accessibility = configuration.accessibility;
+
+      if (
+        accessibility === null ||
+        typeof accessibility !== 'object' ||
+        Array.isArray(accessibility)
+      ) {
+        throw new ConflictException('Invalid accessibility configuration');
+      }
+
+      const alternativeId = (accessibility as Record<string, unknown>).alternativeExperienceId;
+
+      if (alternativeId !== undefined && typeof alternativeId !== 'string') {
+        throw new ConflictException('Invalid alternative experience identifier');
+      }
+
+      accessibilityReferences.push({
+        id: experience.id,
+        ...(typeof alternativeId === 'string' ? { alternativeExperienceId: alternativeId } : {}),
+      });
 
       const objectiveIds = configuration.learningObjectiveIds;
 
@@ -140,5 +172,7 @@ export class PublicationValidationService {
         throw new ConflictException('Experience references an unrelated learning objective');
       }
     }
+
+    assertValidAccessibilityReferences(accessibilityReferences);
   }
 }

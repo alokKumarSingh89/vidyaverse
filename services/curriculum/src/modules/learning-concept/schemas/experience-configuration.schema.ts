@@ -64,6 +64,7 @@ const objectSchema = Joi.object({
   assetId: Joi.when('primitive', {
     is: 'ASSET',
 
+    // oxlint-disable-next-line unicorn/no-thenable -- Joi conditional schema option
     then: Joi.string().uuid().required(),
 
     otherwise: Joi.forbidden(),

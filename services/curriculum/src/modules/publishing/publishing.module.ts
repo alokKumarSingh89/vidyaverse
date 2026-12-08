@@ -6,10 +6,19 @@ import { PublicationValidationService } from './services/publication-validation.
 
 import { CurriculumPublishingService } from './services/curriculum-publishing.service.js';
 
+import { PublicationAuditRepository } from './repositories/publication-audit.repository.js';
+
+import { PublicationAuditService } from './services/publication-audit.service.js';
+
 @Module({
   imports: [CurriculumVersionModule],
 
-  providers: [PublicationValidationService, CurriculumPublishingService],
+  providers: [
+    PublicationValidationService,
+    CurriculumPublishingService,
+    PublicationAuditRepository,
+    PublicationAuditService,
+  ],
 
   exports: [PublicationValidationService, CurriculumPublishingService],
 })

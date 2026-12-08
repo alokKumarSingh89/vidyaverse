@@ -62,7 +62,7 @@ describe('Curriculum cloning - PostgreSQL', () => {
       expect(result).toMatchObject({
         clonedUnits: 2,
         clonedConcepts: 2,
-        clonedObjectives: 1,
+        clonedObjectives: 2,
         clonedExperiences: 2,
         clonedPrerequisites: 1,
         clonedTranslations: 3,

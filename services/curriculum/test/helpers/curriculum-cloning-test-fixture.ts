@@ -101,6 +101,16 @@ export async function createCurriculumCloningFixture(tx: Prisma.TransactionClien
     },
   });
 
+  await tx.learningObjective.create({
+    data: {
+      learningConceptId: foundation.id,
+      code: 'IDENTIFY_BASIC_SHAPES',
+      title: 'Identify basic geometric shapes',
+      type: LearningObjectiveType.UNDERSTANDING,
+      sortOrder: 1,
+    },
+  });
+
   const objective = await tx.learningObjective.create({
     data: {
       learningConceptId: concept.id,
