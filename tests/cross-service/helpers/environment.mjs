@@ -9,9 +9,7 @@ export function loadTestEnvironment(service) {
 
   const cwd = resolve('services', service);
 
-  const config = parseEnv(
-    readFileSync(resolve(cwd, '.env.test'), 'utf8'),
-  );
+  const config = parseEnv(readFileSync(resolve(cwd, '.env.test'), 'utf8'));
 
   if (config.NODE_ENV !== 'test') {
     throw new Error(`${service} must run in test mode`);
@@ -54,7 +52,7 @@ export function loadTestEnvironment(service) {
   }
 
   if (service === 'curriculum') {
-    env.IDENTITY_BASE_URL = 'http://127.0.0.1:33101'\;
+    env.IDENTITY_BASE_URL = 'http://127.0.0.1:33101';
     env.API_PREFIX = 'api/v1';
   }
 

@@ -41,10 +41,7 @@ export async function setPermissions(database, roleId, codes) {
       throw new Error('Required permission catalog is missing');
     }
 
-    await client.query(
-      'DELETE FROM role_permissions WHERE role_id = $1',
-      [roleId],
-    );
+    await client.query('DELETE FROM role_permissions WHERE role_id = $1', [roleId]);
 
     for (const permission of permissions.rows) {
       await client.query(
@@ -70,10 +67,7 @@ export async function restorePermissions(database, roleId, snapshot) {
   try {
     await client.query('BEGIN');
 
-    await client.query(
-      'DELETE FROM role_permissions WHERE role_id = $1',
-      [roleId],
-    );
+    await client.query('DELETE FROM role_permissions WHERE role_id = $1', [roleId]);
 
     for (const permission of snapshot) {
       await client.query(

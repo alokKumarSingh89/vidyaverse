@@ -4,9 +4,7 @@ import { resolve } from 'node:path';
 
 import { request, expectStatus } from './http.mjs';
 
-const require = createRequire(
-  resolve('services/identity/package.json'),
-);
+const require = createRequire(resolve('services/identity/package.json'));
 
 const { Pool } = require('pg');
 const argon2 = require('argon2');
@@ -49,9 +47,7 @@ export async function createIdentityFixture(database) {
       [randomUUID(), userId, passwordHash],
     );
 
-    const role = await client.query(
-      `SELECT id FROM roles WHERE code = 'CONTENT_MANAGER'`,
-    );
+    const role = await client.query(`SELECT id FROM roles WHERE code = 'CONTENT_MANAGER'`);
 
     if (role.rowCount !== 1) {
       throw new Error('CONTENT_MANAGER role is missing');
@@ -89,10 +85,7 @@ export async function login(baseUrl, fixture) {
 
   const result = expectStatus(response, 200);
 
-  if (
-    typeof result.accessToken !== 'string' ||
-    typeof result.session?.id !== 'string'
-  ) {
+  if (typeof result.accessToken !== 'string' || typeof result.session?.id !== 'string') {
     throw new Error('Invalid login response');
   }
 
@@ -103,8 +96,5 @@ export async function login(baseUrl, fixture) {
 }
 
 export async function removeFixture(database, fixture) {
-  await database.query(
-    'DELETE FROM users WHERE id = $1',
-    [fixture.userId],
-  );
+  await database.query('DELETE FROM users WHERE id = $1', [fixture.userId]);
 }

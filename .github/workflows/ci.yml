@@ -639,6 +639,9 @@ jobs:
       - name: Build applications
         run: pnpm build
 
+      - name: Run cross-service authentication tests
+        run: pnpm test:cross-service
+
       - name: Clean up test environments
         if: always()
         run: |

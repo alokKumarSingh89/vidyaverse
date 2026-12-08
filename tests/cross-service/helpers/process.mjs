@@ -22,15 +22,11 @@ async function assertPortAvailable(port) {
 export async function startService(configuration, readinessPath) {
   await assertPortAvailable(configuration.env.PORT);
 
-  const child = spawn(
-    process.execPath,
-    ['dist/main.js'],
-    {
-      cwd: configuration.cwd,
-      env: configuration.env,
-      stdio: ['ignore', 'ignore', 'ignore'],
-    },
-  );
+  const child = spawn(process.execPath, ['dist/main.js'], {
+    cwd: configuration.cwd,
+    env: configuration.env,
+    stdio: ['ignore', 'ignore', 'ignore'],
+  });
 
   let startupError;
 
@@ -49,10 +45,9 @@ export async function startService(configuration, readinessPath) {
       }
 
       try {
-        const response = await fetch(
-          `${configuration.baseUrl}${readinessPath}`,
-          { signal: AbortSignal.timeout(1000) },
-        );
+        const response = await fetch(`${configuration.baseUrl}${readinessPath}`, {
+          signal: AbortSignal.timeout(1000),
+        });
 
         await response.body?.cancel();
 
@@ -72,12 +67,7 @@ export async function startService(configuration, readinessPath) {
 }
 
 export async function stopService(child) {
-  if (
-    !child ||
-    child.exitCode !== null ||
-    child.signalCode !== null ||
-    !child.pid
-  ) {
+  if (!child || child.exitCode !== null || child.signalCode !== null || !child.pid) {
     return;
   }
 

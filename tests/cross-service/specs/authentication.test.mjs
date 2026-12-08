@@ -36,42 +36,30 @@ async function readCurricula(token) {
   return request(curriculum.baseUrl, readPath, { token });
 }
 
-before(async () => {
-  assert.equal(
-    identity.env.JWT_ISSUER,
-    curriculum.env.JWT_ISSUER,
-    'JWT issuers must match',
-  );
+before(
+  async () => {
+    assert.equal(identity.env.JWT_ISSUER, curriculum.env.JWT_ISSUER, 'JWT issuers must match');
 
-  assert.equal(
-    identity.env.JWT_AUDIENCE,
-    curriculum.env.JWT_AUDIENCE,
-    'JWT audiences must match',
-  );
+    assert.equal(
+      identity.env.JWT_AUDIENCE,
+      curriculum.env.JWT_AUDIENCE,
+      'JWT audiences must match',
+    );
 
-  identityProcess = await startService(
-    identity,
-    '/.well-known/jwks.json',
-  );
+    identityProcess = await startService(identity, '/.well-known/jwks.json');
 
-  curriculumProcess = await startService(
-    curriculum,
-    '/api/v1/health/live',
-  );
+    curriculumProcess = await startService(curriculum, '/api/v1/health/live');
 
-  fixture = await createIdentityFixture(database);
+    fixture = await createIdentityFixture(database);
 
-  originalPermissions = await snapshotPermissions(
-    database,
-    fixture.roleId,
-  );
+    originalPermissions = await snapshotPermissions(database, fixture.roleId);
 
-  await setPermissions(database, fixture.roleId, [
-    PERMISSION.READ,
-  ]);
+    await setPermissions(database, fixture.roleId, [PERMISSION.READ]);
 
-  authenticated = await login(identity.baseUrl, fixture);
-}, { timeout: 90000 });
+    authenticated = await login(identity.baseUrl, fixture);
+  },
+  { timeout: 90000 },
+);
 
 after(async () => {
   const errors = [];
@@ -88,13 +76,7 @@ after(async () => {
   await cleanup(() => stopService(identityProcess));
 
   if (fixture && originalPermissions) {
-    await cleanup(() =>
-      restorePermissions(
-        database,
-        fixture.roleId,
-        originalPermissions,
-      ),
-    );
+    await cleanup(() => restorePermissions(database, fixture.roleId, originalPermissions));
   }
 
   if (fixture) {
@@ -109,10 +91,7 @@ after(async () => {
 });
 
 test('Identity exposes a public JWKS document', async () => {
-  const result = expectStatus(
-    await request(identity.baseUrl, '/.well-known/jwks.json'),
-    200,
-  );
+  const result = expectStatus(await request(identity.baseUrl, '/.well-known/jwks.json'), 200);
 
   assert.ok(Array.isArray(result.keys));
   assert.ok(result.keys.length > 0);
@@ -128,10 +107,7 @@ test('Identity exposes a public JWKS document', async () => {
 });
 
 test('real Identity access token authorizes Curriculum read', async () => {
-  expectStatus(
-    await readCurricula(authenticated.accessToken),
-    200,
-  );
+  expectStatus(await readCurricula(authenticated.accessToken), 200);
 });
 
 test('missing token returns 401', async () => {
@@ -143,46 +119,32 @@ test('malformed token returns 401', async () => {
 });
 
 test('modified JWT signature returns 401', async () => {
-  const [header, payload, signature] =
-    authenticated.accessToken.split('.');
+  const [header, payload, signature] = authenticated.accessToken.split('.');
 
   const replacement = signature[0] === 'A' ? 'B' : 'A';
 
-  const modified =
-    `${header}.${payload}.${replacement}${signature.slice(1)}`;
+  const modified = `${header}.${payload}.${replacement}${signature.slice(1)}`;
 
   expectStatus(await readCurricula(modified), 401);
 });
 
 test('modified JWT payload returns 401', async () => {
-  const [header, payload, signature] =
-    authenticated.accessToken.split('.');
+  const [header, payload, signature] = authenticated.accessToken.split('.');
 
-  const claims = JSON.parse(
-    Buffer.from(payload, 'base64url').toString('utf8'),
-  );
+  const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
 
   claims.aud = 'untrusted-audience';
 
-  const modifiedPayload = Buffer.from(
-    JSON.stringify(claims),
-  ).toString('base64url');
+  const modifiedPayload = Buffer.from(JSON.stringify(claims)).toString('base64url');
 
-  expectStatus(
-    await readCurricula(
-      `${header}.${modifiedPayload}.${signature}`,
-    ),
-    401,
-  );
+  expectStatus(await readCurricula(`${header}.${modifiedPayload}.${signature}`), 401);
 });
 
 test('live authentication context matches authenticated user', async () => {
   const context = expectStatus(
-    await request(
-      identity.baseUrl,
-      '/api/v1/users/me/authentication-context',
-      { token: authenticated.accessToken },
-    ),
+    await request(identity.baseUrl, '/api/v1/users/me/authentication-context', {
+      token: authenticated.accessToken,
+    }),
     200,
   );
 
@@ -195,22 +157,14 @@ test('permission removal invalidates existing token authorization', async () => 
   try {
     await setPermissions(database, fixture.roleId, []);
 
-    expectStatus(
-      await readCurricula(authenticated.accessToken),
-      403,
-    );
+    expectStatus(await readCurricula(authenticated.accessToken), 403);
   } finally {
-    await setPermissions(database, fixture.roleId, [
-      PERMISSION.READ,
-    ]);
+    await setPermissions(database, fixture.roleId, [PERMISSION.READ]);
   }
 });
 
 test('restored permission works without issuing a new token', async () => {
-  expectStatus(
-    await readCurricula(authenticated.accessToken),
-    200,
-  );
+  expectStatus(await readCurricula(authenticated.accessToken), 200);
 });
 
 test('logout revokes access across services', async () => {
@@ -228,10 +182,9 @@ test('logout revokes access across services', async () => {
 
   expectStatus(await readCurricula(session.accessToken), 401);
 
-  const result = await database.query(
-    'SELECT status FROM sessions WHERE id = $1',
-    [session.sessionId],
-  );
+  const result = await database.query('SELECT status FROM sessions WHERE id = $1', [
+    session.sessionId,
+  ]);
 
   assert.equal(result.rows[0].status, 'REVOKED');
 });
@@ -301,26 +254,25 @@ test('reactivation does not restore a revoked session', async () => {
 test('reactivated user can establish a fresh session', async () => {
   authenticated = await login(identity.baseUrl, fixture);
 
-  expectStatus(
-    await readCurricula(authenticated.accessToken),
-    200,
-  );
+  expectStatus(await readCurricula(authenticated.accessToken), 200);
 });
 
 test('READ permission does not authorize cloning or publication', async () => {
-  const { createCurriculumDatabase, findPublishedVersion, countVersions } =
+  const { createCurriculumDatabase, findCurriculumVersion, countVersions } =
     await import('../helpers/curriculum-fixture.mjs');
 
-  const curriculumDatabase = createCurriculumDatabase(
-    curriculum.databaseUrl,
-  );
+  const curriculumDatabase = createCurriculumDatabase(curriculum.databaseUrl);
 
   try {
-    const version = await findPublishedVersion(curriculumDatabase);
+    const version = await findCurriculumVersion(curriculumDatabase);
 
-    const before = await countVersions(
-      curriculumDatabase,
-      version.curriculum_id,
+    const before = await countVersions(curriculumDatabase, version.curriculum_id);
+
+    const auditBefore = await curriculumDatabase.query(
+      `SELECT COUNT(*)::integer AS count
+       FROM curriculum_publication_audit_events
+       WHERE curriculum_version_id = $1`,
+      [version.id],
     );
 
     const path = `/api/v1/curriculum-versions/${version.id}`;
@@ -335,31 +287,22 @@ test('READ permission does not authorize cloning or publication', async () => {
     );
 
     expectStatus(
-      await request(
-        curriculum.baseUrl,
-        `${path}/publication/archive`,
-        {
-          method: 'POST',
-          token: authenticated.accessToken,
-          body: {},
-        },
-      ),
+      await request(curriculum.baseUrl, `${path}/publication/archive`, {
+        method: 'POST',
+        token: authenticated.accessToken,
+        body: {},
+      }),
       403,
     );
 
     expectStatus(
-      await request(
-        curriculum.baseUrl,
-        `${path}/publication/audit`,
-        { token: authenticated.accessToken },
-      ),
+      await request(curriculum.baseUrl, `${path}/publication/audit`, {
+        token: authenticated.accessToken,
+      }),
       403,
     );
 
-    const after = await countVersions(
-      curriculumDatabase,
-      version.curriculum_id,
-    );
+    const after = await countVersions(curriculumDatabase, version.curriculum_id);
 
     assert.equal(after, before);
 
@@ -368,27 +311,31 @@ test('READ permission does not authorize cloning or publication', async () => {
       [version.id],
     );
 
-    assert.equal(persisted.rows[0].status, 'PUBLISHED');
+    assert.equal(persisted.rows[0].status, version.status);
+
+    const auditAfter = await curriculumDatabase.query(
+      `SELECT COUNT(*)::integer AS count
+       FROM curriculum_publication_audit_events
+       WHERE curriculum_version_id = $1`,
+      [version.id],
+    );
+
+    assert.equal(auditAfter.rows[0].count, auditBefore.rows[0].count);
   } finally {
     await curriculumDatabase.end();
   }
 });
 
 test('audit permission can be granted to an existing session', async () => {
-  const { createCurriculumDatabase, findPublishedVersion } =
+  const { createCurriculumDatabase, findCurriculumVersion } =
     await import('../helpers/curriculum-fixture.mjs');
 
-  const curriculumDatabase = createCurriculumDatabase(
-    curriculum.databaseUrl,
-  );
+  const curriculumDatabase = createCurriculumDatabase(curriculum.databaseUrl);
 
   try {
-    const version = await findPublishedVersion(curriculumDatabase);
+    const version = await findCurriculumVersion(curriculumDatabase);
 
-    await setPermissions(database, fixture.roleId, [
-      PERMISSION.READ,
-      PERMISSION.AUDIT_READ,
-    ]);
+    await setPermissions(database, fixture.roleId, [PERMISSION.READ, PERMISSION.AUDIT_READ]);
 
     expectStatus(
       await request(
@@ -400,9 +347,7 @@ test('audit permission can be granted to an existing session', async () => {
     );
   } finally {
     try {
-      await setPermissions(database, fixture.roleId, [
-        PERMISSION.READ,
-      ]);
+      await setPermissions(database, fixture.roleId, [PERMISSION.READ]);
     } finally {
       await curriculumDatabase.end();
     }
@@ -410,18 +355,12 @@ test('audit permission can be granted to an existing session', async () => {
 });
 
 test('Curriculum fails closed when Identity becomes unavailable', async () => {
-  expectStatus(
-    await readCurricula(authenticated.accessToken),
-    200,
-  );
+  expectStatus(await readCurricula(authenticated.accessToken), 200);
 
   await stopService(identityProcess);
   identityProcess = undefined;
 
-  expectStatus(
-    await readCurricula(authenticated.accessToken),
-    503,
-  );
+  expectStatus(await readCurricula(authenticated.accessToken), 503);
 });
 
 test('missing credentials remain unauthorized during Identity outage', async () => {
