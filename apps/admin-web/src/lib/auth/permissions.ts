@@ -1,5 +1,7 @@
 export const ADMIN_PERMISSION = {
   CURRICULUM_READ: 'curriculum.read',
+  CURRICULUM_CREATE: 'curriculum.create',
+  CURRICULUM_UPDATE: 'curriculum.update',
   USER_LIST: 'identity.user.list',
   USER_READ: 'identity.user.read',
   USER_SUSPEND: 'identity.user.suspend',
