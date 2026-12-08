@@ -34,3 +34,26 @@ describe('CurriculumTable', () => {
     expect(screen.getByText('ACTIVE')).toBeInTheDocument();
   });
 });
+
+describe('Curriculum navigation', () => {
+  it('links to the curriculum version explorer', () => {
+    render(
+      <CurriculumTable
+        items={[
+          {
+            id: 'curriculum-1',
+            name: 'Grade 6 Mathematics',
+            code: 'CBSE-MATH-6',
+            status: 'ACTIVE',
+          },
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByRole('link', {
+        name: 'Grade 6 Mathematics',
+      }),
+    ).toHaveAttribute('href', '/curricula/curriculum-1/versions');
+  });
+});
