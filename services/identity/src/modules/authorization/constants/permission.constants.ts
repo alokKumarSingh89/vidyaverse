@@ -30,6 +30,18 @@ export const IDENTITY_PERMISSION = {
   PERMISSION_READ: 'identity.permission.read',
 
   AUDIT_READ: 'identity.audit.read',
+
+  CURRICULUM_READ: 'curriculum.read',
+  CURRICULUM_CREATE: 'curriculum.create',
+  CURRICULUM_UPDATE: 'curriculum.update',
+  CURRICULUM_CLONE: 'curriculum.clone',
+  CURRICULUM_SUBMIT_FOR_REVIEW: 'curriculum.review.submit',
+  CURRICULUM_APPROVE: 'curriculum.approve',
+  CURRICULUM_REQUEST_CHANGES: 'curriculum.changes.request',
+  CURRICULUM_REOPEN_DRAFT: 'curriculum.draft.reopen',
+  CURRICULUM_PUBLISH: 'curriculum.publish',
+  CURRICULUM_ARCHIVE: 'curriculum.archive',
+  CURRICULUM_AUDIT_READ: 'curriculum.audit.read',
 } as const;
 
 export type IdentityPermission =
