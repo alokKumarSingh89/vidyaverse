@@ -1,3 +1,5 @@
+import { SUPER_ADMIN_DEFAULT_PERMISSIONS } from './super-admin-permissions.constants.js';
+
 import { IDENTITY_ROLE, type IdentityRole } from './role.constants.js';
 
 import {
@@ -274,33 +276,6 @@ export const ROLE_CATALOG = [
 
     description: 'Privileged platform administration',
 
-    permissions: [
-      P.CURRICULUM_READ,
-      P.PROFILE_READ_SELF,
-
-      P.PROFILE_UPDATE_SELF,
-
-      P.USER_READ,
-
-      P.USER_LIST,
-
-      P.USER_SUSPEND,
-
-      P.USER_REACTIVATE,
-
-      P.SESSION_READ,
-
-      P.SESSION_REVOKE,
-
-      P.ROLE_READ,
-
-      P.ROLE_ASSIGN,
-
-      P.ROLE_REVOKE,
-
-      P.PERMISSION_READ,
-
-      P.AUDIT_READ,
-    ],
+    permissions: SUPER_ADMIN_DEFAULT_PERMISSIONS,
   },
 ] as const satisfies readonly RoleDefinition[];
