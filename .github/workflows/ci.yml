@@ -11,6 +11,11 @@ on:
       - 'feat/**'
       - 'fix/**'
       - 'hotfix/**'
+      - 'test/**'
+      - 'refactor/**'
+      - 'chore/**'
+      - 'build/**'
+      - 'ci/**'
 
   workflow_dispatch:
 
@@ -117,10 +122,10 @@ jobs:
 
     runs-on: ubuntu-latest
 
-    timeout-minutes: 25
+    timeout-minutes: 40
 
     services:
-      postgres:
+      identity-postgres:
         image: postgres:17.6-alpine
 
         env:
@@ -133,6 +138,24 @@ jobs:
 
         options: >-
           --health-cmd "pg_isready -U vidyaverse_identity -d identity_test_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+          --health-start-period 10s
+
+      curriculum-postgres:
+        image: postgres:17.6-alpine
+
+        env:
+          POSTGRES_DB: curriculum_test_db
+          POSTGRES_USER: vidyaverse_curriculum
+          POSTGRES_PASSWORD: ci_test_password
+
+        ports:
+          - 5433:5432
+
+        options: >-
+          --health-cmd "pg_isready -U vidyaverse_curriculum -d curriculum_test_db"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -154,16 +177,20 @@ jobs:
     env:
       CI: 'true'
 
-      # PostgreSQL
-      DATABASE_URL: postgresql://vidyaverse_identity:ci_test_password@127.0.0.1:5432/identity_test_db?schema=public
+      # Isolated service databases
+      IDENTITY_DATABASE_URL: postgresql://vidyaverse_identity:ci_test_password@127.0.0.1:5432/identity_test_db?schema=public
+      CURRICULUM_DATABASE_URL: postgresql://vidyaverse_curriculum:ci_test_password@127.0.0.1:5433/curriculum_test_db?schema=public
 
-      HOST: 127.0.0.1
-      PORT: 3001
-
+      # Database connection pool
       DATABASE_POOL_MAX: 2
       DATABASE_POOL_IDLE_TIMEOUT_MS: 1000
       DATABASE_CONNECTION_TIMEOUT_MS: 5000
       DATABASE_QUERY_TIMEOUT_MS: 2000
+
+      # Authentication
+      JWT_ISSUER: urn:vidyaverse:identity:test
+      JWT_AUDIENCE: vidyaverse-api
+      IDENTITY_BASE_URL: http://127.0.0.1:3001
 
       # Registration and verification
       WEB_APP_URL: http://localhost:3000
@@ -227,19 +254,53 @@ jobs:
           echo "::add-mask::$KEY"
           echo "OUTBOX_ENCRYPTION_KEY=$KEY" >> "$GITHUB_ENV"
 
-      - name: Verify isolated test database
+      - name: Verify isolated test databases
         run: |
           node --input-type=module -e '
-            const url = new URL(process.env.DATABASE_URL);
+            const databases = [
+              {
+                name: "Identity",
+                value: process.env.IDENTITY_DATABASE_URL,
+                database: "/identity_test_db",
+                username: "vidyaverse_identity",
+                port: "5432"
+              },
+              {
+                name: "Curriculum",
+                value: process.env.CURRICULUM_DATABASE_URL,
+                database: "/curriculum_test_db",
+                username: "vidyaverse_curriculum",
+                port: "5433"
+              }
+            ];
 
-            if (
-              url.hostname !== "127.0.0.1" ||
-              url.pathname !== "/identity_test_db"
-            ) {
-              throw new Error("Unsafe test database configuration");
+            for (const database of databases) {
+              const url = new URL(database.value);
+
+              if (
+                url.protocol !== "postgresql:" ||
+                url.hostname !== "127.0.0.1" ||
+                url.port !== database.port ||
+                url.pathname !== database.database ||
+                url.username !== database.username ||
+                url.searchParams.get("schema") !== "public"
+              ) {
+                throw new Error(
+                  `Unsafe ${database.name} test database configuration`
+                );
+              }
+
+              console.log(
+                `${database.name} isolated test database verified`
+              );
             }
 
-            console.log("Isolated test database verified");
+            if (
+              process.env.IDENTITY_DATABASE_URL ===
+              process.env.CURRICULUM_DATABASE_URL
+            ) {
+              throw new Error("Service databases must be isolated");
+            }
           '
 
       - name: Verify isolated Redis configuration
@@ -259,17 +320,21 @@ jobs:
             console.log("Isolated test Redis configuration verified");
           '
 
-      - name: Configure test environment
+      - name: Configure Identity test environment
         run: |
-          cat > services/identity/.env.test <<EOF
+          umask 077
+
+          cat > services/identity/.env.test <<ENV
           NODE_ENV=test
-          HOST=$HOST
-          PORT=$PORT
-          DATABASE_URL=$DATABASE_URL
+          HOST=127.0.0.1
+          PORT=3001
+          DATABASE_URL=$IDENTITY_DATABASE_URL
           DATABASE_POOL_MAX=$DATABASE_POOL_MAX
           DATABASE_POOL_IDLE_TIMEOUT_MS=$DATABASE_POOL_IDLE_TIMEOUT_MS
           DATABASE_CONNECTION_TIMEOUT_MS=$DATABASE_CONNECTION_TIMEOUT_MS
           DATABASE_QUERY_TIMEOUT_MS=$DATABASE_QUERY_TIMEOUT_MS
+          JWT_ISSUER=$JWT_ISSUER
+          JWT_AUDIENCE=$JWT_AUDIENCE
           WEB_APP_URL=$WEB_APP_URL
           REGISTRATION_ENABLED=$REGISTRATION_ENABLED
           EMAIL_VERIFICATION_TTL_MINUTES=$EMAIL_VERIFICATION_TTL_MINUTES
@@ -285,11 +350,34 @@ jobs:
           REDIS_COMMAND_TIMEOUT_MS=$REDIS_COMMAND_TIMEOUT_MS
           RATE_LIMIT_NAMESPACE=$RATE_LIMIT_NAMESPACE
           PASSWORD_HASH_MAX_CONCURRENCY=$PASSWORD_HASH_MAX_CONCURRENCY
-          EOF
+          ENV
 
           chmod 600 services/identity/.env.test
 
-      - name: Validate test environment
+      - name: Configure Curriculum test environment
+        run: |
+          umask 077
+
+          cat > services/curriculum/.env.test <<ENV
+          NODE_ENV=test
+          HOST=127.0.0.1
+          PORT=3002
+          SERVICE_NAME=curriculum
+          API_PREFIX=api/v1
+          CORS_ORIGINS=http://localhost:3000
+          DATABASE_URL=$CURRICULUM_DATABASE_URL
+          DATABASE_POOL_MAX=$DATABASE_POOL_MAX
+          DATABASE_POOL_IDLE_TIMEOUT_MS=$DATABASE_POOL_IDLE_TIMEOUT_MS
+          DATABASE_CONNECTION_TIMEOUT_MS=$DATABASE_CONNECTION_TIMEOUT_MS
+          DATABASE_QUERY_TIMEOUT_MS=5000
+          JWT_ISSUER=$JWT_ISSUER
+          JWT_AUDIENCE=$JWT_AUDIENCE
+          IDENTITY_BASE_URL=$IDENTITY_BASE_URL
+          ENV
+
+          chmod 600 services/curriculum/.env.test
+
+      - name: Validate Identity test environment
         working-directory: services/identity
         run: |
           node --env-file=.env.test --input-type=module -e '
@@ -302,6 +390,8 @@ jobs:
               "DATABASE_POOL_IDLE_TIMEOUT_MS",
               "DATABASE_CONNECTION_TIMEOUT_MS",
               "DATABASE_QUERY_TIMEOUT_MS",
+              "JWT_ISSUER",
+              "JWT_AUDIENCE",
               "WEB_APP_URL",
               "REGISTRATION_ENABLED",
               "EMAIL_VERIFICATION_TTL_MINUTES",
@@ -325,6 +415,17 @@ jobs:
               }
             }
 
+            if (process.env.NODE_ENV !== "test") {
+              throw new Error("Identity must run in test mode");
+            }
+
+            if (
+              process.env.DATABASE_URL !==
+              process.env.IDENTITY_DATABASE_URL
+            ) {
+              throw new Error("Invalid Identity database configuration");
+            }
+
             const key = process.env.OUTBOX_ENCRYPTION_KEY;
 
             if (
@@ -338,23 +439,124 @@ jobs:
               throw new Error("Outbox worker must be disabled during tests");
             }
 
-            console.log("All required test environment variables verified");
+            console.log("Identity test environment verified");
           '
 
-      - name: Validate Prisma schema
+      - name: Validate Curriculum test environment
+        working-directory: services/curriculum
+        run: |
+          node --env-file=.env.test --input-type=module -e '
+            const required = [
+              "NODE_ENV",
+              "HOST",
+              "PORT",
+              "SERVICE_NAME",
+              "API_PREFIX",
+              "CORS_ORIGINS",
+              "DATABASE_URL",
+              "DATABASE_POOL_MAX",
+              "DATABASE_POOL_IDLE_TIMEOUT_MS",
+              "DATABASE_CONNECTION_TIMEOUT_MS",
+              "DATABASE_QUERY_TIMEOUT_MS",
+              "JWT_ISSUER",
+              "JWT_AUDIENCE",
+              "IDENTITY_BASE_URL"
+            ];
+
+            for (const key of required) {
+              if (!process.env[key]?.trim()) {
+                throw new Error(`Missing environment variable: ${key}`);
+              }
+            }
+
+            if (process.env.NODE_ENV !== "test") {
+              throw new Error("Curriculum must run in test mode");
+            }
+
+            if (
+              process.env.DATABASE_URL !==
+              process.env.CURRICULUM_DATABASE_URL
+            ) {
+              throw new Error("Invalid Curriculum database configuration");
+            }
+
+            console.log("Curriculum test environment verified");
+          '
+
+      - name: Validate Identity Prisma schema
+        env:
+          NODE_ENV: test
+          DATABASE_URL: ${{ env.IDENTITY_DATABASE_URL }}
         run: pnpm --filter @vidyaverse/identity db:validate
 
-      - name: Generate Prisma Client
+      - name: Validate Curriculum Prisma schema
+        env:
+          NODE_ENV: test
+          DATABASE_URL: ${{ env.CURRICULUM_DATABASE_URL }}
+        run: pnpm --filter @vidyaverse/curriculum db:validate
+
+      - name: Generate Identity Prisma Client
+        env:
+          NODE_ENV: test
+          DATABASE_URL: ${{ env.IDENTITY_DATABASE_URL }}
         run: pnpm --filter @vidyaverse/identity db:generate
 
-      - name: Apply database migrations
+      - name: Generate Curriculum Prisma Client
+        env:
+          NODE_ENV: test
+          DATABASE_URL: ${{ env.CURRICULUM_DATABASE_URL }}
+        run: pnpm --filter @vidyaverse/curriculum db:generate
+
+      - name: Verify generated Prisma clients
+        run: |
+          for service in identity curriculum
+          do
+            CLIENT="services/$service/src/generated/prisma/client.ts"
+            ENUMS="services/$service/src/generated/prisma/enums.ts"
+
+            if [[ ! -f "$CLIENT" || ! -f "$ENUMS" ]]; then
+              echo "Missing generated Prisma files for $service"
+              exit 1
+            fi
+
+            echo "Generated Prisma files verified for $service"
+          done
+
+      - name: Apply Identity database migrations
+        env:
+          NODE_ENV: test
+          DATABASE_URL: ${{ env.IDENTITY_DATABASE_URL }}
         run: pnpm --filter @vidyaverse/identity db:deploy
 
-      - name: Verify migration status
+      - name: Apply Curriculum database migrations
+        env:
+          NODE_ENV: test
+          DATABASE_URL: ${{ env.CURRICULUM_DATABASE_URL }}
+        run: pnpm --filter @vidyaverse/curriculum db:deploy
+
+      - name: Verify Identity migration status
+        env:
+          NODE_ENV: test
+          DATABASE_URL: ${{ env.IDENTITY_DATABASE_URL }}
         run: pnpm --filter @vidyaverse/identity db:status
 
-      - name: Seed authorization data
+      - name: Verify Curriculum migration status
+        env:
+          NODE_ENV: test
+          DATABASE_URL: ${{ env.CURRICULUM_DATABASE_URL }}
+        run: pnpm --filter @vidyaverse/curriculum db:status
+
+      - name: Seed Identity authorization data
+        env:
+          NODE_ENV: test
+          DATABASE_URL: ${{ env.IDENTITY_DATABASE_URL }}
         run: pnpm --filter @vidyaverse/identity db:seed
+
+      - name: Seed Curriculum academic data
+        env:
+          NODE_ENV: test
+          DATABASE_URL: ${{ env.CURRICULUM_DATABASE_URL }}
+        run: pnpm --filter @vidyaverse/curriculum db:seed
 
       - name: Verify Argon2 native dependency
         run: |
@@ -368,28 +570,80 @@ jobs:
       - name: Type check applications
         run: pnpm typecheck
 
-      - name: Run unit and component tests
-        run: pnpm test
-
-      - name: Run database and Redis integration tests
+      - name: Run Identity unit tests
         env:
+          NODE_ENV: test
+          HOST: 127.0.0.1
+          PORT: 3001
+          DATABASE_URL: ${{ env.IDENTITY_DATABASE_URL }}
+        run: pnpm --filter @vidyaverse/identity test
+
+      - name: Run Curriculum unit tests
+        env:
+          NODE_ENV: test
+          HOST: 127.0.0.1
+          PORT: 3002
+          DATABASE_URL: ${{ env.CURRICULUM_DATABASE_URL }}
+          DATABASE_QUERY_TIMEOUT_MS: 5000
+        run: pnpm --filter @vidyaverse/curriculum test
+
+      - name: Run frontend and shared package tests
+        run: |
+          pnpm exec turbo run test \
+            --filter='!@vidyaverse/identity' \
+            --filter='!@vidyaverse/curriculum'
+
+      - name: Run Identity database and Redis integration tests
+        env:
+          NODE_ENV: test
+          HOST: 127.0.0.1
+          PORT: 3001
+          DATABASE_URL: ${{ env.IDENTITY_DATABASE_URL }}
           NODE_OPTIONS: '--trace-warnings --unhandled-rejections=strict'
           ALLOW_TEST_OUTBOX_RESET: 'true'
         run: |
           pnpm --filter @vidyaverse/identity test:integration --reporter=verbose
 
-      - name: Run API E2E tests
+      - name: Run Curriculum database integration tests
         env:
+          NODE_ENV: test
+          HOST: 127.0.0.1
+          PORT: 3002
+          DATABASE_URL: ${{ env.CURRICULUM_DATABASE_URL }}
+          DATABASE_QUERY_TIMEOUT_MS: 5000
+          NODE_OPTIONS: '--trace-warnings --unhandled-rejections=strict'
+        run: |
+          pnpm --filter @vidyaverse/curriculum test:integration --reporter=verbose
+
+      - name: Run Identity API E2E tests
+        env:
+          NODE_ENV: test
+          HOST: 127.0.0.1
+          PORT: 3001
+          DATABASE_URL: ${{ env.IDENTITY_DATABASE_URL }}
           NODE_OPTIONS: '--trace-warnings --unhandled-rejections=strict'
         run: |
           pnpm --filter @vidyaverse/identity test:e2e
 
+      - name: Run Curriculum API E2E tests
+        env:
+          NODE_ENV: test
+          HOST: 127.0.0.1
+          PORT: 3002
+          DATABASE_URL: ${{ env.CURRICULUM_DATABASE_URL }}
+          DATABASE_QUERY_TIMEOUT_MS: 5000
+          NODE_OPTIONS: '--trace-warnings --unhandled-rejections=strict'
+        run: |
+          pnpm --filter @vidyaverse/curriculum test:e2e
+
       - name: Build applications
         run: pnpm build
 
-      - name: Clean up test environment
+      - name: Clean up test environments
         if: always()
-        run: rm -f services/identity/.env.test
+        run: |
+          rm -f services/identity/.env.test
+          rm -f services/curriculum/.env.test
 
   ci-status:
     name: CI Status
