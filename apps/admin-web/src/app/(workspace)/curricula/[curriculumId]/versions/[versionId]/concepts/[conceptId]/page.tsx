@@ -1,3 +1,5 @@
+import { CurriculumCreateLink } from '@/components/curriculum-create-link';
+
 import { notFound } from 'next/navigation';
 
 import { AccessDenied } from '@/components/access-denied';
@@ -47,6 +49,13 @@ export default async function CurriculumConceptPage({
       description={`${version.title} · ${concept.unitTitle}`}
       back={`/curricula/${curriculumId}/versions/${versionId}/concepts`}
     >
+      <CurriculumCreateLink
+        href={`/curricula/${curriculumId}/versions/${versionId}/concepts/${conceptId}/objectives/new`}
+        label="Create learning objective"
+        operation="update"
+        status={version.status}
+      />
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <ExplorerStat label="Objectives" value={concept.objectiveCount} />
 

@@ -1,3 +1,5 @@
+import { CurriculumCreateLink } from '@/components/curriculum-create-link';
+
 import Link from 'next/link';
 
 import { notFound } from 'next/navigation';
@@ -25,7 +27,15 @@ export default async function CurriculumVersionsPage({
 }) {
   const { curriculumId } = await params;
 
+  console.info('[CurriculumVersions] Route entered', {
+    curriculumId,
+  });
+
   const session = await explorerSession(curriculumId);
+
+  console.info('[CurriculumVersions] Session checked', {
+    authenticated: Boolean(session),
+  });
 
   if (!session) {
     return <AccessDenied />;
@@ -36,6 +46,14 @@ export default async function CurriculumVersionsPage({
   const result = await explorerRequest(
     listVersions(session.token, curriculumId, explorerPage(query.page)),
   );
+
+  console.info('[CurriculumVersions] API result', {
+    received: Boolean(result),
+    items: result?.items.map((item) => ({
+      id: item.id,
+      curriculumId: item.curriculumId,
+    })),
+  });
 
   if (!result) {
     return <AccessDenied />;
@@ -53,6 +71,12 @@ export default async function CurriculumVersionsPage({
       description="Explore draft and published curriculum versions."
       back="/curricula"
     >
+      <CurriculumCreateLink
+        href={`/curricula/${curriculumId}/versions/new`}
+        label="Create draft version"
+        operation="create"
+      />
+
       <ExplorerRows empty={result.items.length === 0}>
         {result.items.map((version) => (
           <li key={version.id}>

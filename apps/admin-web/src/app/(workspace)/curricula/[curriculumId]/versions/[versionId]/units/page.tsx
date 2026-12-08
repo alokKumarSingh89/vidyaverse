@@ -1,3 +1,5 @@
+import { CurriculumCreateLink } from '@/components/curriculum-create-link';
+
 import Link from 'next/link';
 
 import { notFound } from 'next/navigation';
@@ -63,6 +65,13 @@ export default async function CurriculumUnitsPage({
 
   return (
     <ExplorerPanel title="Learning units" description={version.title} back={href}>
+      <CurriculumCreateLink
+        href={`/curricula/${curriculumId}/versions/${versionId}/units/new`}
+        label="Create learning unit"
+        operation="update"
+        status={version.status}
+      />
+
       <ExplorerRows empty={result.items.length === 0}>
         {result.items.map((unit) => (
           <li key={unit.id} className="flex flex-wrap items-start gap-4 py-5">

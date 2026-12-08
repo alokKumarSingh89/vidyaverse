@@ -29,6 +29,9 @@ export async function explorerRequest<T>(request: Promise<T>): Promise<T | null>
     return await request;
   } catch (error) {
     if (error instanceof ServiceError) {
+      console.info('[CurriculumExplorer] Service error', {
+        status: error.status,
+      });
       if (error.status === 404) {
         notFound();
       }

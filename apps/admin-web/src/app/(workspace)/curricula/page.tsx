@@ -1,3 +1,5 @@
+import { ADMIN_PERMISSION, hasPermission } from '@/lib/auth/permissions';
+
 import Link from 'next/link';
 
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
@@ -16,7 +18,8 @@ export default async function CurriculaPage({
 }: {
   searchParams: Promise<SearchParameters>;
 }) {
-  const { token } = await requireAdminSession();
+  const session = await requireAdminSession();
+  const { token } = session;
   const params = await searchParams;
 
   const requestedPage = typeof params.page === 'string' ? Number(params.page) : 1;
@@ -85,6 +88,14 @@ export default async function CurriculaPage({
             </button>
           </form>
         </div>
+
+        {hasPermission(session.principal.permissions, ADMIN_PERMISSION.CURRICULUM_CREATE) && (
+          <div className="flex justify-end">
+            <Link href="/curricula/new" className="admin-button">
+              Create curriculum
+            </Link>
+          </div>
+        )}
 
         <CurriculumTable items={result.items} />
 
