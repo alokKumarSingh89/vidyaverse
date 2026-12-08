@@ -1,7 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 
 import { RoleCode } from '../../../generated/prisma/enums.js';
 
@@ -27,16 +24,12 @@ export function assertCanManageRolePermissions(
   }
 }
 
-export function normalizePermissionCodes(
-  codes: readonly string[],
-): string[] {
+export function normalizePermissionCodes(codes: readonly string[]): string[] {
   if (
     !Array.isArray(codes) ||
     codes.length > ROLE_PERMISSION_POLICY.maximumPermissions
   ) {
-    throw new BadRequestException(
-      'Invalid permission collection',
-    );
+    throw new BadRequestException('Invalid permission collection');
   }
 
   const normalized = new Set<string>();
@@ -47,15 +40,11 @@ export function normalizePermissionCodes(
       code.length > ROLE_PERMISSION_POLICY.maximumCodeLength ||
       !/^[a-z][a-z0-9._:-]*$/.test(code)
     ) {
-      throw new BadRequestException(
-        'Invalid permission code',
-      );
+      throw new BadRequestException('Invalid permission code');
     }
 
     if (normalized.has(code)) {
-      throw new BadRequestException(
-        'Duplicate permission code',
-      );
+      throw new BadRequestException('Duplicate permission code');
     }
 
     normalized.add(code);

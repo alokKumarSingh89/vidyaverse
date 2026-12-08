@@ -12,24 +12,16 @@ export function calculateRolePermissionDiff(
   previousPermissions: readonly string[],
   requestedPermissions: readonly string[],
 ): RolePermissionDiff {
-  const previous = normalizePermissionCodes(
-    previousPermissions,
-  );
+  const previous = normalizePermissionCodes(previousPermissions);
 
-  const resulting = normalizePermissionCodes(
-    requestedPermissions,
-  );
+  const resulting = normalizePermissionCodes(requestedPermissions);
 
   const previousSet = new Set(previous);
   const resultingSet = new Set(resulting);
 
-  const added = resulting.filter(
-    (code) => !previousSet.has(code),
-  );
+  const added = resulting.filter((code) => !previousSet.has(code));
 
-  const removed = previous.filter(
-    (code) => !resultingSet.has(code),
-  );
+  const removed = previous.filter((code) => !resultingSet.has(code));
 
   return {
     previous,
@@ -44,8 +36,5 @@ export function equalPermissionSets(
   first: readonly string[],
   second: readonly string[],
 ): boolean {
-  return !calculateRolePermissionDiff(
-    first,
-    second,
-  ).changed;
+  return !calculateRolePermissionDiff(first, second).changed;
 }

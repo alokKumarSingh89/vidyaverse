@@ -10,10 +10,7 @@ import type { RoleCode } from '../../../generated/prisma/enums.js';
 
 @Injectable()
 export class RolePermissionRepository {
-  async findRole(
-    transaction: Prisma.TransactionClient,
-    code: RoleCode,
-  ) {
+  async findRole(transaction: Prisma.TransactionClient, code: RoleCode) {
     const role = await transaction.role.findUnique({
       where: { code },
 

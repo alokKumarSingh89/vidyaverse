@@ -6,9 +6,7 @@ import type { RoleCode } from '../../../generated/prisma/enums.js';
 
 import type { RolePermissionDiff } from '../utils/role-permission-diff.util.js';
 
-import type {
-  RolePermissionInvalidationResult,
-} from './role-permission-invalidation.service.js';
+import type { RolePermissionInvalidationResult } from './role-permission-invalidation.service.js';
 
 export interface RecordRolePermissionAuditInput {
   readonly actorUserId: string;
