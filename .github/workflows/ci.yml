@@ -341,20 +341,30 @@ jobs:
             console.log("All required test environment variables verified");
           '
 
-      - name: Validate Prisma schema
+      - name: Validate Identity Prisma schema
         run: pnpm --filter @vidyaverse/identity db:validate
+      - name: Validate Curriculum Prisma schema
+        run: pnpm --filter @vidyaverse/curriculum db:validate
 
-      - name: Generate Prisma Client
+      - name: Generate Identity Prisma Client
         run: pnpm --filter @vidyaverse/identity db:generate
+      - name: Generate Curriculum Prisma Client
+        run: pnpm --filter @vidyaverse/curriculum db:generate
 
-      - name: Apply database migrations
+      - name: Apply Identity database migrations
         run: pnpm --filter @vidyaverse/identity db:deploy
+      - name: Apply Curriculum database migrations
+        run: pnpm --filter @vidyaverse/curriculum db:deploy
 
-      - name: Verify migration status
+      - name: Verify Identity migration status
         run: pnpm --filter @vidyaverse/identity db:status
+      - name: Verify Curriculum migration status
+        run: pnpm --filter @vidyaverse/curriculum db:status
 
-      - name: Seed authorization data
+      - name: Seed Identity authorization data
         run: pnpm --filter @vidyaverse/identity db:seed
+      - name: Seed Curriculum authorization data
+        run: pnpm --filter @vidyaverse/curriculum db:seed
 
       - name: Verify Argon2 native dependency
         run: |
