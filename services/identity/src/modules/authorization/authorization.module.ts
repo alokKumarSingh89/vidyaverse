@@ -1,3 +1,9 @@
+import { AdminRolePermissionController } from './controllers/admin-role-permission.controller.js';
+import { RolePermissionRepository } from './repositories/role-permission.repository.js';
+import { RolePermissionManagementService } from './services/role-permission-management.service.js';
+import { RolePermissionInvalidationService } from './services/role-permission-invalidation.service.js';
+import { RolePermissionAuditService } from './services/role-permission-audit.service.js';
+
 import { Module } from '@nestjs/common';
 
 import { DatabaseModule } from '../database/database.module.js';
@@ -32,6 +38,7 @@ import { AdminRateLimitGuard } from './guards/admin-rate-limit.guard.js';
   imports: [DatabaseModule, SecurityAuditModule, RateLimitModule],
 
   controllers: [
+    AdminRolePermissionController,
     AuthorizationController,
 
     AdminAuthorizationController,
@@ -42,6 +49,11 @@ import { AdminRateLimitGuard } from './guards/admin-rate-limit.guard.js';
   ],
 
   providers: [
+    RolePermissionRepository,
+    RolePermissionManagementService,
+    RolePermissionInvalidationService,
+    RolePermissionAuditService,
+
     AuthorizationService,
 
     AuthorizationCatalogService,
