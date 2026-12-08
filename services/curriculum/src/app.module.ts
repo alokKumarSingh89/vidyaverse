@@ -9,9 +9,12 @@ import { DatabaseModule } from './modules/database/database.module.js';
 
 import { HealthModule } from './modules/health/health.module.js';
 
+import { CurriculumQueryModule } from './modules/curriculum-query/curriculum-query.module.js';
+
 @Module({
   imports: [
     PublishingModule,
+    CurriculumQueryModule,
     ConfigModule.forRoot({
       isGlobal: true,
       cache: true,
