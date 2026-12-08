@@ -15,7 +15,7 @@ describe('Curriculum permission constants', () => {
 
   it('uses the curriculum permission namespace', () => {
     for (const permission of Object.values(CURRICULUM_PERMISSION)) {
-      expect(permission).toMatch(/^curriculum:/);
+      expect(permission).toMatch(/^curriculum\./);
     }
   });
 

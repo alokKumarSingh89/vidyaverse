@@ -12,7 +12,7 @@ describe('requireAuthenticatedPrincipal', () => {
   const principal = {
     userId: randomUUID(),
     sessionId: randomUUID(),
-    permissions: ['curriculum:read'],
+    permissions: ['curriculum.read'],
   };
 
   it('returns a valid principal', () => {
@@ -44,7 +44,7 @@ describe('requireAuthenticatedPrincipal', () => {
     },
     {
       ...principal,
-      permissions: 'curriculum:publish',
+      permissions: 'curriculum.publish',
     },
     {
       ...principal,
@@ -77,7 +77,7 @@ describe('requireAuthenticatedPrincipal', () => {
     const request = {
       body: {
         actorUserId: principal.userId,
-        permissions: ['curriculum:publish'],
+        permissions: ['curriculum.publish'],
       },
     } as unknown as AuthenticatedRequest;
 
@@ -89,7 +89,7 @@ describe('requireAuthenticatedPrincipal', () => {
       headers: {
         'x-user-id': principal.userId,
         'x-session-id': principal.sessionId,
-        'x-permissions': 'curriculum:publish',
+        'x-permissions': 'curriculum.publish',
       },
     } as unknown as AuthenticatedRequest;
 

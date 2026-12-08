@@ -1,25 +1,25 @@
 export const CURRICULUM_PERMISSION = {
-  READ: 'curriculum:read',
+  READ: 'curriculum.read',
 
-  CREATE: 'curriculum:create',
+  CREATE: 'curriculum.create',
 
-  UPDATE: 'curriculum:update',
+  UPDATE: 'curriculum.update',
 
-  CLONE: 'curriculum:clone',
+  CLONE: 'curriculum.clone',
 
-  SUBMIT_FOR_REVIEW: 'curriculum:submit-for-review',
+  SUBMIT_FOR_REVIEW: 'curriculum.review.submit',
 
-  APPROVE: 'curriculum:approve',
+  APPROVE: 'curriculum.approve',
 
-  REQUEST_CHANGES: 'curriculum:request-changes',
+  REQUEST_CHANGES: 'curriculum.changes.request',
 
-  REOPEN_DRAFT: 'curriculum:reopen-draft',
+  REOPEN_DRAFT: 'curriculum.draft.reopen',
 
-  PUBLISH: 'curriculum:publish',
+  PUBLISH: 'curriculum.publish',
 
-  ARCHIVE: 'curriculum:archive',
+  ARCHIVE: 'curriculum.archive',
 
-  AUDIT_READ: 'curriculum:audit:read',
+  AUDIT_READ: 'curriculum.audit.read',
 } as const;
 
 export type CurriculumPermission =
