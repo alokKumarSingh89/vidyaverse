@@ -1,3 +1,4 @@
+import type { PrismaClient } from '../../src/generated/prisma/client.js';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -6,8 +7,6 @@ import {
   SessionStatus,
   UserStatus,
 } from '../../src/generated/prisma/enums.js';
-
-import type { PrismaService } from '../../src/modules/database/prisma.service.js';
 
 export interface RoleManagementTestUser {
   readonly userId: string;
@@ -18,7 +17,7 @@ export interface RoleManagementTestUser {
 }
 
 export async function createRoleManagementTestUser(
-  prisma: PrismaService,
+  prisma: PrismaClient,
 
   roleCode: RoleCode,
 ): Promise<RoleManagementTestUser> {
@@ -108,7 +107,7 @@ export async function createRoleManagementTestUser(
 }
 
 export async function hasTestUserRole(
-  prisma: PrismaService,
+  prisma: PrismaClient,
 
   userId: string,
 
@@ -128,7 +127,7 @@ export async function hasTestUserRole(
 }
 
 export async function grantTestRolePermissions(
-  prisma: PrismaService,
+  prisma: PrismaClient,
 
   roleCode: RoleCode,
 
