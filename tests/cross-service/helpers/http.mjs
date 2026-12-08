@@ -25,6 +25,8 @@ export async function request(baseUrl, path, { method = 'GET', token, body, head
   }
 
   return {
+    method,
+    path,
     status: response.status,
     headers: response.headers,
     data,
@@ -32,7 +34,16 @@ export async function request(baseUrl, path, { method = 'GET', token, body, head
 }
 
 export function expectStatus(response, expected) {
-  assert.equal(response.status, expected, `Expected HTTP ${expected}, received ${response.status}`);
+  const retryAfter = response.headers.get('retry-after');
+
+  const details = [
+    `${response.method} ${response.path}`,
+    `Expected HTTP ${expected}`,
+    `Received HTTP ${response.status}`,
+    ...(retryAfter ? [`Retry-After: ${retryAfter}`] : []),
+  ].join(' | ');
+
+  assert.equal(response.status, expected, details);
 
   return response.data;
 }

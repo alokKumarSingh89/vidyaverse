@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { resolve } from 'node:path';
@@ -47,8 +48,22 @@ export function loadTestEnvironment(service) {
   };
 
   if (service === 'identity') {
+    const redisUrl = new URL(env.REDIS_URL);
+
+    if (
+      redisUrl.protocol !== 'redis:' ||
+      !['localhost', '127.0.0.1', '[::1]'].includes(redisUrl.hostname) ||
+      redisUrl.pathname !== '/1' ||
+      redisUrl.search ||
+      redisUrl.hash
+    ) {
+      throw new Error('Unsafe Identity test Redis configuration');
+    }
+
     env.OUTBOX_WORKER_ENABLED = 'false';
     env.REGISTRATION_ENABLED = 'false';
+
+    env.RATE_LIMIT_NAMESPACE = `vidyaverse:identity:test:cross-service:${randomUUID()}`;
   }
 
   if (service === 'curriculum') {
