@@ -60,13 +60,18 @@ describe('Curriculum permission catalog', () => {
     }
   });
 
-  it('does not automatically grant curriculum permissions', () => {
+  it('grants only curriculum read to administrative roles', () => {
     for (const role of [...ROLE_CATALOG, ...IDENTITY_ROLE_CATALOG]) {
       const permissions: readonly string[] = role.permissions;
 
-      expect(permissions.some((code) => code.startsWith('curriculum.'))).toBe(
-        false,
-      );
+      const expected =
+        role.code === 'ADMIN' || role.code === 'SUPER_ADMIN'
+          ? ['curriculum.read']
+          : [];
+
+      expect(
+        permissions.filter((code) => code.startsWith('curriculum.')),
+      ).toEqual(expected);
     }
   });
 });
