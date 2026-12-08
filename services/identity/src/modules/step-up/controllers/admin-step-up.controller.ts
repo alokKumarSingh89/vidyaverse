@@ -1,3 +1,7 @@
+import { CreateRolePermissionChallengeDto } from '../dto/create-role-permission-challenge.dto.js';
+
+import { createRolePermissionDigest } from '../../authorization/utils/role-permission-digest.util.js';
+
 import {
   Body,
   Controller,
@@ -12,7 +16,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 
-import { RoleCode } from '../../../generated/prisma/enums.js';
+import { RoleCode, StepUpOperation } from '../../../generated/prisma/enums.js';
 
 import { CurrentUser } from '../../authentication/decorators/current-user.decorator.js';
 
@@ -104,6 +108,35 @@ export class AdminStepUpController {
       challengeId,
 
       otp: body.otp,
+    });
+  }
+
+  @Post('role-permission-challenges')
+  @HttpCode(HttpStatus.CREATED)
+  @Header('Cache-Control', 'no-store')
+  @Header('Pragma', 'no-cache')
+  @AdminRateLimit(ADMIN_RATE_LIMIT_POLICY.STEP_UP_CREATE)
+  async createRolePermissionChallenge(
+    @CurrentUser()
+    principal: AuthenticatedPrincipal,
+
+    @Body(validation)
+    body: CreateRolePermissionChallengeDto,
+  ) {
+    return this.challenges.create({
+      actor: {
+        userId: principal.userId,
+        sessionId: principal.sessionId,
+      },
+      targetUserId: principal.userId,
+      roleCode: body.roleCode,
+      operation: StepUpOperation.UPDATE_ROLE_PERMISSIONS,
+      password: body.password,
+      requestDigest: createRolePermissionDigest(
+        body.roleCode,
+        body.expectedPermissions,
+        body.permissions,
+      ),
     });
   }
 }

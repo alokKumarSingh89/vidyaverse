@@ -67,3 +67,52 @@ It does not expose a permission mutation endpoint.
 Step-up integration, transactional orchestration,
 seed reconciliation, database integration tests and
 Admin Web editing remain required.
+
+## Permission mutation API
+
+POST /api/v1/admin/step-up/role-permission-challenges
+
+Creates a password-verified OTP challenge bound to the
+target role and canonical permission request digest.
+
+POST /api/v1/admin/step-up/challenges/:challengeId/verify
+
+Reuses the existing OTP verification endpoint.
+
+PUT /api/v1/admin/roles/:roleCode/permissions
+
+Requires a single-use X-Step-Up-Authorization header.
+
+The request includes expectedPermissions and permissions.
+
+The mutation rechecks current administrator authorization,
+active session status and the expected permission snapshot.
+
+Permission assignments, authorization invalidation and
+audit records are written within one transaction.
+
+## Seed reconciliation
+
+Existing non-SUPER_ADMIN role assignments are preserved
+during authorization seed execution.
+
+Default permissions are assigned when a role is created.
+
+SUPER_ADMIN remains protected from runtime permission editing.
+
+## Compatibility
+
+Existing ASSIGN_ROLE and REVOKE_ROLE challenges remain
+supported.
+
+The legacy challenge creation endpoint explicitly rejects
+UPDATE_ROLE_PERMISSIONS.
+
+## Verification requirements
+
+Before production exposure, verify real PostgreSQL
+transactions, challenge replay rejection, OTP expiration,
+permission digest mismatch, concurrent mutations,
+session invalidation and seed persistence.
+
+Admin Web permission editing remains the next increment.

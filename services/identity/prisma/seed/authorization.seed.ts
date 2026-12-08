@@ -1,3 +1,7 @@
+import { acquireRoleManagementLock } from '../../src/modules/authorization/utils/authorization-lock.util.js';
+
+import { RoleCode } from '../../src/generated/prisma/enums.js';
+
 import type { PrismaClient } from '../../src/generated/prisma/client.js';
 
 import { IDENTITY_PERMISSION_CATALOG } from '../../src/modules/authorization/constants/permission-catalog.constants.js';
@@ -9,6 +13,8 @@ import type { IdentityPermission } from '../../src/modules/authorization/constan
 export async function seedAuthorization(prisma: PrismaClient): Promise<void> {
   await prisma.$transaction(
     async (transaction) => {
+      await acquireRoleManagementLock(transaction);
+
       const permissionIds = new Map<IdentityPermission, string>();
 
       for (const permission of IDENTITY_PERMISSION_CATALOG) {
@@ -36,6 +42,15 @@ export async function seedAuthorization(prisma: PrismaClient): Promise<void> {
       }
 
       for (const definition of IDENTITY_ROLE_CATALOG) {
+        const existingRole = await transaction.role.findUnique({
+          where: {
+            code: definition.code,
+          },
+          select: {
+            id: true,
+          },
+        });
+
         const role = await transaction.role.upsert({
           where: {
             code: definition.code,
@@ -55,6 +70,10 @@ export async function seedAuthorization(prisma: PrismaClient): Promise<void> {
             description: definition.description,
           },
         });
+
+        if (existingRole && definition.code !== RoleCode.SUPER_ADMIN) {
+          continue;
+        }
 
         for (const code of definition.permissions) {
           const permissionId = permissionIds.get(code);

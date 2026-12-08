@@ -382,6 +382,7 @@ model AccountLifecycleAuditEvent {
 enum StepUpOperation {
   ASSIGN_ROLE
   REVOKE_ROLE
+  UPDATE_ROLE_PERMISSIONS
 }
 
 enum StepUpChallengeStatus {
@@ -394,6 +395,7 @@ enum StepUpChallengeStatus {
 }
 
 model StepUpChallenge {
+  requestDigest          String?               @db.VarChar(64)
   id                     String                @id @default(uuid()) @db.Uuid
   actorUserId            String                @db.Uuid
   actorSessionId         String                @db.Uuid

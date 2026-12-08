@@ -14,6 +14,7 @@ export interface CreateStepUpChallengeInput {
   readonly roleCode: RoleCode;
   readonly operation: StepUpOperation;
   readonly password: string;
+  readonly requestDigest?: string;
 }
 
 export interface VerifyStepUpChallengeInput {
