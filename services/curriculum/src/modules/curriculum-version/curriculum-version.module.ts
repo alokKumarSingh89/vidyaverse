@@ -22,8 +22,13 @@ import { CurriculumHierarchyController } from './controllers/curriculum-hierarch
 
 import { ConceptPrerequisiteController } from './controllers/concept-prerequisite.controller.js';
 
+import { CurriculumAuthoringController } from './controllers/curriculum-authoring.controller.js';
+
+import { CurriculumAuthoringService } from './services/curriculum-authoring.service.js';
+
 @Module({
   controllers: [
+    CurriculumAuthoringController,
     CurriculumCloningController,
     CurriculumHierarchyController,
     ConceptPrerequisiteController,
@@ -32,6 +37,7 @@ import { ConceptPrerequisiteController } from './controllers/concept-prerequisit
   imports: [AuthorizationModule, DatabaseModule],
 
   providers: [
+    CurriculumAuthoringService,
     CurriculumLockRepository,
     CurriculumTransactionService,
     CurriculumHierarchyService,
@@ -41,6 +47,7 @@ import { ConceptPrerequisiteController } from './controllers/concept-prerequisit
   ],
 
   exports: [
+    CurriculumAuthoringService,
     CurriculumLockRepository,
     CurriculumTransactionService,
     CurriculumHierarchyService,

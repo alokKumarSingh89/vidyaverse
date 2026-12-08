@@ -17,12 +17,14 @@ export const environmentValidationSchema = Joi.object({
 
   JWT_ISSUER: Joi.string().trim().min(1).max(512).when('NODE_ENV', {
     is: 'production',
+    // oxlint-disable-next-line unicorn/no-thenable -- Joi conditional validation
     then: Joi.required(),
     otherwise: Joi.optional(),
   }),
 
   JWT_AUDIENCE: Joi.string().trim().min(1).max(128).when('NODE_ENV', {
     is: 'production',
+    // oxlint-disable-next-line unicorn/no-thenable -- Joi conditional validation
     then: Joi.required(),
     otherwise: Joi.optional(),
   }),
@@ -33,6 +35,7 @@ export const environmentValidationSchema = Joi.object({
     })
     .when('NODE_ENV', {
       is: 'production',
+      // oxlint-disable-next-line unicorn/no-thenable -- Joi conditional validation
       then: Joi.required(),
       otherwise: Joi.optional(),
     }),
