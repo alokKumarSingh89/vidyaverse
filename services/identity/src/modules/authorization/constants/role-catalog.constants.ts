@@ -58,6 +58,7 @@ export const IDENTITY_ROLE_CATALOG = [
     description: 'Platform administrator',
 
     permissions: [
+      IDENTITY_PERMISSION.CURRICULUM_READ,
       IDENTITY_PERMISSION.ROLE_READ,
 
       IDENTITY_PERMISSION.PERMISSION_READ,
@@ -112,6 +113,7 @@ export const IDENTITY_ROLE_CATALOG = [
     description: 'Privileged platform administration',
 
     permissions: [
+      IDENTITY_PERMISSION.CURRICULUM_READ,
       IDENTITY_PERMISSION.ROLE_READ,
 
       IDENTITY_PERMISSION.PERMISSION_READ,

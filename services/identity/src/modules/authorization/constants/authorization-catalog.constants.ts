@@ -210,6 +210,7 @@ export const ROLE_CATALOG = [
     description: 'Platform administrator',
 
     permissions: [
+      P.CURRICULUM_READ,
       P.PROFILE_READ_SELF,
 
       P.PROFILE_UPDATE_SELF,
@@ -274,6 +275,7 @@ export const ROLE_CATALOG = [
     description: 'Privileged platform administration',
 
     permissions: [
+      P.CURRICULUM_READ,
       P.PROFILE_READ_SELF,
 
       P.PROFILE_UPDATE_SELF,

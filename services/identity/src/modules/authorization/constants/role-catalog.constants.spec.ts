@@ -84,9 +84,10 @@ describe('Identity role catalog', () => {
   });
 
   it.each([RoleCode.ADMIN, RoleCode.SUPER_ADMIN])(
-    'grants catalog read permissions to %s',
+    'grants catalog and curriculum read permissions to %s',
     (code) => {
       expect(findRole(code).permissions).toEqual([
+        IDENTITY_PERMISSION.CURRICULUM_READ,
         IDENTITY_PERMISSION.ROLE_READ,
 
         IDENTITY_PERMISSION.PERMISSION_READ,
