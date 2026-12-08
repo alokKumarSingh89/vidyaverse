@@ -6,19 +6,23 @@ import { Test } from '@nestjs/testing';
 
 import request from 'supertest';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
 
 import { configureApplication } from '../src/config/app.configuration.js';
 
+import { PrismaService } from '../src/modules/database/prisma.service.js';
+
+import { assertTestDatabase } from './helpers/test-database.js';
+
 describe('Curriculum Service health E2E', () => {
   let app: INestApplication;
 
+  let prisma: PrismaService;
+
   beforeAll(async () => {
-    if (process.env.NODE_ENV !== 'test') {
-      throw new Error('Test environment required');
-    }
+    assertTestDatabase();
 
     const module = await Test.createTestingModule({
       imports: [AppModule],
@@ -29,13 +33,17 @@ describe('Curriculum Service health E2E', () => {
     configureApplication(app);
 
     await app.init();
+
+    prisma = app.get(PrismaService);
   });
 
   afterAll(async () => {
+    vi.restoreAllMocks();
+
     await app?.close();
   });
 
-  it('GET /api/v1/health/live returns 200', async () => {
+  it('returns successful liveness', async () => {
     const response = await request(app.getHttpServer()).get('/api/v1/health/live').expect(200);
 
     expect(response.body).toMatchObject({
@@ -70,12 +78,60 @@ describe('Curriculum Service health E2E', () => {
       .expect(200);
   });
 
-  it('does not grant CORS access to unknown origins', async () => {
+  it('rejects unknown CORS origins', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/health/live')
       .set('Origin', 'https://untrusted.example')
       .expect(200);
 
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('returns readiness using real PostgreSQL', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/health/ready')
+      .expect('Cache-Control', 'no-store')
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      status: 'ok',
+      service: 'curriculum',
+      checks: {
+        database: 'up',
+      },
+    });
+  });
+
+  it('returns sanitized 503 on readiness failure', async () => {
+    const spy = vi
+      .spyOn(prisma, 'ping')
+      .mockRejectedValueOnce(new Error('Sensitive database failure'));
+
+    try {
+      const response = await request(app.getHttpServer()).get('/api/v1/health/ready').expect(503);
+
+      expect(response.body).toMatchObject({
+        status: 'unavailable',
+        checks: {
+          database: 'down',
+        },
+      });
+
+      expect(JSON.stringify(response.body)).not.toContain('Sensitive database failure');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('preserves liveness during a simulated database failure', async () => {
+    const spy = vi.spyOn(prisma, 'ping').mockRejectedValue(new Error('Database unavailable'));
+
+    try {
+      await request(app.getHttpServer()).get('/api/v1/health/ready').expect(503);
+
+      await request(app.getHttpServer()).get('/api/v1/health/live').expect(200);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

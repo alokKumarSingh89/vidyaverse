@@ -1,0 +1,76 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AcademicAuthorityType {
+  SCHOOL_BOARD
+  UNIVERSITY
+  INSTITUTION
+  GOVERNMENT
+  INDEPENDENT
+}
+
+enum CatalogStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+model EducationSystem {
+  id          String        @id @default(uuid()) @db.Uuid
+  code        String        @unique @db.VarChar(50)
+  name        String        @db.VarChar(200)
+  countryCode String?       @map("country_code") @db.VarChar(2)
+  description String?       @db.Text
+  status      CatalogStatus @default(ACTIVE)
+
+  authorities AcademicAuthority[]
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([countryCode, status])
+  @@map("education_systems")
+}
+
+model AcademicAuthority {
+  id                String                @id @default(uuid()) @db.Uuid
+  educationSystemId String                @map("education_system_id") @db.Uuid
+  code              String                @db.VarChar(50)
+  name              String                @db.VarChar(200)
+  shortName         String?               @map("short_name") @db.VarChar(50)
+  type              AcademicAuthorityType
+  description       String?               @db.Text
+  website           String?               @db.VarChar(500)
+  status            CatalogStatus         @default(ACTIVE)
+
+  educationSystem EducationSystem @relation(fields: [educationSystemId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([educationSystemId, code])
+  @@index([educationSystemId, status])
+  @@index([type, status])
+  @@map("academic_authorities")
+}
+
+model EducationStage {
+  id          String        @id @default(uuid()) @db.Uuid
+  code        String        @unique @db.VarChar(50)
+  name        String        @db.VarChar(200)
+  description String?       @db.Text
+  sortOrder   Int           @map("sort_order")
+  status      CatalogStatus @default(ACTIVE)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, sortOrder])
+  @@map("education_stages")
+}

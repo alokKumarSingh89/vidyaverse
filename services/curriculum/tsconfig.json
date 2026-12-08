@@ -22,6 +22,13 @@
     "incremental": true,
     "outDir": "./dist"
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "vitest*.config.ts"],
+  "include": [
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "vitest*.config.ts",
+    "prisma/**/*.ts",
+    "scripts/**/*.ts",
+    "prisma.config.ts"
+  ],
   "exclude": ["node_modules", "dist"]
 }

@@ -4,6 +4,8 @@ import { ConfigModule } from '@nestjs/config';
 
 import { environmentValidationSchema } from './config/environment.validation.js';
 
+import { DatabaseModule } from './modules/database/database.module.js';
+
 import { HealthModule } from './modules/health/health.module.js';
 
 @Module({
@@ -14,17 +16,13 @@ import { HealthModule } from './modules/health/health.module.js';
 
       envFilePath: process.env.NODE_ENV === 'test' ? '.env.test' : '.env',
 
-      validate: (configuration: Record<string, unknown>) => {
-        const { error, value } = environmentValidationSchema.validate(configuration);
-
-        if (error) {
-          throw new Error(`Environment validation failed: ${error.message}`);
-        }
-
-        return value;
-      },
+      validationSchema: environmentValidationSchema.prefs({
+        allowUnknown: true,
+        abortEarly: false,
+      }),
     }),
 
+    DatabaseModule,
     HealthModule,
   ],
 })
