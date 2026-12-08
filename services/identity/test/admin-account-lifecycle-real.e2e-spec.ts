@@ -1,0 +1,1009 @@
+import { randomUUID } from 'node:crypto';
+
+import type { INestApplication } from '@nestjs/common';
+
+import { Test } from '@nestjs/testing';
+
+import request from 'supertest';
+
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+import { AppModule } from '../src/app.module.js';
+
+import { configureApplication } from '../src/config/app.configuration.js';
+
+import {
+  AccountLifecycleAction,
+  ClientType,
+  RoleCode,
+  SessionStatus,
+  SessionRevocationReason,
+  UserStatus,
+} from '../src/generated/prisma/enums.js';
+
+import { PrismaService } from '../src/modules/database/prisma.service.js';
+
+import { SessionService } from '../src/modules/session/services/session.service.js';
+
+import { AccessTokenService } from '../src/modules/token/services/access-token.service.js';
+
+import { AccountLifecycleAuditService } from '../src/modules/user-administration/services/account-lifecycle-audit.service.js';
+
+import { IDENTITY_PERMISSION } from '../src/modules/authorization/constants/permission.constants.js';
+
+import { seedAuthorization } from '../prisma/seed/authorization.seed.js';
+
+import {
+  createAuthenticatedTestUser,
+  type AuthenticatedTestUser,
+} from './helpers/admin-auth-test-fixture.js';
+
+import {
+  assertUserAdministrationTestEnvironment,
+  enableTestUserAdministrationPermissions,
+} from './helpers/user-administration-permission-test-fixture.js';
+
+describe('Real administrative account lifecycle E2E', () => {
+  let app: INestApplication;
+
+  let prisma: PrismaService;
+
+  let sessions: SessionService;
+
+  let tokens: AccessTokenService;
+
+  let audit: AccountLifecycleAuditService;
+
+  let restorePermissions: (() => Promise<void>) | undefined;
+
+  const createdUserIds = new Set<string>();
+
+  const baseUrl = '/api/v1/admin/users';
+
+  const auditEndpoint = '/api/v1/admin/account-lifecycle-audit';
+
+  const authorizationEndpoint = '/api/v1/users/me/authorization';
+
+  const reason = 'Administrative account security investigation';
+
+  function assertEnvironment(): void {
+    assertUserAdministrationTestEnvironment();
+
+    if (
+      !process.env.REDIS_URL ||
+      process.env.OUTBOX_WORKER_ENABLED !== 'false'
+    ) {
+      throw new Error('Isolated E2E configuration required');
+    }
+
+    const redis = new URL(process.env.REDIS_URL);
+
+    if (
+      redis.protocol !== 'redis:' ||
+      !['localhost', '127.0.0.1', '[::1]'].includes(redis.hostname) ||
+      redis.pathname !== '/1' ||
+      redis.search ||
+      redis.hash
+    ) {
+      throw new Error('Unsafe Redis configuration');
+    }
+  }
+
+  async function createUser(
+    ...roles: RoleCode[]
+  ): Promise<AuthenticatedTestUser> {
+    const user = await createAuthenticatedTestUser(
+      prisma,
+      sessions,
+      tokens,
+      roles,
+    );
+
+    createdUserIds.add(user.userId);
+
+    return user;
+  }
+
+  function authorization(user: AuthenticatedTestUser): string {
+    return `Bearer ${user.accessToken}`;
+  }
+
+  function suspend(
+    actor: AuthenticatedTestUser,
+    targetUserId: string,
+    suspensionReason = reason,
+  ) {
+    return request(app.getHttpServer())
+      .post(`${baseUrl}/${targetUserId}/suspend`)
+      .set('Authorization', authorization(actor))
+      .send({ reason: suspensionReason });
+  }
+
+  function reactivate(
+    actor: AuthenticatedTestUser,
+    targetUserId: string,
+    reactivationReason = reason,
+  ) {
+    return request(app.getHttpServer())
+      .post(`${baseUrl}/${targetUserId}/reactivate`)
+      .set('Authorization', authorization(actor))
+      .send({ reason: reactivationReason });
+  }
+
+  function readAccount(userId: string) {
+    return prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+  }
+
+  function readSession(sessionId: string) {
+    return prisma.session.findUniqueOrThrow({
+      where: { id: sessionId },
+    });
+  }
+
+  function readAudit(actorUserId: string, targetUserId: string) {
+    return prisma.accountLifecycleAuditEvent.findMany({
+      where: {
+        actorUserId,
+        targetUserId,
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  async function cleanupUsers(): Promise<void> {
+    const ids = [...createdUserIds];
+
+    if (!prisma || ids.length === 0) {
+      return;
+    }
+
+    await prisma.$transaction([
+      prisma.accountLifecycleAuditEvent.deleteMany({
+        where: {
+          OR: [{ actorUserId: { in: ids } }, { targetUserId: { in: ids } }],
+        },
+      }),
+
+      prisma.securityAuditEvent.deleteMany({
+        where: {
+          OR: [{ actorUserId: { in: ids } }, { targetUserId: { in: ids } }],
+        },
+      }),
+
+      prisma.user.deleteMany({
+        where: {
+          id: { in: ids },
+        },
+      }),
+    ]);
+
+    createdUserIds.clear();
+  }
+
+  beforeAll(async () => {
+    assertEnvironment();
+
+    const module = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = module.createNestApplication();
+
+    configureApplication(app);
+
+    await app.init();
+
+    prisma = app.get(PrismaService);
+
+    sessions = app.get(SessionService);
+
+    tokens = app.get(AccessTokenService);
+
+    audit = app.get(AccountLifecycleAuditService);
+
+    await seedAuthorization(prisma);
+
+    restorePermissions = await enableTestUserAdministrationPermissions(prisma);
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+
+    await cleanupUsers();
+  });
+
+  afterAll(async () => {
+    try {
+      await cleanupUsers();
+    } finally {
+      try {
+        await restorePermissions?.();
+      } finally {
+        await app?.close();
+      }
+    }
+  });
+
+  describe('Authentication and authorization', () => {
+    it('rejects unauthenticated suspension', async () => {
+      await request(app.getHttpServer())
+        .post(`${baseUrl}/${randomUUID()}/suspend`)
+        .send({ reason })
+        .expect(401);
+    });
+
+    it('rejects invalid JWT', async () => {
+      await request(app.getHttpServer())
+        .post(`${baseUrl}/${randomUUID()}/suspend`)
+        .set('Authorization', 'Bearer invalid-token')
+        .send({ reason })
+        .expect(401);
+    });
+
+    it('rejects ordinary users', async () => {
+      const student = await createUser(RoleCode.STUDENT);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      await suspend(student, target.userId).expect(403);
+
+      expect((await readAccount(target.userId)).status).toBe(UserStatus.ACTIVE);
+    });
+
+    it('rejects administrative self-suspension', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      await suspend(admin, admin.userId).expect(403);
+
+      expect((await readAccount(admin.userId)).status).toBe(UserStatus.ACTIVE);
+    });
+
+    it.each([RoleCode.ADMIN, RoleCode.SUPER_ADMIN])(
+      'prevents ADMIN from suspending %s',
+      async (role) => {
+        const admin = await createUser(RoleCode.ADMIN);
+
+        const target = await createUser(role);
+
+        await suspend(admin, target.userId).expect(403);
+
+        expect((await readAccount(target.userId)).status).toBe(
+          UserStatus.ACTIVE,
+        );
+
+        expect(await readAudit(admin.userId, target.userId)).toHaveLength(0);
+      },
+    );
+
+    it('returns 404 for unknown accounts', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      await suspend(admin, randomUUID()).expect(404);
+    });
+
+    it('rejects an invalid target identifier', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      await suspend(admin, 'invalid').expect(400);
+    });
+  });
+
+  describe('Account suspension', () => {
+    it('persists suspension and invalidates the target JWT', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      await request(app.getHttpServer())
+        .get(authorizationEndpoint)
+        .set('Authorization', authorization(target))
+        .expect(200);
+
+      const response = await suspend(admin, target.userId).expect(200);
+
+      expect(response.body).toMatchObject({
+        success: true,
+        userId: target.userId,
+        previousStatus: UserStatus.ACTIVE,
+        status: UserStatus.SUSPENDED,
+        changed: true,
+        revokedSessions: 1,
+      });
+
+      expect((await readAccount(target.userId)).status).toBe(
+        UserStatus.SUSPENDED,
+      );
+
+      expect(await readSession(target.sessionId)).toMatchObject({
+        status: SessionStatus.REVOKED,
+        revocationReason: SessionRevocationReason.ACCOUNT_SUSPENDED,
+      });
+
+      await request(app.getHttpServer())
+        .get(authorizationEndpoint)
+        .set('Authorization', authorization(target))
+        .expect(401);
+    });
+
+    it('revokes multiple target sessions', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      const second = await sessions.createSession({
+        userId: target.userId,
+        clientId: randomUUID(),
+        clientType: ClientType.WEB,
+      });
+
+      const secondToken = await tokens.issue({
+        userId: target.userId,
+        sessionId: second.session.id,
+      });
+
+      const response = await suspend(admin, target.userId).expect(200);
+
+      expect(response.body.revokedSessions).toBe(2);
+
+      expect((await readSession(target.sessionId)).status).toBe(
+        SessionStatus.REVOKED,
+      );
+
+      expect((await readSession(second.session.id)).status).toBe(
+        SessionStatus.REVOKED,
+      );
+
+      await request(app.getHttpServer())
+        .get(authorizationEndpoint)
+        .set('Authorization', `Bearer ${secondToken.accessToken}`)
+        .expect(401);
+    });
+
+    it('preserves unrelated accounts and sessions', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      const unrelated = await createUser(RoleCode.STUDENT);
+
+      await suspend(admin, target.userId).expect(200);
+
+      for (const user of [admin, unrelated]) {
+        expect((await readAccount(user.userId)).status).toBe(UserStatus.ACTIVE);
+
+        expect((await readSession(user.sessionId)).status).toBe(
+          SessionStatus.ACTIVE,
+        );
+
+        await request(app.getHttpServer())
+          .get(authorizationEndpoint)
+          .set('Authorization', authorization(user))
+          .expect(200);
+      }
+    });
+
+    it('persists the suspension audit event', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      await suspend(admin, target.userId).expect(200);
+
+      const events = await readAudit(admin.userId, target.userId);
+
+      expect(events).toHaveLength(1);
+
+      expect(events[0]).toMatchObject({
+        action: AccountLifecycleAction.ACCOUNT_SUSPENDED,
+        actorUserId: admin.userId,
+        actorSessionId: admin.sessionId,
+        targetUserId: target.userId,
+        previousStatus: UserStatus.ACTIVE,
+        resultingStatus: UserStatus.SUSPENDED,
+        reason,
+        changed: true,
+        revokedSessions: 1,
+      });
+    });
+
+    it('supports idempotent suspension', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      await suspend(admin, target.userId).expect(200);
+
+      const firstSession = await readSession(target.sessionId);
+
+      const response = await suspend(admin, target.userId).expect(200);
+
+      expect(response.body).toMatchObject({
+        previousStatus: UserStatus.SUSPENDED,
+        status: UserStatus.SUSPENDED,
+        changed: false,
+        revokedSessions: 0,
+      });
+
+      const secondSession = await readSession(target.sessionId);
+
+      expect(secondSession.revokedAt).toEqual(firstSession.revokedAt);
+
+      const events = await readAudit(admin.userId, target.userId);
+
+      expect(events).toHaveLength(2);
+
+      expect(events.filter((event) => event.changed)).toHaveLength(1);
+    });
+
+    it.each([
+      {},
+      { reason: '' },
+      { reason: 'short' },
+      { reason: ' '.repeat(20) },
+      { reason: 'a'.repeat(501) },
+      { reason: null },
+      { reason: 12345 },
+      { reason: ['invalid'] },
+      {
+        reason,
+        status: UserStatus.ACTIVE,
+      },
+    ])('rejects invalid suspension body %j', async (body) => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      await request(app.getHttpServer())
+        .post(`${baseUrl}/${target.userId}/suspend`)
+        .set('Authorization', authorization(admin))
+        .send(body)
+        .expect(400);
+
+      expect((await readAccount(target.userId)).status).toBe(UserStatus.ACTIVE);
+    });
+  });
+
+  describe('Account reactivation', () => {
+    it('reactivates without restoring old sessions', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      await suspend(admin, target.userId).expect(200);
+
+      const response = await reactivate(admin, target.userId).expect(200);
+
+      expect(response.body).toMatchObject({
+        success: true,
+        userId: target.userId,
+        previousStatus: UserStatus.SUSPENDED,
+        status: UserStatus.ACTIVE,
+        changed: true,
+        revokedSessions: 0,
+      });
+
+      expect((await readAccount(target.userId)).status).toBe(UserStatus.ACTIVE);
+
+      expect((await readSession(target.sessionId)).status).toBe(
+        SessionStatus.REVOKED,
+      );
+
+      await request(app.getHttpServer())
+        .get(authorizationEndpoint)
+        .set('Authorization', authorization(target))
+        .expect(401);
+    });
+
+    it('allows a newly created session after reactivation', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      await suspend(admin, target.userId).expect(200);
+
+      await reactivate(admin, target.userId).expect(200);
+
+      const { session } = await sessions.createSession({
+        userId: target.userId,
+        clientId: randomUUID(),
+        clientType: ClientType.WEB,
+      });
+
+      const token = await tokens.issue({
+        userId: target.userId,
+        sessionId: session.id,
+      });
+
+      await request(app.getHttpServer())
+        .get(authorizationEndpoint)
+        .set('Authorization', `Bearer ${token.accessToken}`)
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .get(authorizationEndpoint)
+        .set('Authorization', authorization(target))
+        .expect(401);
+    });
+
+    it('records the reactivation audit event', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      await suspend(admin, target.userId).expect(200);
+
+      await reactivate(admin, target.userId).expect(200);
+
+      const events = await readAudit(admin.userId, target.userId);
+
+      expect(events).toHaveLength(2);
+
+      expect(
+        events.find(
+          (event) =>
+            event.action === AccountLifecycleAction.ACCOUNT_REACTIVATED,
+        ),
+      ).toMatchObject({
+        previousStatus: UserStatus.SUSPENDED,
+        resultingStatus: UserStatus.ACTIVE,
+        changed: true,
+        revokedSessions: 0,
+      });
+    });
+
+    it('supports repeated reactivation', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      await suspend(admin, target.userId).expect(200);
+
+      await reactivate(admin, target.userId).expect(200);
+
+      const response = await reactivate(admin, target.userId).expect(200);
+
+      expect(response.body).toMatchObject({
+        previousStatus: UserStatus.ACTIVE,
+        status: UserStatus.ACTIVE,
+        changed: false,
+        revokedSessions: 0,
+      });
+    });
+
+    it('rejects ADMIN reactivation of privileged accounts', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const superAdmin = await createUser(RoleCode.SUPER_ADMIN);
+
+      const target = await createUser(RoleCode.ADMIN);
+
+      await suspend(superAdmin, target.userId).expect(200);
+
+      await reactivate(admin, target.userId).expect(403);
+
+      expect((await readAccount(target.userId)).status).toBe(
+        UserStatus.SUSPENDED,
+      );
+    });
+  });
+
+  describe('Transaction rollback', () => {
+    it('rolls back suspension when audit writing fails', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      const spy = vi
+        .spyOn(audit, 'recordSuspension')
+        .mockRejectedValueOnce(new Error('Forced audit failure'));
+
+      try {
+        await suspend(admin, target.userId).expect(503);
+
+        expect((await readAccount(target.userId)).status).toBe(
+          UserStatus.ACTIVE,
+        );
+
+        expect((await readSession(target.sessionId)).status).toBe(
+          SessionStatus.ACTIVE,
+        );
+
+        expect(await readAudit(admin.userId, target.userId)).toHaveLength(0);
+
+        await request(app.getHttpServer())
+          .get(authorizationEndpoint)
+          .set('Authorization', authorization(target))
+          .expect(200);
+      } finally {
+        spy.mockRestore();
+      }
+
+      await suspend(admin, target.userId).expect(200);
+    });
+
+    it('rolls back after successful audit insertion', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      const original = audit.recordSuspension.bind(audit);
+
+      vi.spyOn(audit, 'recordSuspension').mockImplementationOnce(
+        async (...args) => {
+          await original(...args);
+
+          throw new Error('Forced post-insert failure');
+        },
+      );
+
+      await suspend(admin, target.userId).expect(503);
+
+      expect((await readAccount(target.userId)).status).toBe(UserStatus.ACTIVE);
+
+      expect((await readSession(target.sessionId)).status).toBe(
+        SessionStatus.ACTIVE,
+      );
+
+      expect(await readAudit(admin.userId, target.userId)).toHaveLength(0);
+    });
+
+    it('rolls back reactivation when audit writing fails', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      await suspend(admin, target.userId).expect(200);
+
+      vi.spyOn(audit, 'recordReactivation').mockRejectedValueOnce(
+        new Error('Forced reactivation audit failure'),
+      );
+
+      await reactivate(admin, target.userId).expect(503);
+
+      expect((await readAccount(target.userId)).status).toBe(
+        UserStatus.SUSPENDED,
+      );
+
+      expect((await readSession(target.sessionId)).status).toBe(
+        SessionStatus.REVOKED,
+      );
+
+      const events = await readAudit(admin.userId, target.userId);
+
+      expect(events).toHaveLength(1);
+
+      expect(events[0]?.action).toBe(AccountLifecycleAction.ACCOUNT_SUSPENDED);
+    });
+  });
+
+  describe('Concurrent administrative operations', () => {
+    it('serializes duplicate suspension requests', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      const results = await Promise.all([
+        suspend(admin, target.userId),
+        suspend(admin, target.userId),
+      ]);
+
+      expect(results.map((item) => item.status)).toEqual([200, 200]);
+
+      expect(results.filter((item) => item.body.changed === true)).toHaveLength(
+        1,
+      );
+
+      expect(
+        results.reduce((sum, item) => sum + item.body.revokedSessions, 0),
+      ).toBe(1);
+
+      expect((await readAccount(target.userId)).status).toBe(
+        UserStatus.SUSPENDED,
+      );
+
+      expect(await readAudit(admin.userId, target.userId)).toHaveLength(2);
+    });
+
+    it('serializes duplicate reactivation requests', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      await suspend(admin, target.userId).expect(200);
+
+      const results = await Promise.all([
+        reactivate(admin, target.userId),
+        reactivate(admin, target.userId),
+      ]);
+
+      expect(results.map((item) => item.status)).toEqual([200, 200]);
+
+      expect(results.filter((item) => item.body.changed === true)).toHaveLength(
+        1,
+      );
+
+      expect((await readAccount(target.userId)).status).toBe(UserStatus.ACTIVE);
+
+      expect((await readSession(target.sessionId)).status).toBe(
+        SessionStatus.REVOKED,
+      );
+    });
+
+    it('preserves one active actor during competing privileged suspensions', async () => {
+      const first = await createUser(RoleCode.SUPER_ADMIN);
+
+      const second = await createUser(RoleCode.SUPER_ADMIN);
+
+      const results = await Promise.all([
+        suspend(first, second.userId),
+        suspend(second, first.userId),
+      ]);
+
+      expect(results.map((item) => item.status).sort()).toEqual([200, 401]);
+
+      const accounts = await Promise.all([
+        readAccount(first.userId),
+        readAccount(second.userId),
+      ]);
+
+      expect(
+        accounts.filter((account) => account.status === UserStatus.ACTIVE),
+      ).toHaveLength(1);
+
+      expect(
+        accounts.filter((account) => account.status === UserStatus.SUSPENDED),
+      ).toHaveLength(1);
+    });
+  });
+
+  describe('Immediate permission revocation', () => {
+    it('rejects existing JWT after USER_SUSPEND permission removal', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      const role = await prisma.role.findUniqueOrThrow({
+        where: { code: RoleCode.ADMIN },
+      });
+
+      const permission = await prisma.permission.findUniqueOrThrow({
+        where: {
+          code: IDENTITY_PERMISSION.USER_SUSPEND,
+        },
+      });
+
+      const key = {
+        roleId: role.id,
+        permissionId: permission.id,
+      };
+
+      await prisma.rolePermission.delete({
+        where: {
+          roleId_permissionId: key,
+        },
+      });
+
+      try {
+        await suspend(admin, target.userId).expect(403);
+
+        expect((await readAccount(target.userId)).status).toBe(
+          UserStatus.ACTIVE,
+        );
+      } finally {
+        await prisma.rolePermission.upsert({
+          where: {
+            roleId_permissionId: key,
+          },
+          create: key,
+          update: {},
+        });
+      }
+    });
+  });
+
+  describe('Administrative user details', () => {
+    it('returns suspended account details', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      await suspend(admin, target.userId).expect(200);
+
+      const response = await request(app.getHttpServer())
+        .get(`${baseUrl}/${target.userId}`)
+        .set('Authorization', authorization(admin))
+        .expect('Cache-Control', 'no-store')
+        .expect(200);
+
+      expect(response.body).toMatchObject({
+        id: target.userId,
+        status: UserStatus.SUSPENDED,
+        sessions: {
+          active: 0,
+          revoked: 1,
+        },
+      });
+
+      expect(response.body).not.toHaveProperty('credential');
+      expect(response.body).not.toHaveProperty('passwordHash');
+    });
+
+    it('hides privileged accounts from ADMIN', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.SUPER_ADMIN);
+
+      await request(app.getHttpServer())
+        .get(`${baseUrl}/${target.userId}`)
+        .set('Authorization', authorization(admin))
+        .expect(404);
+    });
+
+    it('filters user listing by suspended status', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      const account = await readAccount(target.userId);
+
+      await suspend(admin, target.userId).expect(200);
+
+      const response = await request(app.getHttpServer())
+        .get(baseUrl)
+        .query({
+          search: account.email!,
+          status: UserStatus.SUSPENDED,
+        })
+        .set('Authorization', authorization(admin))
+        .expect(200);
+
+      expect(response.body.items).toHaveLength(1);
+
+      expect(response.body.items[0]).toMatchObject({
+        id: target.userId,
+        status: UserStatus.SUSPENDED,
+      });
+    });
+  });
+
+  describe('Lifecycle audit API', () => {
+    it('rejects unauthenticated access', async () => {
+      await request(app.getHttpServer()).get(auditEndpoint).expect(401);
+    });
+
+    it('rejects ADMIN audit access', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      await request(app.getHttpServer())
+        .get(auditEndpoint)
+        .set('Authorization', authorization(admin))
+        .expect(403);
+    });
+
+    it('returns persisted lifecycle events for SUPER_ADMIN', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const superAdmin = await createUser(RoleCode.SUPER_ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      await suspend(admin, target.userId).expect(200);
+
+      await reactivate(admin, target.userId).expect(200);
+
+      const response = await request(app.getHttpServer())
+        .get(auditEndpoint)
+        .query({
+          targetUserId: target.userId,
+          action: AccountLifecycleAction.ACCOUNT_SUSPENDED,
+        })
+        .set('Authorization', authorization(superAdmin))
+        .expect('Cache-Control', 'no-store')
+        .expect(200);
+
+      expect(response.body.items).toHaveLength(1);
+
+      expect(response.body.items[0]).toMatchObject({
+        actorUserId: admin.userId,
+        actorSessionId: admin.sessionId,
+        targetUserId: target.userId,
+        action: AccountLifecycleAction.ACCOUNT_SUSPENDED,
+        changed: true,
+        reason,
+      });
+    });
+
+    it('supports offset pagination', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const superAdmin = await createUser(RoleCode.SUPER_ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      await suspend(admin, target.userId).expect(200);
+
+      await reactivate(admin, target.userId).expect(200);
+
+      const first = await request(app.getHttpServer())
+        .get(auditEndpoint)
+        .query({
+          targetUserId: target.userId,
+          limit: 1,
+          offset: 0,
+        })
+        .set('Authorization', authorization(superAdmin))
+        .expect(200);
+
+      const second = await request(app.getHttpServer())
+        .get(auditEndpoint)
+        .query({
+          targetUserId: target.userId,
+          limit: 1,
+          offset: 1,
+        })
+        .set('Authorization', authorization(superAdmin))
+        .expect(200);
+
+      expect(first.body.items).toHaveLength(1);
+
+      expect(first.body.pagination.hasMore).toBe(true);
+
+      expect(second.body.items).toHaveLength(1);
+
+      expect(second.body.pagination.hasMore).toBe(false);
+
+      expect(first.body.items[0].id).not.toBe(second.body.items[0].id);
+    });
+
+    it.each([
+      { limit: 0 },
+      { limit: 101 },
+      { offset: -1 },
+      { offset: 10001 },
+      { action: 'INVALID' },
+      { targetUserId: 'invalid' },
+      { actorUserId: 'invalid' },
+      { targetSessionId: 'invalid' },
+      { from: 'invalid' },
+      { unexpected: 'value' },
+    ])('rejects invalid audit query %j', async (query) => {
+      const superAdmin = await createUser(RoleCode.SUPER_ADMIN);
+
+      await request(app.getHttpServer())
+        .get(auditEndpoint)
+        .query(query)
+        .set('Authorization', authorization(superAdmin))
+        .expect(400);
+    });
+  });
+
+  describe('Real Redis rate limiting', () => {
+    it('enforces the suspension mutation quota', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const target = await createUser(RoleCode.STUDENT);
+
+      for (let index = 0; index < 5; index++) {
+        await suspend(admin, target.userId).expect(200);
+      }
+
+      const response = await suspend(admin, target.userId).expect(429);
+
+      expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+
+      expect(response.headers['x-ratelimit-remaining']).toBe('0');
+
+      expect(await readAudit(admin.userId, target.userId)).toHaveLength(5);
+    });
+  });
+});

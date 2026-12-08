@@ -350,3 +350,30 @@ model SuperAdminBootstrapState {
 
   @@map("super_admin_bootstrap_state")
 }
+
+enum AccountLifecycleAction {
+  ACCOUNT_SUSPENDED
+  ACCOUNT_REACTIVATED
+  SESSIONS_REVOKED
+}
+
+model AccountLifecycleAuditEvent {
+  targetSessionId String?                @map("target_session_id") @db.Uuid
+  id              String                 @id @default(uuid()) @db.Uuid
+  action          AccountLifecycleAction
+  actorUserId     String                 @map("actor_user_id") @db.Uuid
+  actorSessionId  String                 @map("actor_session_id") @db.Uuid
+  targetUserId    String                 @map("target_user_id") @db.Uuid
+  previousStatus  UserStatus             @map("previous_status")
+  resultingStatus UserStatus             @map("resulting_status")
+  reason          String                 @db.VarChar(500)
+  changed         Boolean
+  revokedSessions Int                    @default(0) @map("revoked_sessions")
+  createdAt       DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([actorUserId, createdAt])
+  @@index([targetUserId, createdAt])
+  @@index([action, createdAt])
+  @@index([createdAt, id])
+  @@map("account_lifecycle_audit_events")
+}

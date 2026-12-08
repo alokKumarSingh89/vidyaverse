@@ -65,6 +65,8 @@ import { AdminRateLimitGuard } from './guards/admin-rate-limit.guard.js';
     AuthorizationGuard,
 
     RoleManagementService,
+    RoleManagementRepository,
+    AdminRateLimitGuard,
   ],
 })
 export class AuthorizationModule {}

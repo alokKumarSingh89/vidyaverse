@@ -41,7 +41,8 @@
     "maintenance:password-reset:dev": "nest start --entryFile password-reset-maintenance",
     "maintenance:password-reset:run": "node dist/password-reset-maintenance.js",
     "admin:provision": "tsx src/cli/provision-super-admin.ts",
-    "admin:permissions": "tsx scripts/admin-permissions.ts"
+    "admin:permissions": "tsx scripts/admin-permissions.ts",
+    "admin:user-permissions": "tsx scripts/user-administration-permissions.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
