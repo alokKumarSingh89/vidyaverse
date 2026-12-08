@@ -1,3 +1,8 @@
+import {
+  ADMIN_PERMISSION,
+  hasPermission,
+} from '@/lib/auth/permissions';
+
 import Link from 'next/link';
 
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
@@ -86,7 +91,21 @@ export default async function CurriculaPage({
           </form>
         </div>
 
-        <CurriculumTable items={result.items} />
+              {hasPermission(
+        session.principal.permissions,
+        ADMIN_PERMISSION.CURRICULUM_CREATE,
+      ) && (
+        <div className="flex justify-end">
+          <Link
+            href="/curricula/new"
+            className="admin-button"
+          >
+            Create curriculum
+          </Link>
+        </div>
+      )}
+
+      <CurriculumTable items={result.items} />
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line p-6">
           <p className="text-sm text-muted">
