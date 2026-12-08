@@ -13,3 +13,4 @@ uv.lock
 *.tfstate.*
 # Next.js generated TypeScript declarations
 **/next-env.d.ts
+turbo.json
