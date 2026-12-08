@@ -120,4 +120,111 @@ describe('Curriculum authoring - PostgreSQL', () => {
       }),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it('persists a draft version with the authenticated creator', async () => {
+    const fixture =
+      await createAuthoringFixture(prisma);
+
+    const stored =
+      await prisma.curriculumVersion.findUniqueOrThrow({
+        where: {
+          id: fixture.version.id,
+        },
+      });
+
+    expect(stored).toMatchObject({
+      curriculumId: fixture.curriculum.id,
+      version: 1,
+      status: CurriculumStatus.DRAFT,
+      createdByUserId: fixture.actorUserId,
+      publishedAt: null,
+      publishedByUserId: null,
+    });
+  });
+
+  it('allocates successive version numbers', async () => {
+    const fixture =
+      await createAuthoringFixture(prisma);
+
+    const second =
+      await fixture.authoring.createVersion(
+        fixture.curriculum.id,
+        { title: 'Version 2' },
+        fixture.actorUserId,
+      );
+
+    const third =
+      await fixture.authoring.createVersion(
+        fixture.curriculum.id,
+        { title: 'Version 3' },
+        fixture.actorUserId,
+      );
+
+    expect(second.version).toBe(2);
+
+    expect(third.version).toBe(3);
+  });
+
+  it('allocates unique versions under concurrent requests', async () => {
+    const fixture =
+      await createAuthoringFixture(prisma);
+
+    const results = await Promise.all(
+      Array.from(
+        { length: 4 },
+        (_, index) =>
+          fixture.authoring.createVersion(
+            fixture.curriculum.id,
+            {
+              title: `Concurrent version ${index + 1}`,
+            },
+            fixture.actorUserId,
+          ),
+      ),
+    );
+
+    const numbers = results
+      .map((result) => result.version)
+      .sort((a, b) => a - b);
+
+    expect(numbers).toEqual([2, 3, 4, 5]);
+
+    expect(
+      new Set(results.map((result) => result.id)).size,
+    ).toBe(4);
+
+    const stored =
+      await prisma.curriculumVersion.findMany({
+        where: {
+          curriculumId: fixture.curriculum.id,
+        },
+        orderBy: {
+          version: 'asc',
+        },
+      });
+
+    expect(
+      stored.map((version) => version.version),
+    ).toEqual([1, 2, 3, 4, 5]);
+
+    expect(
+      stored.every(
+        (version) =>
+          version.status === CurriculumStatus.DRAFT,
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects version creation for an unknown curriculum', async () => {
+    const { authoring } =
+      createAuthoringService(prisma);
+
+    await expect(
+      authoring.createVersion(
+        randomUUID(),
+        { title: 'Unknown Curriculum' },
+        randomUUID(),
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
 });
