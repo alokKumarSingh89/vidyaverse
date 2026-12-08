@@ -189,4 +189,30 @@ export class CurriculumAuthoringService {
       }
     });
   }
+
+  async createObjective(versionId: string, conceptId: string, input: CreateLearningObjectiveDto) {
+    return this.transactions.executeDraft(versionId, async (tx) => {
+      try {
+        const concept = await tx.learningConcept.findFirst({
+          where: {
+            id: conceptId,
+            curriculumVersionId: versionId,
+          },
+        });
+
+        if (!concept) {
+          throw new NotFoundException('Learning concept not found');
+        }
+
+        return await tx.learningObjective.create({
+          data: {
+            ...input,
+            learningConceptId: conceptId,
+          },
+        });
+      } catch (error) {
+        throwAuthoringError(error);
+      }
+    });
+  }
 }
