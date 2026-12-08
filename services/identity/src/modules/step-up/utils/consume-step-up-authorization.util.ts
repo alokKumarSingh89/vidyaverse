@@ -5,7 +5,7 @@ import type { Prisma } from '../../../generated/prisma/client.js';
 import {
   StepUpChallengeStatus,
   type RoleCode,
-  type StepUpOperation,
+  StepUpOperation,
 } from '../../../generated/prisma/enums.js';
 
 import { STEP_UP_ERROR } from '../constants/step-up.constants.js';
@@ -22,6 +22,7 @@ export interface ConsumeStepUpAuthorizationInput {
   readonly roleCode: RoleCode;
   readonly operation: StepUpOperation;
   readonly authorization: string;
+  readonly requestDigest?: string;
 }
 
 function invalidAuthorization(): ForbiddenException {
@@ -33,6 +34,16 @@ export async function consumeStepUpAuthorization(
   secret: Buffer,
   input: ConsumeStepUpAuthorizationInput,
 ): Promise<void> {
+  if (
+    input.operation === StepUpOperation.UPDATE_ROLE_PERMISSIONS &&
+    (
+      !input.requestDigest ||
+      !/^[a-f0-9]{64}$/.test(input.requestDigest)
+    )
+  ) {
+    throw invalidAuthorization();
+  }
+
   if (!isStepUpAuthorization(input.authorization)) {
     throw invalidAuthorization();
   }
@@ -78,6 +89,10 @@ export async function consumeStepUpAuthorization(
       roleCode: input.roleCode,
 
       operation: input.operation,
+      ...(input.requestDigest !== undefined
+        ? { requestDigest: input.requestDigest }
+        : {}),
+
 
       status: StepUpChallengeStatus.VERIFIED,
 
