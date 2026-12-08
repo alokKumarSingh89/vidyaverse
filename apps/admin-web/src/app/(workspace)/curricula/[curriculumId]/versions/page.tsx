@@ -1,3 +1,5 @@
+import { CurriculumCreateLink } from '@/components/curriculum-create-link';
+
 import Link from 'next/link';
 
 import { notFound } from 'next/navigation';
@@ -53,6 +55,12 @@ export default async function CurriculumVersionsPage({
       description="Explore draft and published curriculum versions."
       back="/curricula"
     >
+        <CurriculumCreateLink
+          href={`/curricula/${curriculumId}/versions/new`}
+          label="Create draft version"
+          operation="create"
+        />
+
       <ExplorerRows empty={result.items.length === 0}>
         {result.items.map((version) => (
           <li key={version.id}>

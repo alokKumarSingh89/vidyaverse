@@ -1,3 +1,5 @@
+import { CurriculumCreateLink } from '@/components/curriculum-create-link';
+
 import Link from 'next/link';
 
 import { notFound } from 'next/navigation';
@@ -76,6 +78,13 @@ export default async function CurriculumConceptsPage({
 
   return (
     <ExplorerPanel title="Learning concepts" description={version.title} back={href}>
+        <CurriculumCreateLink
+          href={`/curricula/${curriculumId}/versions/${versionId}/concepts/new`}
+          label="Create learning concept"
+          operation="update"
+          status={version.status}
+        />
+
       {unitId && (
         <div className="flex items-center justify-between rounded-xl border border-line bg-canvas p-4">
           <p className="text-sm text-muted">Showing concepts for the selected learning unit.</p>
