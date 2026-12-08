@@ -163,4 +163,30 @@ export class CurriculumAuthoringService {
       }
     });
   }
+
+  async createConcept(versionId: string, input: CreateLearningConceptDto) {
+    return this.transactions.executeDraft(versionId, async (tx) => {
+      try {
+        const unit = await tx.curriculumUnit.findFirst({
+          where: {
+            id: input.curriculumUnitId,
+            curriculumVersionId: versionId,
+          },
+        });
+
+        if (!unit) {
+          throw new NotFoundException('Curriculum unit not found');
+        }
+
+        return await tx.learningConcept.create({
+          data: {
+            ...input,
+            curriculumVersionId: versionId,
+          },
+        });
+      } catch (error) {
+        throwAuthoringError(error);
+      }
+    });
+  }
 }
