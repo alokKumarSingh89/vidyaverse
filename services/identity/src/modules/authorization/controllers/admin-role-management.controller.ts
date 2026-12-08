@@ -1,8 +1,14 @@
+import { STEP_UP_ERROR } from '../../step-up/constants/step-up.constants.js';
+
+import { isStepUpAuthorization } from '../../step-up/utils/step-up-crypto.util.js';
+
 import {
   Controller,
   Delete,
   Get,
   Header,
+  Headers,
+  ForbiddenException,
   HttpCode,
   HttpStatus,
   Inject,
@@ -85,8 +91,16 @@ export class AdminRoleManagementController {
 
     @Param('roleCode')
     roleCode: string,
+
+    @Headers('x-step-up-authorization')
+    authorization: string,
   ): Promise<RoleMutationResult> {
+    if (!isStepUpAuthorization(authorization)) {
+      throw new ForbiddenException(STEP_UP_ERROR.INVALID_AUTHORIZATION);
+    }
+
     return this.roleManagement.assignRole({
+      authorization,
       actor: {
         userId: principal.userId,
         sessionId: principal.sessionId,
@@ -113,8 +127,16 @@ export class AdminRoleManagementController {
 
     @Param('roleCode')
     roleCode: string,
+
+    @Headers('x-step-up-authorization')
+    authorization: string,
   ): Promise<RoleMutationResult> {
+    if (!isStepUpAuthorization(authorization)) {
+      throw new ForbiddenException(STEP_UP_ERROR.INVALID_AUTHORIZATION);
+    }
+
     return this.roleManagement.revokeRole({
+      authorization,
       actor: {
         userId: principal.userId,
         sessionId: principal.sessionId,

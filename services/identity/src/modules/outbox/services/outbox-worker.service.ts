@@ -361,7 +361,120 @@ export class OutboxWorkerService implements OnModuleInit, OnModuleDestroy {
     return updated === 1;
   }
 
+  private async deliverStepUpOtp(event: OutboxEvent): Promise<void> {
+    const payload = event.payload;
+
+    if (
+      !isRecord(payload) ||
+      typeof payload.challengeId !== 'string' ||
+      !isRecord(payload.encryptedOtp)
+    ) {
+      throw invalidPayload();
+    }
+
+    // Reuse the existing encrypted payload validation.
+    const parsed = parsePayload({
+      verificationTokenId: payload.challengeId,
+      encryptedToken: payload.encryptedOtp,
+    });
+
+    const challengeId = parsed.verificationTokenId;
+
+    const snapshot = await this.prisma
+      .$transaction(async (transaction) => {
+        const challenge = await transaction.stepUpChallenge.findUnique({
+          where: {
+            id: challengeId,
+          },
+        });
+
+        if (
+          !challenge ||
+          challenge.actorUserId !== event.aggregateId ||
+          challenge.status !== 'PENDING'
+        ) {
+          return null;
+        }
+
+        const user = await transaction.user.findUnique({
+          where: {
+            id: challenge.actorUserId,
+          },
+
+          select: {
+            email: true,
+            status: true,
+            emailVerifiedAt: true,
+          },
+        });
+
+        const [clock] = await transaction.$queryRaw<{ now: Date }[]>`
+          SELECT clock_timestamp() AS now
+        `;
+
+        if (
+          !clock ||
+          !user ||
+          user.status !== UserStatus.ACTIVE ||
+          !user.emailVerifiedAt ||
+          !user.email ||
+          challenge.expiresAt <= clock.now
+        ) {
+          return null;
+        }
+
+        return {
+          email: user.email,
+          actorUserId: challenge.actorUserId,
+        };
+      })
+      .catch(() => {
+        throw new OutboxProcessingError(
+          OUTBOX_FAILURE_KIND.INFRASTRUCTURE,
+          OUTBOX_ERROR_CODE.DATABASE_UNAVAILABLE,
+        );
+      });
+
+    if (!snapshot) {
+      return;
+    }
+
+    const context = [
+      OUTBOX_EVENT_TYPE.STEP_UP_OTP_REQUESTED,
+      snapshot.actorUserId,
+      challengeId,
+    ].join(':');
+
+    let otp: string;
+
+    try {
+      otp = this.encryption.decrypt(parsed.encryptedToken, context);
+    } catch {
+      throw new OutboxProcessingError(
+        OUTBOX_FAILURE_KIND.INFRASTRUCTURE,
+        OUTBOX_ERROR_CODE.TOKEN_DECRYPTION_FAILED,
+      );
+    }
+
+    if (!/^[0-9]{6}$/.test(otp)) {
+      throw invalidPayload();
+    }
+
+    try {
+      await this.email.sendStepUpOtpEmail(snapshot.email, otp);
+    } catch (error: unknown) {
+      const failure = classifySmtpFailure(error);
+
+      throw new OutboxProcessingError(failure.kind, failure.code);
+    }
+  }
+
   private async dispatch(event: OutboxEvent): Promise<void> {
+    if (event.eventType === OUTBOX_EVENT_TYPE.STEP_UP_OTP_REQUESTED) {
+      await this.deliverStepUpOtp(event);
+      return;
+    }
+
     if (event.eventType === OUTBOX_EVENT_TYPE.PASSWORD_RESET_REQUESTED) {
       await this.passwordResetDelivery.deliver(event);
 

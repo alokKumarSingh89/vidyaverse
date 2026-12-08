@@ -108,6 +108,8 @@ describe('Administrative role management HTTP contract', () => {
 
   const token = 'Bearer test-access-token';
 
+  const stepUpAuthorization = 'a'.repeat(43);
+
   const actor = {
     userId: actorUserId,
 
@@ -321,6 +323,7 @@ describe('Administrative role management HTTP contract', () => {
       await request(app.getHttpServer())
         .put(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect(403);
 
       expect(roleManagement.assignRole).not.toHaveBeenCalled();
@@ -338,6 +341,7 @@ describe('Administrative role management HTTP contract', () => {
       await request(app.getHttpServer())
         .delete(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect(403);
 
       expect(roleManagement.revokeRole).not.toHaveBeenCalled();
@@ -349,6 +353,7 @@ describe('Administrative role management HTTP contract', () => {
       await request(app.getHttpServer())
         .put(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect(403);
     });
   });
@@ -367,6 +372,7 @@ describe('Administrative role management HTTP contract', () => {
       await request(app.getHttpServer())
         .put(`${endpoint}/INVALID`)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect(400);
 
       expect(roleManagement.assignRole).not.toHaveBeenCalled();
@@ -376,6 +382,7 @@ describe('Administrative role management HTTP contract', () => {
       await request(app.getHttpServer())
         .delete(`${endpoint}/INVALID`)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect(400);
 
       expect(roleManagement.revokeRole).not.toHaveBeenCalled();
@@ -435,6 +442,7 @@ describe('Administrative role management HTTP contract', () => {
       const response = await request(app.getHttpServer())
         .put(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect(200);
 
       expect(response.body).toEqual(mutationResult);
@@ -444,6 +452,7 @@ describe('Administrative role management HTTP contract', () => {
       await request(app.getHttpServer())
         .put(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .send({
           actorUserId: targetUserId,
 
@@ -452,6 +461,7 @@ describe('Administrative role management HTTP contract', () => {
         .expect(200);
 
       expect(roleManagement.assignRole).toHaveBeenCalledExactlyOnceWith({
+        authorization: stepUpAuthorization,
         actor,
 
         targetUserId,
@@ -472,6 +482,7 @@ describe('Administrative role management HTTP contract', () => {
       const response = await request(app.getHttpServer())
         .put(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect(200);
 
       expect(response.body).toMatchObject({
@@ -485,6 +496,7 @@ describe('Administrative role management HTTP contract', () => {
       await request(app.getHttpServer())
         .put(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect('Cache-Control', 'no-store')
         .expect(200);
     });
@@ -495,6 +507,7 @@ describe('Administrative role management HTTP contract', () => {
       const response = await request(app.getHttpServer())
         .delete(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect(200);
 
       expect(response.body).toEqual(mutationResult);
@@ -504,9 +517,11 @@ describe('Administrative role management HTTP contract', () => {
       await request(app.getHttpServer())
         .delete(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect(200);
 
       expect(roleManagement.revokeRole).toHaveBeenCalledExactlyOnceWith({
+        authorization: stepUpAuthorization,
         actor,
 
         targetUserId,
@@ -527,6 +542,7 @@ describe('Administrative role management HTTP contract', () => {
       const response = await request(app.getHttpServer())
         .delete(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect(200);
 
       expect(response.body).toMatchObject({
@@ -540,6 +556,7 @@ describe('Administrative role management HTTP contract', () => {
       await request(app.getHttpServer())
         .delete(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect('Cache-Control', 'no-store')
         .expect(200);
     });
@@ -565,6 +582,7 @@ describe('Administrative role management HTTP contract', () => {
       await request(app.getHttpServer())
         .put(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect('X-RateLimit-Limit', '10')
         .expect(200);
 
@@ -579,6 +597,7 @@ describe('Administrative role management HTTP contract', () => {
       await request(app.getHttpServer())
         .delete(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect(200);
 
       expect(rateLimiter.consume).toHaveBeenCalledExactlyOnceWith(
@@ -625,6 +644,7 @@ describe('Administrative role management HTTP contract', () => {
       await request(app.getHttpServer())
         .put(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect('Retry-After', '40')
         .expect(429);
 
@@ -645,6 +665,7 @@ describe('Administrative role management HTTP contract', () => {
       await request(app.getHttpServer())
         .delete(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect(429);
 
       expect(roleManagement.revokeRole).not.toHaveBeenCalled();
@@ -656,6 +677,7 @@ describe('Administrative role management HTTP contract', () => {
       await request(app.getHttpServer())
         .put(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect(503);
 
       expect(roleManagement.assignRole).not.toHaveBeenCalled();
@@ -681,6 +703,7 @@ describe('Administrative role management HTTP contract', () => {
       await request(app.getHttpServer())
         .put(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .expect(429);
 
       expect(roleManagement.assignRole).not.toHaveBeenCalled();
@@ -690,6 +713,7 @@ describe('Administrative role management HTTP contract', () => {
       const response = await request(app.getHttpServer())
         .put(roleEndpoint)
         .set('Authorization', token)
+        .set('X-Step-Up-Authorization', stepUpAuthorization)
         .set('X-Forwarded-For', '192.0.2.10');
 
       console.error('REQUEST URL:', roleEndpoint);
@@ -708,6 +732,48 @@ describe('Administrative role management HTTP contract', () => {
         ADMIN_RATE_LIMIT_POLICY.ROLE_ASSIGN,
         `admin-user:${actorUserId}`,
       );
+    });
+  });
+
+  describe('Mandatory step-up HTTP header', () => {
+    it('rejects assignment without step-up authorization', async () => {
+      await request(app.getHttpServer())
+        .put(roleEndpoint)
+        .set('Authorization', token)
+        .expect(403);
+
+      expect(roleManagement.assignRole).not.toHaveBeenCalled();
+    });
+
+    it('rejects revocation without step-up authorization', async () => {
+      await request(app.getHttpServer())
+        .delete(roleEndpoint)
+        .set('Authorization', token)
+        .expect(403);
+
+      expect(roleManagement.revokeRole).not.toHaveBeenCalled();
+    });
+
+    it('rejects malformed step-up authorization', async () => {
+      await request(app.getHttpServer())
+        .put(roleEndpoint)
+        .set('Authorization', token)
+        .set('X-Step-Up-Authorization', 'invalid')
+        .expect(403);
+
+      expect(roleManagement.assignRole).not.toHaveBeenCalled();
+    });
+
+    it('does not accept step-up authorization from the request body', async () => {
+      await request(app.getHttpServer())
+        .put(roleEndpoint)
+        .set('Authorization', token)
+        .send({
+          authorization: stepUpAuthorization,
+        })
+        .expect(403);
+
+      expect(roleManagement.assignRole).not.toHaveBeenCalled();
     });
   });
 });

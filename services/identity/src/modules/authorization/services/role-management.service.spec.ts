@@ -1,3 +1,7 @@
+import { consumeStepUpAuthorization } from '../../step-up/utils/consume-step-up-authorization.util.js';
+
+import { getStepUpSecret } from '../../step-up/utils/step-up-secret.util.js';
+
 import {
   BadRequestException,
   ConflictException,
@@ -15,6 +19,7 @@ import {
   RoleCode,
   SecurityAuditAction,
   SecurityAuditOutcome,
+  StepUpOperation,
   UserStatus,
 } from '../../../generated/prisma/enums.js';
 
@@ -31,6 +36,14 @@ import { IDENTITY_PERMISSION } from '../constants/permission.constants.js';
 import { ROLE_MANAGEMENT_ERROR } from '../constants/role-management.constants.js';
 
 import { RoleManagementService } from './role-management.service.js';
+
+vi.mock('../../step-up/utils/consume-step-up-authorization.util.js', () => ({
+  consumeStepUpAuthorization: vi.fn(),
+}));
+
+vi.mock('../../step-up/utils/step-up-secret.util.js', () => ({
+  getStepUpSecret: vi.fn(),
+}));
 
 describe('RoleManagementService', () => {
   const actorUserId = '11111111-1111-4111-8111-111111111111';
@@ -83,6 +96,7 @@ describe('RoleManagementService', () => {
   };
 
   const input = {
+    authorization: 'a'.repeat(43),
     actor,
     targetUserId,
     roleCode: RoleCode.CONTENT_MANAGER,
@@ -147,6 +161,10 @@ describe('RoleManagementService', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+
+    vi.mocked(getStepUpSecret).mockReturnValue(Buffer.alloc(32, 1));
+
+    vi.mocked(consumeStepUpAuthorization).mockResolvedValue(undefined);
 
     vi.mocked(transaction.$executeRaw).mockResolvedValue(0);
 
@@ -780,5 +798,71 @@ describe('RoleManagementService', () => {
         ROLE_MANAGEMENT_ERROR.UNAVAILABLE,
       );
     });
+  });
+
+  describe('Mandatory step-up authorization', () => {
+    it('rejects missing authorization before opening a transaction', async () => {
+      await expect(
+        service.assignRole({
+          ...input,
+          authorization: '',
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(repository.assignRole).not.toHaveBeenCalled();
+    });
+
+    it('binds assignment authorization to the exact operation', async () => {
+      await service.assignRole(input);
+
+      expect(consumeStepUpAuthorization).toHaveBeenCalledExactlyOnceWith(
+        transaction,
+        Buffer.alloc(32, 1),
+        {
+          actorUserId,
+          actorSessionId,
+          targetUserId,
+          roleCode: input.roleCode,
+          operation: StepUpOperation.ASSIGN_ROLE,
+          authorization: input.authorization,
+        },
+      );
+    });
+
+    it('binds revocation authorization to the exact operation', async () => {
+      await service.revokeRole(input);
+
+      expect(consumeStepUpAuthorization).toHaveBeenCalledExactlyOnceWith(
+        transaction,
+        Buffer.alloc(32, 1),
+        {
+          actorUserId,
+          actorSessionId,
+          targetUserId,
+          roleCode: input.roleCode,
+          operation: StepUpOperation.REVOKE_ROLE,
+          authorization: input.authorization,
+        },
+      );
+    });
+
+    it.each(['assignRole', 'revokeRole'] as const)(
+      'prevents %s when authorization consumption fails',
+      async (method) => {
+        vi.mocked(consumeStepUpAuthorization).mockRejectedValue(
+          new ForbiddenException(),
+        );
+
+        await expect(service[method](input)).rejects.toBeInstanceOf(
+          ForbiddenException,
+        );
+
+        expect(repository.assignRole).not.toHaveBeenCalled();
+        expect(repository.revokeRole).not.toHaveBeenCalled();
+        expect(sessionInvalidation.invalidate).not.toHaveBeenCalled();
+        expect(audit.recordRoleMutation).not.toHaveBeenCalled();
+      },
+    );
   });
 });

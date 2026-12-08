@@ -65,7 +65,7 @@ export default async function UsersPage({
         </div>
       </header>
 
-      <section className="admin-panel">
+      <section className="admin-panel p-5 sm:p-6">
         <AdminUserFilters query={query} />
       </section>
 

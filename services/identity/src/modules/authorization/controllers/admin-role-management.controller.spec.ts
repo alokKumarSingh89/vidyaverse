@@ -81,6 +81,8 @@ describe('AdminRoleManagementController', () => {
     revokeRole: vi.fn(),
   };
 
+  const authorization = 'a'.repeat(43);
+
   const reflector = new Reflector();
 
   let controller: AdminRoleManagementController;
@@ -132,6 +134,7 @@ describe('AdminRoleManagementController', () => {
           principal,
           targetUserId,
           RoleCode.CONTENT_MANAGER,
+          authorization,
         ),
       ).resolves.toEqual(mutationResult);
     });
@@ -141,9 +144,11 @@ describe('AdminRoleManagementController', () => {
         principal,
         targetUserId,
         RoleCode.CONTENT_MANAGER,
+        authorization,
       );
 
       expect(roleManagement.assignRole).toHaveBeenCalledExactlyOnceWith({
+        authorization,
         actor,
 
         targetUserId,
@@ -166,6 +171,7 @@ describe('AdminRoleManagementController', () => {
           principal,
           targetUserId,
           RoleCode.CONTENT_MANAGER,
+          authorization,
         ),
       ).resolves.toMatchObject({
         changed: false,
@@ -178,7 +184,12 @@ describe('AdminRoleManagementController', () => {
       roleManagement.assignRole.mockRejectedValue(new ForbiddenException());
 
       await expect(
-        controller.assignRole(principal, targetUserId, RoleCode.SUPER_ADMIN),
+        controller.assignRole(
+          principal,
+          targetUserId,
+          RoleCode.SUPER_ADMIN,
+          authorization,
+        ),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
@@ -190,6 +201,7 @@ describe('AdminRoleManagementController', () => {
           principal,
           targetUserId,
           RoleCode.CONTENT_MANAGER,
+          authorization,
         ),
       ).resolves.toEqual(mutationResult);
     });
@@ -199,9 +211,11 @@ describe('AdminRoleManagementController', () => {
         principal,
         targetUserId,
         RoleCode.CONTENT_MANAGER,
+        authorization,
       );
 
       expect(roleManagement.revokeRole).toHaveBeenCalledExactlyOnceWith({
+        authorization,
         actor,
 
         targetUserId,
@@ -224,6 +238,7 @@ describe('AdminRoleManagementController', () => {
           principal,
           targetUserId,
           RoleCode.CONTENT_MANAGER,
+          authorization,
         ),
       ).resolves.toMatchObject({
         changed: false,
@@ -275,6 +290,7 @@ describe('AdminRoleManagementController', () => {
           principal,
           targetUserId,
           RoleCode.CONTENT_MANAGER,
+          authorization,
         ),
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
@@ -289,8 +305,49 @@ describe('AdminRoleManagementController', () => {
           principal,
           targetUserId,
           RoleCode.CONTENT_MANAGER,
+          authorization,
         ),
       ).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
   });
+});
+
+describe('Mandatory role mutation authorization', () => {
+  const principal = {
+    userId: '11111111-1111-4111-8111-111111111111',
+    sessionId: '22222222-2222-4222-8222-222222222222',
+    tokenId: '33333333-3333-4333-8333-333333333333',
+    issuedAt: 100,
+    expiresAt: 400,
+  } satisfies AuthenticatedPrincipal;
+
+  const targetUserId = '44444444-4444-4444-8444-444444444444';
+
+  it.each(['assignRole', 'revokeRole'] as const)(
+    'rejects missing or invalid authorization for %s',
+    async (method) => {
+      const service = {
+        assignRole: vi.fn(),
+        revokeRole: vi.fn(),
+      };
+
+      const controller = new AdminRoleManagementController(
+        service as unknown as RoleManagementService,
+      );
+
+      for (const authorization of ['', 'invalid', undefined]) {
+        await expect(
+          controller[method](
+            principal,
+            targetUserId,
+            RoleCode.CONTENT_MANAGER,
+            authorization as string,
+          ),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+      }
+
+      expect(service.assignRole).not.toHaveBeenCalled();
+      expect(service.revokeRole).not.toHaveBeenCalled();
+    },
+  );
 });

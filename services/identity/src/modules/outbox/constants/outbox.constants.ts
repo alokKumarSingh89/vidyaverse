@@ -1,4 +1,5 @@
 export const OUTBOX_EVENT_TYPE = {
+  STEP_UP_OTP_REQUESTED: 'identity.step-up.otp.requested.v1',
   EMAIL_VERIFICATION_REQUESTED: 'identity.email.verification.requested.v1',
 
   PASSWORD_RESET_REQUESTED: 'identity.password.reset.requested.v1',

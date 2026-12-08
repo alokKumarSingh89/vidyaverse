@@ -5,8 +5,8 @@ import { ADMIN_RATE_LIMIT_POLICY } from './admin-rate-limit.constants.js';
 describe('Administrative rate-limit policies', () => {
   const policies = Object.values(ADMIN_RATE_LIMIT_POLICY);
 
-  it('defines four administrative policies', () => {
-    expect(policies).toHaveLength(4);
+  it('defines six administrative policies', () => {
+    expect(policies).toHaveLength(6);
   });
 
   it('uses unique policy names', () => {
@@ -33,5 +33,31 @@ describe('Administrative rate-limit policies', () => {
     expect(ADMIN_RATE_LIMIT_POLICY.ROLE_REVOKE.limit).toBeLessThan(
       ADMIN_RATE_LIMIT_POLICY.ROLE_READ.limit,
     );
+  });
+});
+
+describe('Step-up administrative rate-limit policies', () => {
+  it('defines dedicated step-up creation policy', () => {
+    expect(ADMIN_RATE_LIMIT_POLICY.STEP_UP_CREATE).toEqual({
+      name: 'admin-step-up-create',
+      limit: 5,
+      windowMs: 60_000,
+    });
+  });
+
+  it('defines dedicated step-up verification policy', () => {
+    expect(ADMIN_RATE_LIMIT_POLICY.STEP_UP_VERIFY).toEqual({
+      name: 'admin-step-up-verify',
+      limit: 10,
+      windowMs: 60_000,
+    });
+  });
+
+  it('uses independent rate-limit namespaces', () => {
+    const names = Object.values(ADMIN_RATE_LIMIT_POLICY).map(
+      (policy) => policy.name,
+    );
+
+    expect(new Set(names).size).toBe(names.length);
   });
 });
