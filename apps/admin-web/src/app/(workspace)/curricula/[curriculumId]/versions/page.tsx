@@ -27,7 +27,15 @@ export default async function CurriculumVersionsPage({
 }) {
   const { curriculumId } = await params;
 
+  console.info('[CurriculumVersions] Route entered', {
+    curriculumId,
+  });
+
   const session = await explorerSession(curriculumId);
+
+  console.info('[CurriculumVersions] Session checked', {
+    authenticated: Boolean(session),
+  });
 
   if (!session) {
     return <AccessDenied />;
@@ -38,6 +46,14 @@ export default async function CurriculumVersionsPage({
   const result = await explorerRequest(
     listVersions(session.token, curriculumId, explorerPage(query.page)),
   );
+
+  console.info('[CurriculumVersions] API result', {
+    received: Boolean(result),
+    items: result?.items.map((item) => ({
+      id: item.id,
+      curriculumId: item.curriculumId,
+    })),
+  });
 
   if (!result) {
     return <AccessDenied />;
