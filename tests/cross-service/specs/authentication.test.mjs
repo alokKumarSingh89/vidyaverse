@@ -212,3 +212,97 @@ test('restored permission works without issuing a new token', async () => {
     200,
   );
 });
+
+test('logout revokes access across services', async () => {
+  const session = await login(identity.baseUrl, fixture);
+
+  expectStatus(await readCurricula(session.accessToken), 200);
+
+  expectStatus(
+    await request(identity.baseUrl, '/api/v1/auth/logout', {
+      method: 'POST',
+      token: session.accessToken,
+    }),
+    200,
+  );
+
+  expectStatus(await readCurricula(session.accessToken), 401);
+
+  const result = await database.query(
+    'SELECT status FROM sessions WHERE id = $1',
+    [session.sessionId],
+  );
+
+  assert.equal(result.rows[0].status, 'REVOKED');
+});
+
+test('suspended account cannot use an existing access token', async () => {
+  const session = await login(identity.baseUrl, fixture);
+
+  try {
+    await database.query(
+      `UPDATE users
+       SET status = 'SUSPENDED',
+           auth_version = auth_version + 1,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [fixture.userId],
+    );
+
+    expectStatus(await readCurricula(session.accessToken), 401);
+  } finally {
+    await database.query(
+      `UPDATE users
+       SET status = 'ACTIVE',
+           auth_version = auth_version + 1,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [fixture.userId],
+    );
+  }
+});
+
+test('reactivation does not restore a revoked session', async () => {
+  const session = await login(identity.baseUrl, fixture);
+
+  expectStatus(
+    await request(identity.baseUrl, '/api/v1/auth/logout', {
+      method: 'POST',
+      token: session.accessToken,
+    }),
+    200,
+  );
+
+  try {
+    await database.query(
+      `UPDATE users
+       SET status = 'SUSPENDED',
+           auth_version = auth_version + 1,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [fixture.userId],
+    );
+
+    expectStatus(await readCurricula(session.accessToken), 401);
+  } finally {
+    await database.query(
+      `UPDATE users
+       SET status = 'ACTIVE',
+           auth_version = auth_version + 1,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [fixture.userId],
+    );
+  }
+
+  expectStatus(await readCurricula(session.accessToken), 401);
+});
+
+test('reactivated user can establish a fresh session', async () => {
+  authenticated = await login(identity.baseUrl, fixture);
+
+  expectStatus(
+    await readCurricula(authenticated.accessToken),
+    200,
+  );
+});
