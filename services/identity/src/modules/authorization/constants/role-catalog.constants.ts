@@ -1,3 +1,5 @@
+import { SUPER_ADMIN_DEFAULT_PERMISSIONS } from './super-admin-permissions.constants.js';
+
 import { RoleCode } from '../../../generated/prisma/enums.js';
 
 import {
@@ -112,11 +114,6 @@ export const IDENTITY_ROLE_CATALOG = [
 
     description: 'Privileged platform administration',
 
-    permissions: [
-      IDENTITY_PERMISSION.CURRICULUM_READ,
-      IDENTITY_PERMISSION.ROLE_READ,
-
-      IDENTITY_PERMISSION.PERMISSION_READ,
-    ],
+    permissions: SUPER_ADMIN_DEFAULT_PERMISSIONS,
   },
 ] as const satisfies readonly RoleDefinition[];
