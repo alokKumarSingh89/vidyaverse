@@ -161,3 +161,146 @@ describe('AdminUserDetails', () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe('User details responsive regression', () => {
+  it('renders one profile instead of duplicate responsive markup', () => {
+    render(<AdminUserDetails user={user} canListUsers />);
+
+    expect(
+      screen.getAllByRole('region', {
+        name: 'User profile',
+      }),
+    ).toHaveLength(1);
+
+    expect(
+      screen.getAllByRole('heading', {
+        name: user.displayName,
+      }),
+    ).toHaveLength(1);
+  });
+
+  it('renders account metadata and security sections', () => {
+    render(<AdminUserDetails user={user} canListUsers />);
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Account information',
+      }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Roles & permissions',
+      }),
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Created at')).toBeInTheDocument();
+    expect(screen.getByText('Last updated')).toBeInTheDocument();
+    expect(screen.getByText('User ID')).toBeInTheDocument();
+  });
+
+  it('does not report a missing email address as verified', () => {
+    render(
+      <AdminUserDetails
+        user={{
+          ...user,
+          email: null,
+        }}
+        canListUsers
+      />,
+    );
+
+    expect(screen.getByText('No email address')).toBeInTheDocument();
+
+    expect(screen.getByText('Not verified')).toBeInTheDocument();
+
+    expect(screen.queryByText('Verified')).not.toBeInTheDocument();
+  });
+
+  it('preserves long account names and email addresses', () => {
+    const displayName = 'A'.repeat(150);
+    const email = 'a'.repeat(64) + '@example.com';
+
+    render(
+      <AdminUserDetails
+        user={{
+          ...user,
+          displayName,
+          email,
+        }}
+        canListUsers
+      />,
+    );
+
+    expect(
+      screen.getByRole('heading', {
+        name: displayName,
+      }),
+    ).toBeInTheDocument();
+
+    expect(screen.getAllByText(email)).toHaveLength(2);
+  });
+
+  it('protects super administrator accounts even when mutation flags are supplied', () => {
+    render(
+      <AdminUserDetails
+        user={{
+          ...user,
+          roles: [
+            {
+              code: 'SUPER_ADMIN',
+              name: 'Super Administrator',
+            },
+          ],
+        }}
+        canListUsers
+        canAssignRoles
+        canRevokeRoles
+      />,
+    );
+
+    expect(screen.getByText('Protected account')).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Assign role',
+      }),
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole('button', {
+        name: /^Revoke /,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('displays role assignment without granting revoke access', () => {
+    render(<AdminUserDetails user={user} canListUsers canAssignRoles canRevokeRoles={false} />);
+
+    expect(screen.getByLabelText('Assign a new role')).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Assign role',
+      }),
+    ).toBeDisabled();
+
+    expect(
+      screen.queryByRole('button', {
+        name: /^Revoke /,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('displays revoke access without granting role assignment', () => {
+    render(<AdminUserDetails user={user} canListUsers canAssignRoles={false} canRevokeRoles />);
+
+    expect(screen.queryByLabelText('Assign a new role')).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Revoke Student',
+      }),
+    ).toBeInTheDocument();
+  });
+});
