@@ -1,3 +1,6 @@
+import { EducationSystemController } from './controllers/education-system.controller.js';
+import { EducationSystemService } from './services/education-system.service.js';
+
 import { Module } from '@nestjs/common';
 
 import { AuthorizationModule } from '../authorization/authorization.module.js';
@@ -10,8 +13,8 @@ import { AcademicCatalogQueryService } from './services/academic-catalog-query.s
 
 @Module({
   imports: [DatabaseModule, AuthorizationModule],
-  controllers: [AcademicCatalogController],
-  providers: [AcademicCatalogQueryService],
+  controllers: [AcademicCatalogController, EducationSystemController],
+  providers: [AcademicCatalogQueryService, EducationSystemService],
   exports: [AcademicCatalogQueryService],
 })
 export class AcademicCatalogModule {}
