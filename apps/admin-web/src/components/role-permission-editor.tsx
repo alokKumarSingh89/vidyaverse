@@ -1,11 +1,14 @@
 'use client';
 
 import { OtpInput } from './otp-input';
+import { AdminDialog } from './admin-dialog';
+import { AdminPasswordField } from './admin-password-field';
+import { PermissionSelector } from './permission-selector';
 
 import { useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { CheckCircle2, ShieldCheck, Search } from 'lucide-react';
+import { CheckCircle2, ShieldCheck } from 'lucide-react';
 
 import type {
   EditablePermission,
@@ -61,7 +64,6 @@ export function RolePermissionEditor({
 
   const [selected, setSelected] = useState(() => [...grantedPermissions].sort());
 
-  const [search, setSearch] = useState('');
   const [stage, setStage] = useState<Stage>('edit');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
@@ -78,23 +80,9 @@ export function RolePermissionEditor({
 
   const changed = difference.added.length + difference.removed.length > 0;
 
-  const groups = new Map<string, EditablePermission[]>();
-
-  for (const permission of permissions) {
-    const query = search.trim().toLowerCase();
-
-    const matches = [permission.code, permission.name, permission.description ?? ''].some((value) =>
-      value.toLowerCase().includes(query),
-    );
-
-    if (!matches) continue;
-
-    const group = permission.code.split('.')[0] ?? 'other';
-
-    groups.set(group, [...(groups.get(group) ?? []), permission]);
-  }
-
   function toggle(code: string) {
+    if (stage !== 'edit' || inFlight.current) return;
+
     setSelected((previous) =>
       previous.includes(code)
         ? previous.filter((item) => item !== code)
@@ -103,6 +91,8 @@ export function RolePermissionEditor({
   }
 
   function reviewChanges() {
+    if (!changed || stage !== 'edit' || inFlight.current) return;
+
     snapshot.current = {
       roleCode,
       expectedPermissions: [...grantedPermissions].sort(),
@@ -114,6 +104,8 @@ export function RolePermissionEditor({
   }
 
   function restart() {
+    if (inFlight.current) return;
+
     snapshot.current = null;
     setPassword('');
     setOtp('');
@@ -211,250 +203,279 @@ export function RolePermissionEditor({
     }
   }
 
+  const changeCount = difference.added.length + difference.removed.length;
+
+  const dialogTitle =
+    stage === 'review'
+      ? 'Review permission changes'
+      : stage === 'password'
+        ? 'Confirm your identity'
+        : stage === 'otp'
+          ? 'Email verification'
+          : 'Permissions updated';
+
+  function returnToRole() {
+    router.push('/access-management/roles/' + roleCode);
+    router.refresh();
+  }
+
   return (
-    <section className="space-y-6">
-      <header className="flex items-center gap-4">
-        <ShieldCheck className="size-9 text-primary" aria-hidden="true" />
+    <section className="admin-permission-editor space-y-5">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+            <ShieldCheck size={22} aria-hidden="true" />
+          </span>
 
-        <div>
-          <h1 className="text-2xl font-semibold text-heading">Edit {roleName} permissions</h1>
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold text-heading sm:text-2xl">
+              Edit {roleName} permissions
+            </h1>
 
-          <p className="text-sm text-muted">{roleCode} · Role-based access control</p>
+            <p className="mt-1 text-sm text-muted">{roleCode} &middot; Role-based access control</p>
+          </div>
         </div>
+
+        <button
+          type="button"
+          className="vv-button-secondary"
+          disabled={stage !== 'edit'}
+          onClick={returnToRole}
+        >
+          Cancel
+        </button>
       </header>
 
-      {error && (
-        <div role="alert" className="admin-panel border-red-300 p-4 text-sm">
-          {error}
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        {[
+          {
+            label: 'Granted',
+            count: selected.length,
+            color: 'text-heading',
+          },
+          {
+            label: 'Added',
+            count: difference.added.length,
+            color: 'text-success',
+          },
+          {
+            label: 'Removed',
+            count: difference.removed.length,
+            color: 'text-danger',
+          },
+        ].map((item) => (
+          <div key={item.label} className="vv-panel p-3 sm:p-4">
+            <p className="text-xs text-muted sm:text-sm">{item.label}</p>
+
+            <p className={['mt-1 text-xl font-semibold tabular-nums', item.color].join(' ')}>
+              {item.count}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <PermissionSelector
+        permissions={permissions}
+        selected={selected}
+        original={grantedPermissions}
+        onToggle={toggle}
+        disabled={stage !== 'edit'}
+      />
+
+      <div className="admin-permission-actions">
+        <div className="min-w-0">
+          <p role="status" className="text-sm font-semibold text-heading">
+            {changeCount} unsaved changes
+          </p>
+
+          <p className="mt-1 text-xs text-muted">
+            {changed
+              ? 'Security verification is required to save.'
+              : 'Select permissions to make changes.'}
+          </p>
         </div>
-      )}
 
-      {stage === 'edit' && (
-        <>
-          <div className="grid grid-cols-3 gap-3">
-            {[
-              ['Granted', selected.length],
-              ['Added', difference.added.length],
-              ['Removed', difference.removed.length],
-            ].map(([label, count]) => (
-              <div key={label} className="admin-panel p-4">
-                <p className="text-sm text-muted">{label}</p>
-                <p className="text-2xl font-semibold text-heading">{count}</p>
-              </div>
-            ))}
-          </div>
-
-          <label className="flex items-center gap-3">
-            <Search className="size-5 text-muted" aria-hidden="true" />
-
-            <input
-              className="admin-input w-full"
-              aria-label="Search permissions"
-              placeholder="Search permissions..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
-
-          {groups.size === 0 && (
-            <div className="admin-panel p-6 text-muted">No matching permissions.</div>
-          )}
-
-          {[...groups.entries()].map(([group, items]) => (
-            <fieldset key={group} className="admin-panel p-5">
-              <legend className="px-2 font-semibold capitalize text-heading">
-                {group} permissions
-              </legend>
-
-              <div className="divide-y divide-line">
-                {items.map((permission) => (
-                  <label
-                    key={permission.code}
-                    className="flex cursor-pointer items-start gap-3 py-4"
-                  >
-                    <input
-                      type="checkbox"
-                      className="mt-1 size-4 accent-primary"
-                      checked={selected.includes(permission.code)}
-                      onChange={() => toggle(permission.code)}
-                    />
-
-                    <span className="min-w-0">
-                      <span className="block font-medium text-heading">{permission.name}</span>
-
-                      <span className="block break-all text-xs text-muted">{permission.code}</span>
-
-                      {permission.description && (
-                        <span className="mt-1 block text-sm text-muted">
-                          {permission.description}
-                        </span>
-                      )}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          ))}
-
-          <div className="flex flex-wrap justify-end gap-3">
-            <button
-              type="button"
-              className="admin-secondary-button"
-              onClick={() => setSelected([...grantedPermissions])}
-              disabled={!changed}
-            >
-              Reset changes
-            </button>
-
-            <button
-              type="button"
-              className="admin-button"
-              disabled={!changed}
-              onClick={reviewChanges}
-            >
-              Review changes
-            </button>
-          </div>
-        </>
-      )}
-
-      {stage === 'review' && (
-        <div className="admin-stage-enter admin-panel space-y-5 p-6">
-          <h2 className="text-lg font-semibold text-heading">Review permission changes</h2>
-
-          <div>
-            <h3 className="font-medium text-heading">Permissions to grant</h3>
-
-            {difference.added.length === 0 && <p className="text-sm text-muted">None</p>}
-
-            {difference.added.map((code) => (
-              <p key={code} className="break-all text-sm">
-                + {code}
-              </p>
-            ))}
-          </div>
-
-          <div>
-            <h3 className="font-medium text-heading">Permissions to revoke</h3>
-
-            {difference.removed.length === 0 && <p className="text-sm text-muted">None</p>}
-
-            {difference.removed.map((code) => (
-              <p key={code} className="break-all text-sm">
-                - {code}
-              </p>
-            ))}
-          </div>
-
-          <p className="text-sm text-muted">
-            Affected users will have their sessions revoked and may need to sign in again.
-          </p>
-
-          <div className="flex flex-wrap justify-end gap-3">
-            <button type="button" className="admin-secondary-button" onClick={restart}>
-              Back
-            </button>
-
-            <button type="button" className="admin-button" onClick={() => setStage('password')}>
-              Verify identity
-            </button>
-          </div>
-        </div>
-      )}
-
-      {stage === 'password' && (
-        <form
-          key="password"
-          onSubmit={createChallenge}
-          className="admin-stage-enter admin-panel space-y-5 p-6"
-        >
-          <h2 className="text-lg font-semibold text-heading">Confirm your password</h2>
-
-          <label className="block space-y-2">
-            <span className="text-sm font-medium text-heading">Current password</span>
-
-            <input
-              type="password"
-              autoComplete="current-password"
-              className="admin-input w-full"
-              required
-              maxLength={1024}
-              value={password}
-              disabled={pending}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </label>
-
-          <div className="flex flex-wrap justify-end gap-3">
-            <button
-              type="button"
-              className="admin-secondary-button"
-              disabled={pending}
-              onClick={restart}
-            >
-              Cancel
-            </button>
-
-            <button type="submit" className="admin-button" disabled={pending || !password}>
-              {pending ? 'Verifying...' : 'Send verification code'}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {stage === 'otp' && (
-        <form key="otp" onSubmit={complete} className="admin-stage-enter admin-panel space-y-5 p-6">
-          <h2 className="text-lg font-semibold text-heading">Email verification</h2>
-
-          <p className="text-sm text-muted">
-            Enter the six-digit code sent to your registered email.
-          </p>
-
-          <div className="space-y-3">
-            <p className="text-sm font-medium text-heading">Verification code</p>
-
-            <OtpInput value={otp} onChange={setOtp} disabled={pending} invalid={Boolean(error)} />
-          </div>
-
-          <div className="flex flex-wrap justify-end gap-3">
-            <button
-              type="button"
-              className="admin-secondary-button"
-              disabled={pending}
-              onClick={restart}
-            >
-              Start again
-            </button>
-
-            <button type="submit" className="admin-button" disabled={pending || otp.length !== 6}>
-              {pending ? 'Saving...' : 'Verify and save permissions'}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {stage === 'success' && result && (
-        <div role="status" className="admin-stage-enter admin-panel space-y-5 p-6">
-          <CheckCircle2 className="size-10 text-primary" aria-hidden="true" />
-
-          <h2 className="text-xl font-semibold text-heading">Permissions updated</h2>
-
-          <p className="text-sm text-muted">
-            {result.affectedUsers} affected users. {result.revokedSessions} sessions revoked.
-          </p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            className="vv-button-secondary"
+            disabled={!changed || stage !== 'edit'}
+            onClick={() => setSelected([...grantedPermissions].sort())}
+          >
+            Reset changes
+          </button>
 
           <button
             type="button"
-            className="admin-button"
-            onClick={() => {
-              router.push(`/access-management/roles/${roleCode}`);
-              router.refresh();
-            }}
+            className="vv-button"
+            disabled={!changed || stage !== 'edit'}
+            onClick={reviewChanges}
           >
-            Return to role details
+            Review changes
           </button>
         </div>
-      )}
+      </div>
+
+      <AdminDialog
+        open={stage !== 'edit'}
+        title={dialogTitle}
+        pending={pending}
+        description={
+          stage === 'password'
+            ? 'Step 1 of 2 - Password verification'
+            : stage === 'otp'
+              ? 'Step 2 of 2 - Email verification'
+              : undefined
+        }
+        onClose={stage === 'success' ? returnToRole : restart}
+      >
+        {error && (
+          <div role="alert" className="vv-alert vv-alert-danger mb-4">
+            {error}
+          </div>
+        )}
+
+        {stage === 'review' && (
+          <div className="vv-fade-in space-y-4">
+            {[
+              {
+                title: 'Permissions to grant',
+                items: difference.added,
+                color: 'text-success',
+              },
+              {
+                title: 'Permissions to revoke',
+                items: difference.removed,
+                color: 'text-danger',
+              },
+            ].map((group) => (
+              <div key={group.title} className="rounded-lg border border-line p-3">
+                <h3 className={['text-sm font-semibold', group.color].join(' ')}>
+                  {group.title} ({group.items.length})
+                </h3>
+
+                {group.items.length === 0 ? (
+                  <p className="mt-2 text-xs text-muted">No changes</p>
+                ) : (
+                  <ul className="mt-2 max-h-36 space-y-2 overflow-y-auto">
+                    {group.items.map((code) => (
+                      <li key={code} className="text-sm">
+                        <span className="block font-medium text-heading">
+                          {permissions.find((item) => item.code === code)?.name ?? code}
+                        </span>
+
+                        <span className="block break-all text-xs text-muted">{code}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+
+            <p className="vv-alert vv-alert-warning">
+              Affected users will have their sessions revoked and may need to sign in again.
+            </p>
+
+            <div className="vv-dialog-actions">
+              <button type="button" className="vv-button-secondary" onClick={restart}>
+                Back
+              </button>
+
+              <button type="button" className="vv-button" onClick={() => setStage('password')}>
+                Verify identity
+              </button>
+            </div>
+          </div>
+        )}
+
+        {stage === 'password' && (
+          <form key="password" onSubmit={createChallenge} className="vv-fade-in space-y-5">
+            <AdminPasswordField value={password} onChange={setPassword} disabled={pending} />
+
+            <div className="vv-dialog-actions">
+              <button
+                type="button"
+                className="vv-button-secondary"
+                disabled={pending}
+                onClick={restart}
+              >
+                Cancel
+              </button>
+
+              <button type="submit" className="vv-button" disabled={pending || !password}>
+                {pending ? 'Verifying...' : 'Send verification code'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {stage === 'otp' && (
+          <form key="otp" onSubmit={complete} className="vv-fade-in space-y-5">
+            <div className="flex flex-col items-center gap-3 text-center">
+              <span className="flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                <ShieldCheck size={24} aria-hidden="true" />
+              </span>
+
+              <p className="text-sm leading-relaxed text-muted">
+                Enter the six-digit code sent to your registered email.
+              </p>
+            </div>
+
+            <OtpInput value={otp} onChange={setOtp} disabled={pending} invalid={Boolean(error)} />
+
+            <p className="text-center text-xs text-muted">Never share your verification code.</p>
+
+            <div className="vv-dialog-actions">
+              <button
+                type="button"
+                className="vv-button-secondary"
+                disabled={pending}
+                onClick={restart}
+              >
+                Start again
+              </button>
+
+              <button
+                type="submit"
+                className="vv-button"
+                disabled={pending || !/^[0-9]{6}$/.test(otp)}
+              >
+                {pending ? 'Saving...' : 'Verify and save permissions'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {stage === 'success' && result && (
+          <div className="vv-fade-in space-y-5">
+            <div role="status" className="flex flex-col items-center gap-3 py-3 text-center">
+              <span className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success">
+                <CheckCircle2 size={30} aria-hidden="true" />
+              </span>
+
+              <p className="text-sm text-muted">Permission changes have been confirmed.</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-lg bg-surface-muted p-3">
+                <p className="text-xs text-muted">Affected users</p>
+
+                <p className="mt-1 text-xl font-semibold text-heading">{result.affectedUsers}</p>
+              </div>
+
+              <div className="rounded-lg bg-surface-muted p-3">
+                <p className="text-xs text-muted">Revoked sessions</p>
+
+                <p className="mt-1 text-xl font-semibold text-heading">{result.revokedSessions}</p>
+              </div>
+            </div>
+
+            <button type="button" className="vv-button w-full" onClick={returnToRole}>
+              Return to role details
+            </button>
+          </div>
+        )}
+      </AdminDialog>
     </section>
   );
 }
