@@ -35,3 +35,19 @@ export class SaveAcademicRecordDto {
   @IsEnum(CatalogStatus)
   status!: CatalogStatus;
 }
+
+export class SaveNamedCatalogRecordDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @IsString()
+  @Matches(/^[A-Z0-9][A-Z0-9_-]{0,49}$/)
+  code!: string;
+
+  @Transform(({ value }) => normalizeText(value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  name!: string;
+
+  @IsEnum(CatalogStatus)
+  status!: CatalogStatus;
+}
