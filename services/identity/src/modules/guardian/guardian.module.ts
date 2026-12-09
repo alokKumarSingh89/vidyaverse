@@ -9,10 +9,18 @@ import { ChildProfileCreationService } from './services/child-profile-creation.s
 
 import { GuardianChildrenController } from './controllers/guardian-children.controller.js';
 
+import { ChildProfileManagementService } from './services/child-profile-management.service.js';
+
+import { GuardianChildManagementController } from './controllers/guardian-child-management.controller.js';
+
 @Module({
   imports: [DatabaseModule, AuthorizationModule, RateLimitModule],
-  controllers: [GuardianChildrenController],
-  providers: [GuardianAuthorizationService, ChildProfileCreationService],
+  controllers: [GuardianChildrenController, GuardianChildManagementController],
+  providers: [
+    GuardianAuthorizationService,
+    ChildProfileCreationService,
+    ChildProfileManagementService,
+  ],
   exports: [GuardianAuthorizationService],
 })
 export class GuardianModule {}
