@@ -1,0 +1,171 @@
+@layer components {
+  .vv-button,
+  .vv-button-secondary,
+  .vv-button-ghost,
+  .vv-button-danger {
+    display: inline-flex;
+    min-height: var(--vv-control-height);
+    max-width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: var(--vv-space-2);
+    padding: 8px 16px;
+    border: 1px solid transparent;
+    border-radius: var(--vv-radius-md);
+    font-size: var(--vv-font-sm);
+    font-weight: 600;
+    line-height: 1.5;
+    text-align: center;
+    text-decoration: none;
+    transition:
+      background-color var(--vv-duration-fast),
+      border-color var(--vv-duration-fast),
+      color var(--vv-duration-fast);
+  }
+
+  .vv-button {
+    background: var(--vv-primary);
+    color: white;
+  }
+
+  .vv-button-secondary {
+    border-color: var(--vv-border-strong);
+    background: var(--vv-surface);
+    color: var(--vv-heading);
+  }
+
+  .vv-button-ghost {
+    background: transparent;
+    color: var(--vv-text);
+  }
+
+  .vv-button-danger {
+    background: var(--vv-danger);
+    color: white;
+  }
+
+  @media (hover: hover) {
+    .vv-button:not(:disabled):hover {
+      background: var(--vv-primary-hover);
+    }
+
+    .vv-button-secondary:not(:disabled):hover,
+    .vv-button-ghost:not(:disabled):hover {
+      background: var(--vv-surface-muted);
+    }
+
+    .vv-button-danger:not(:disabled):hover {
+      background: #991b1b;
+    }
+  }
+
+  .vv-button:disabled,
+  .vv-button-secondary:disabled,
+  .vv-button-ghost:disabled,
+  .vv-button-danger:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .vv-button-block {
+    display: flex;
+    width: 100%;
+  }
+
+  .vv-button svg,
+  .vv-button-secondary svg,
+  .vv-button-ghost svg,
+  .vv-button-danger svg {
+    flex-shrink: 0;
+  }
+
+  .vv-input,
+  .vv-select,
+  .vv-textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--vv-control-height);
+    padding: 8px 12px;
+    border: 1px solid var(--vv-control-border);
+    border-radius: var(--vv-radius-md);
+    background: var(--vv-surface);
+    color: var(--vv-heading);
+    font-size: var(--vv-font-sm);
+    line-height: 1.5;
+    transition:
+      border-color var(--vv-duration-fast),
+      box-shadow var(--vv-duration-fast);
+  }
+
+  .vv-textarea {
+    min-height: 112px;
+    resize: vertical;
+  }
+
+  .vv-input::placeholder,
+  .vv-textarea::placeholder {
+    color: var(--vv-muted);
+    opacity: 1;
+  }
+
+  .vv-input:focus,
+  .vv-select:focus,
+  .vv-textarea:focus {
+    border-color: var(--vv-primary);
+    outline: 2px solid var(--vv-primary);
+    outline-offset: 1px;
+  }
+
+  .vv-input[aria-invalid='true'],
+  .vv-select[aria-invalid='true'],
+  .vv-textarea[aria-invalid='true'] {
+    border-color: var(--vv-danger);
+  }
+
+  .vv-input:disabled,
+  .vv-select:disabled,
+  .vv-textarea:disabled {
+    cursor: not-allowed;
+    background: var(--vv-surface-muted);
+    opacity: 0.7;
+  }
+
+  .vv-checkbox,
+  .vv-radio {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    accent-color: var(--vv-primary);
+  }
+
+  .vv-choice {
+    display: flex;
+    min-height: var(--vv-touch-height);
+    align-items: center;
+    gap: var(--vv-space-3);
+    cursor: pointer;
+  }
+
+  .vv-icon-button {
+    display: inline-grid;
+    width: var(--vv-control-height);
+    height: var(--vv-control-height);
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: var(--vv-radius-md);
+    color: var(--vv-muted);
+  }
+
+  .vv-icon-button:hover {
+    background: var(--vv-surface-muted);
+    color: var(--vv-heading);
+  }
+
+  @media (max-width: 767px), (pointer: coarse) {
+    .vv-input,
+    .vv-select,
+    .vv-textarea {
+      font-size: 1rem;
+    }
+  }
+}
