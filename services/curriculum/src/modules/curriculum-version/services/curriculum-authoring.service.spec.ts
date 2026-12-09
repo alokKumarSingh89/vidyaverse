@@ -36,6 +36,20 @@ const content = {
 
 describe('CurriculumAuthoringService', () => {
   const tx = {
+    $executeRaw: vi.fn(),
+
+    academicTerm: {
+      findUnique: vi.fn(),
+    },
+
+    subject: {
+      findUnique: vi.fn(),
+    },
+
+    academicSpecialization: {
+      findUnique: vi.fn(),
+    },
+
     programCourse: {
       findUnique: vi.fn(),
     },
@@ -91,7 +105,52 @@ describe('CurriculumAuthoringService', () => {
       (_versionId: string, operation: (client: typeof tx) => unknown) => operation(tx),
     );
 
+    tx.$executeRaw.mockResolvedValue(0);
+
     tx.programCourse.findUnique.mockResolvedValue({
+      id: curriculumId,
+      code: 'MATH101',
+      academicProgramId: 'program-1',
+      academicTermId: 'term-1',
+      subjectId: 'subject-1',
+      academicSpecializationId: null,
+      requirementType: 'CORE',
+      credits: null,
+      theoryHours: 45,
+      practicalHours: 15,
+      sortOrder: 1,
+      status: CatalogStatus.ACTIVE,
+    });
+
+    tx.academicTerm.findUnique.mockResolvedValue({
+      academicProgramId: 'program-1',
+      status: CatalogStatus.ACTIVE,
+      academicLevel: {
+        status: CatalogStatus.ACTIVE,
+        academicProgram: {
+          id: 'program-1',
+          academicAuthorityId: 'authority-1',
+          status: CatalogStatus.ACTIVE,
+          educationStage: {
+            status: CatalogStatus.ACTIVE,
+          },
+          academicAuthority: {
+            status: CatalogStatus.ACTIVE,
+            educationSystem: {
+              status: CatalogStatus.ACTIVE,
+            },
+          },
+        },
+      },
+    });
+
+    tx.subject.findUnique.mockResolvedValue({
+      academicAuthorityId: 'authority-1',
+      status: CatalogStatus.ACTIVE,
+    });
+
+    tx.academicSpecialization.findUnique.mockResolvedValue({
+      academicProgramId: 'program-1',
       status: CatalogStatus.ACTIVE,
     });
 
@@ -165,6 +224,83 @@ describe('CurriculumAuthoringService', () => {
         name: 'Mathematics',
       }),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('acquires the catalog lock before reading the program course', async () => {
+    await service.createCurriculum({
+      programCourseId: curriculumId,
+      code: 'MATH',
+      name: 'Mathematics',
+    });
+
+    expect(tx.$executeRaw).toHaveBeenCalledOnce();
+
+    expect(tx.$executeRaw.mock.invocationCallOrder[0]!).toBeLessThan(
+      tx.programCourse.findUnique.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('validates academic relationships before creating a curriculum', async () => {
+    await service.createCurriculum({
+      programCourseId: curriculumId,
+      code: 'MATH',
+      name: 'Mathematics',
+    });
+
+    expect(tx.academicTerm.findUnique).toHaveBeenCalledOnce();
+    expect(tx.subject.findUnique).toHaveBeenCalledOnce();
+
+    expect(tx.subject.findUnique.mock.invocationCallOrder[0]!).toBeLessThan(
+      tx.curriculum.create.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('rejects a course with a missing academic term', async () => {
+    tx.academicTerm.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.createCurriculum({
+        programCourseId: curriculumId,
+        code: 'MATH',
+        name: 'Mathematics',
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(tx.curriculum.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a course with an inactive subject', async () => {
+    tx.subject.findUnique.mockResolvedValue({
+      academicAuthorityId: 'authority-1',
+      status: CatalogStatus.INACTIVE,
+    });
+
+    await expect(
+      service.createCurriculum({
+        programCourseId: curriculumId,
+        code: 'MATH',
+        name: 'Mathematics',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(tx.curriculum.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a course with a subject from another authority', async () => {
+    tx.subject.findUnique.mockResolvedValue({
+      academicAuthorityId: 'authority-2',
+      status: CatalogStatus.ACTIVE,
+    });
+
+    await expect(
+      service.createCurriculum({
+        programCourseId: curriculumId,
+        code: 'MATH',
+        name: 'Mathematics',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(tx.curriculum.create).not.toHaveBeenCalled();
   });
 
   it('locks the curriculum before creating version one', async () => {
