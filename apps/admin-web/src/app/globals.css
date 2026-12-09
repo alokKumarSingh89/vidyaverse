@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@vidyaverse/ui/theme.css';
+@import '../styles/workspace.css';
 
 @theme inline {
   --font-sans: var(--font-inter), Arial, sans-serif;
