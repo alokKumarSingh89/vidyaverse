@@ -1,5 +1,7 @@
 'use client';
 
+import { OtpInput } from './otp-input';
+
 import { useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -160,7 +162,7 @@ export function RolePermissionEditor({
   async function complete(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (inFlight.current || !snapshot.current) return;
+    if (inFlight.current || !snapshot.current || !/^[0-9]{6}$/.test(otp)) return;
 
     // eslint-disable-next-line react-hooks/purity
     if (Date.parse(expiresAt) <= Date.now()) {
@@ -404,22 +406,11 @@ export function RolePermissionEditor({
             Enter the six-digit code sent to your registered email.
           </p>
 
-          <label className="block space-y-2">
-            <span className="text-sm font-medium text-heading">Verification code</span>
+          <div className="space-y-3">
+            <p className="text-sm font-medium text-heading">Verification code</p>
 
-            <input
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              className="admin-input w-full"
-              maxLength={6}
-              pattern="[0-9]{6}"
-              required
-              value={otp}
-              disabled={pending}
-              onChange={(event) => setOtp(event.target.value.replace(/[^0-9]/g, ''))}
-            />
-          </label>
+            <OtpInput value={otp} onChange={setOtp} disabled={pending} invalid={Boolean(error)} />
+          </div>
 
           <div className="flex flex-wrap justify-end gap-3">
             <button
