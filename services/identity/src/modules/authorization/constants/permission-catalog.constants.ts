@@ -39,6 +39,26 @@ export const IDENTITY_PERMISSION_CATALOG = [
     name: 'List user accounts',
   },
   {
+    code: IDENTITY_PERMISSION.USER_CREATE,
+    name: 'Create user account',
+  },
+  {
+    code: IDENTITY_PERMISSION.USER_UPDATE,
+    name: 'Update user account',
+  },
+  {
+    code: IDENTITY_PERMISSION.USER_DELETE,
+    name: 'Delete user account',
+  },
+  {
+    code: IDENTITY_PERMISSION.USER_RESTORE,
+    name: 'Restore user account',
+  },
+  {
+    code: IDENTITY_PERMISSION.USER_DELETED_LIST,
+    name: 'List deleted user accounts',
+  },
+  {
     code: IDENTITY_PERMISSION.USER_SUSPEND,
     name: 'Suspend user account',
   },

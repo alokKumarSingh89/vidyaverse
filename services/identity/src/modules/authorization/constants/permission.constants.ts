@@ -13,6 +13,16 @@ export const IDENTITY_PERMISSION = {
 
   USER_LIST: 'identity.user.list',
 
+  USER_CREATE: 'identity.user.create',
+
+  USER_UPDATE: 'identity.user.update',
+
+  USER_DELETE: 'identity.user.delete',
+
+  USER_RESTORE: 'identity.user.restore',
+
+  USER_DELETED_LIST: 'identity.user.deleted.list',
+
   USER_SUSPEND: 'identity.user.suspend',
 
   USER_REACTIVATE: 'identity.user.reactivate',
