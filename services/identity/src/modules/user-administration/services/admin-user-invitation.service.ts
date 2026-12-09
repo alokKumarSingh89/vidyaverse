@@ -127,7 +127,7 @@ export class AdminUserInvitationService {
 
           return {
             userId: user.id,
-            email: user.email,
+            email,
             displayName: user.displayName,
             status: user.status,
             invitationStatus: 'QUEUED',
