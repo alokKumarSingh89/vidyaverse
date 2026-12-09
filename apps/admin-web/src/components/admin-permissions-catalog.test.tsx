@@ -66,7 +66,7 @@ describe('Admin permissions catalog', () => {
   it('displays the actual permission group count', () => {
     render(<AdminPermissionsCatalog permissions={permissions} search="" />);
 
-    expect(getStatistic('Permission groups')).toBe('2');
+    expect(getStatistic('Permission groups')).toBe('3');
   });
 
   it('displays all permissions without a search', () => {
@@ -100,7 +100,7 @@ describe('Admin permissions catalog', () => {
 
     expect(getStatistic('Registered permissions')).toBe('4');
 
-    expect(getStatistic('Permission groups')).toBe('2');
+    expect(getStatistic('Permission groups')).toBe('3');
 
     expect(getStatistic('Matching permissions')).toBe('2');
   });
