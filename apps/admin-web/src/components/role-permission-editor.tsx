@@ -4,6 +4,7 @@ import { OtpInput } from './otp-input';
 import { AdminDialog } from './admin-dialog';
 import { AdminPasswordField } from './admin-password-field';
 import { PermissionSelector } from './permission-selector';
+import { SecurityVerificationProgress } from './security-verification-progress';
 
 import { useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
@@ -389,7 +390,8 @@ export function RolePermissionEditor({
         )}
 
         {stage === 'password' && (
-          <form key="password" onSubmit={createChallenge} className="vv-fade-in space-y-5">
+          <form key="password" onSubmit={createChallenge} className="vv-fade-in">
+            <SecurityVerificationProgress step={1} />
             <AdminPasswordField value={password} onChange={setPassword} disabled={pending} />
 
             <div className="vv-dialog-actions">
@@ -410,16 +412,11 @@ export function RolePermissionEditor({
         )}
 
         {stage === 'otp' && (
-          <form key="otp" onSubmit={complete} className="vv-fade-in space-y-5">
-            <div className="flex flex-col items-center gap-3 text-center">
-              <span className="flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                <ShieldCheck size={24} aria-hidden="true" />
-              </span>
-
-              <p className="text-sm leading-relaxed text-muted">
-                Enter the six-digit code sent to your registered email.
-              </p>
-            </div>
+          <form key="otp" onSubmit={complete} className="vv-fade-in space-y-4">
+            <SecurityVerificationProgress step={2} />
+            <p className="text-sm leading-relaxed text-muted">
+              Enter the six-digit code sent to your registered email.
+            </p>
 
             <OtpInput value={otp} onChange={setOtp} disabled={pending} invalid={Boolean(error)} />
 
