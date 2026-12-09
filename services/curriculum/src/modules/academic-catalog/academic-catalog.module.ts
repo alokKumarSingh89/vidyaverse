@@ -1,3 +1,7 @@
+import { SubjectController } from './controllers/subject.controller.js';
+import { SubjectService } from './services/subject.service.js';
+import { AcademicSpecializationController } from './controllers/academic-specialization.controller.js';
+import { AcademicSpecializationService } from './services/academic-specialization.service.js';
 import { AcademicTermController } from './controllers/academic-term.controller.js';
 import { AcademicTermService } from './services/academic-term.service.js';
 import { AcademicLevelController } from './controllers/academic-level.controller.js';
@@ -25,6 +29,8 @@ import { AcademicCatalogQueryService } from './services/academic-catalog-query.s
 @Module({
   imports: [DatabaseModule, AuthorizationModule],
   controllers: [
+    SubjectController,
+    AcademicSpecializationController,
     AcademicTermController,
     AcademicLevelController,
     AcademicProgramController,
@@ -34,6 +40,8 @@ import { AcademicCatalogQueryService } from './services/academic-catalog-query.s
     AcademicAuthorityController,
   ],
   providers: [
+    SubjectService,
+    AcademicSpecializationService,
     AcademicTermService,
     AcademicLevelService,
     AcademicProgramService,
