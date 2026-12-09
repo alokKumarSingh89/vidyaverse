@@ -17,7 +17,7 @@ export async function repairSeededCourseRelationships(prisma: PrismaClient): Pro
 
   await prisma.$transaction(async (tx) => {
     for (const definition of PROGRAM_COURSE_CATALOG) {
-      const course = await tx.programCourse.findFirstOrThrow({
+      const course = await tx.programCourse.findFirst({
         where: {
           code: definition.subjectCode,
 
@@ -49,6 +49,7 @@ export async function repairSeededCourseRelationships(prisma: PrismaClient): Pro
           subject: {
             select: {
               code: true,
+
               academicAuthority: {
                 select: {
                   code: true,
@@ -57,19 +58,32 @@ export async function repairSeededCourseRelationships(prisma: PrismaClient): Pro
             },
           },
 
-          academicProgram: {
+          academicTerm: {
             select: {
-              academicAuthorityId: true,
+              academicLevel: {
+                select: {
+                  academicProgram: {
+                    select: {
+                      academicAuthorityId: true,
+                    },
+                  },
+                },
+              },
             },
           },
         },
       });
 
+      if (!course) {
+        continue;
+      }
+
+      const authorityId = course.academicTerm.academicLevel.academicProgram.academicAuthorityId;
+
       const subject = await tx.subject.findUniqueOrThrow({
         where: {
           academicAuthorityId_code: {
-            academicAuthorityId: course.academicProgram.academicAuthorityId,
-
+            academicAuthorityId: authorityId,
             code: definition.subjectCode,
           },
         },

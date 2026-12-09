@@ -52,11 +52,21 @@ describe('Curriculum authoring - PostgreSQL', () => {
 
       include: {
         subject: true,
-        academicProgram: true,
+        academicTerm: {
+          include: {
+            academicLevel: {
+              include: {
+                academicProgram: true,
+              },
+            },
+          },
+        },
       },
     });
 
-    expect(stored.subject.academicAuthorityId).toBe(stored.academicProgram.academicAuthorityId);
+    expect(stored.subject.academicAuthorityId).toBe(
+      stored.academicTerm.academicLevel.academicProgram.academicAuthorityId,
+    );
   });
 
   it('repairs seeded course relationships idempotently', async () => {
