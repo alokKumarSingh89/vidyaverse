@@ -22,7 +22,22 @@ const SELECT = {
   sortOrder: true,
   academicProgramId: true,
   academicLevelId: true,
-  academicLevel: { select: { id: true, code: true, name: true, status: true } },
+  academicLevel: {
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      status: true,
+      academicProgram: {
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          academicAuthorityId: true,
+        },
+      },
+    },
+  },
   _count: {
     select: {
       programCourses: true,
@@ -39,6 +54,7 @@ function serialize(record: RecordType) {
 
   return {
     ...value,
+    academicAuthorityId: record.academicLevel.academicProgram.academicAuthorityId,
     programCourseCount: _count.programCourses,
   };
 }
