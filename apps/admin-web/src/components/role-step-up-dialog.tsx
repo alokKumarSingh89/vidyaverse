@@ -129,7 +129,7 @@ export function RoleStepUpDialog({ operation, targetLabel, onClose, onSuccess }:
 
         if (!busy.current) onClose();
       }}
-      className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line bg-surface p-0 text-heading shadow-2xl backdrop:bg-slate-950/50"
+      className="admin-dialog-enter fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line bg-surface p-0 text-heading shadow-2xl backdrop:bg-slate-950/50"
     >
       <form onSubmit={handleSubmit}>
         <div className="p-6 sm:p-7">
@@ -178,7 +178,7 @@ export function RoleStepUpDialog({ operation, targetLabel, onClose, onSuccess }:
           </div>
 
           {!challenge ? (
-            <div className="space-y-3">
+            <div key="password" className="admin-stage-enter space-y-3">
               <label htmlFor={`${titleId}-password`} className="block text-sm font-medium">
                 Current administrator password
               </label>
@@ -203,7 +203,7 @@ export function RoleStepUpDialog({ operation, targetLabel, onClose, onSuccess }:
               </div>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div key="otp" className="admin-stage-enter space-y-3">
               <p className="block text-sm font-medium">
                 Six-digit verification code
               </p>

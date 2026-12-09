@@ -319,7 +319,7 @@ export function RolePermissionEditor({
       )}
 
       {stage === 'review' && (
-        <div className="admin-panel space-y-5 p-6">
+        <div className="admin-stage-enter admin-panel space-y-5 p-6">
           <h2 className="text-lg font-semibold text-heading">Review permission changes</h2>
 
           <div>
@@ -363,7 +363,7 @@ export function RolePermissionEditor({
       )}
 
       {stage === 'password' && (
-        <form onSubmit={createChallenge} className="admin-panel space-y-5 p-6">
+        <form key="password" onSubmit={createChallenge} className="admin-stage-enter admin-panel space-y-5 p-6">
           <h2 className="text-lg font-semibold text-heading">Confirm your password</h2>
 
           <label className="block space-y-2">
@@ -399,7 +399,7 @@ export function RolePermissionEditor({
       )}
 
       {stage === 'otp' && (
-        <form onSubmit={complete} className="admin-panel space-y-5 p-6">
+        <form key="otp" onSubmit={complete} className="admin-stage-enter admin-panel space-y-5 p-6">
           <h2 className="text-lg font-semibold text-heading">Email verification</h2>
 
           <p className="text-sm text-muted">
@@ -430,7 +430,7 @@ export function RolePermissionEditor({
       )}
 
       {stage === 'success' && result && (
-        <div role="status" className="admin-panel space-y-5 p-6">
+        <div role="status" className="admin-stage-enter admin-panel space-y-5 p-6">
           <CheckCircle2 className="size-10 text-primary" aria-hidden="true" />
 
           <h2 className="text-xl font-semibold text-heading">Permissions updated</h2>
