@@ -14,11 +14,11 @@ import { listAdminUsers } from '@/lib/server/admin-user-client';
 import { requireAdminSession } from '@/lib/server/session';
 import { ServiceError } from '@/lib/server/service-client';
 
-export default async function UsersPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+interface UsersPageProps {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function UsersPage({ searchParams }: UsersPageProps) {
   const { token, principal } = await requireAdminSession();
 
   if (!hasPermission(principal.permissions, ADMIN_PERMISSION.USER_LIST)) {
@@ -40,36 +40,42 @@ export default async function UsersPage({
   const canReadDetails = hasPermission(principal.permissions, ADMIN_PERMISSION.USER_READ);
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="mb-2 text-xs font-semibold tracking-wider text-primary uppercase">
-            Identity and access management
-          </p>
+    <div className="min-w-0 space-y-5 sm:space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="mb-2 text-xs font-medium text-muted">Access management / Users</p>
 
-          <h1 className="text-3xl font-bold tracking-tight text-heading">User management</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-heading sm:text-2xl">Users</h1>
 
-          <p className="mt-2 text-sm text-muted">
-            Browse registered accounts and review their access privileges.
+          <p className="mt-2 text-sm leading-relaxed text-muted">
+            Manage registered accounts and review their access privileges.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl border border-line bg-surface px-5 py-3">
-          <Users size={22} className="text-primary" />
+        <div className="flex shrink-0 items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5">
+          <span className="flex size-9 items-center justify-center rounded-lg bg-primary-soft text-primary">
+            <Users size={18} aria-hidden="true" />
+          </span>
 
           <div>
             <p className="text-xs text-muted">Matching users</p>
 
-            <p className="text-xl font-bold text-heading">{page.pagination.total}</p>
+            <p className="mt-0.5 text-lg font-semibold tabular-nums text-heading">
+              {page.pagination.total.toLocaleString('en-IN')}
+            </p>
           </div>
         </div>
       </header>
 
-      <section className="admin-panel p-5 sm:p-6">
-        <AdminUserFilters query={query} />
-      </section>
+      <section aria-labelledby="user-list-heading" className="admin-panel min-w-0 overflow-hidden">
+        <header className="border-b border-line p-4">
+          <h2 id="user-list-heading" className="mb-4 text-base font-semibold text-heading">
+            User directory
+          </h2>
 
-      <section className="overflow-hidden rounded-2xl border border-line bg-surface">
+          <AdminUserFilters key={JSON.stringify(query)} query={query} />
+        </header>
+
         <AdminUserTable users={page.items} canReadDetails={canReadDetails} />
 
         <AdminUserPagination query={query} page={page} />

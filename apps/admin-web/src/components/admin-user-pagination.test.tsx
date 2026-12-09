@@ -55,7 +55,7 @@ describe('AdminUserPagination', () => {
     );
 
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
-    expect(screen.getByText('Showing 0–0 of 0 users')).toBeInTheDocument();
+    expect(screen.getByText('Showing 0 - 0 of 0 users')).toBeInTheDocument();
   });
 
   it('prevents navigation beyond the backend offset limit', () => {
