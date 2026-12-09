@@ -281,3 +281,13 @@ backward compatibility and recovery.
 
 Do not claim successful test execution
 unless the tests were actually executed.
+
+## Professional UI requirements
+
+All new user-facing features must deliver professional, responsive,
+accessible and consistent UI/UX. Admin Web features must follow
+[Admin UI Standards](docs/design/admin-ui-standards.md).
+
+Reuse existing design tokens and shared components. UI quality,
+responsive layouts and UI regression tests are part of feature
+acceptance, not deferred cosmetic work.

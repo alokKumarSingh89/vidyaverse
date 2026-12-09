@@ -1,11 +1,12 @@
 import Link from 'next/link';
-
 import { notFound } from 'next/navigation';
-
-import { Library, Plus } from 'lucide-react';
+import { Library, Plus, Search } from 'lucide-react';
 
 import { AdminPageHeader } from '@/components/admin-page-header';
-
+import { AdminDataTable, type AdminTableColumn } from '@/components/admin-data-table';
+import { AdminStatusIndicator } from '@/components/admin-status-indicator';
+import { AdminEmptyState } from '@/components/admin-empty-state';
+import { AdminTablePagination } from '@/components/admin-table-pagination';
 import { CatalogRecordActions } from '@/components/academic-catalog/catalog-record-actions';
 
 import { canManageCatalog, isCatalogStatus, type CatalogAction } from '@/lib/auth/academic-catalog';
@@ -19,7 +20,7 @@ import {
 
 import { requireAdminSession } from '@/lib/server/session';
 
-import { listAcademicRecords } from '@/lib/server/academic-record-client';
+import { listAcademicRecords, type AcademicRecord } from '@/lib/server/academic-record-client';
 
 import { removeAcademicRecord } from './actions';
 
@@ -34,7 +35,6 @@ interface Props {
 
 export default async function AcademicRecordsPage({ params, searchParams }: Props) {
   const session = await requireAdminSession();
-
   const { resource } = await params;
 
   if (!isManagedResource(resource)) notFound();
@@ -63,25 +63,86 @@ export default async function AcademicRecordsPage({ params, searchParams }: Prop
   const result = await listAcademicRecords(session.token, resource, { page, search, status });
 
   function pageHref(nextPage: number) {
-    const query = new URLSearchParams({
+    const params = new URLSearchParams({
       page: String(nextPage),
     });
 
-    if (search) query.set('search', search);
-    if (status) query.set('status', status);
+    if (search) params.set('search', search);
+    if (status) params.set('status', status);
 
-    return `${base}?${query}`;
+    return `${base}?${params}`;
   }
+
+  const columns: AdminTableColumn<AcademicRecord>[] = [
+    {
+      key: 'name',
+      label: config.singular,
+      render: (record) => (
+        <div className="min-w-0 max-w-md space-y-1">
+          <Link
+            href={`${base}/${record.id}`}
+            className="font-semibold break-words text-heading hover:text-primary"
+          >
+            {record.name}
+          </Link>
+
+          <p className="text-xs font-medium text-muted">{record.code}</p>
+
+          {Object.entries(record.relationLabels).map(([key, label]) => (
+            <p key={key} className="text-xs break-words text-muted">
+              {label}
+            </p>
+          ))}
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (record) => <AdminStatusIndicator status={record.status} />,
+    },
+    ...config.dependencies.map((dependency): AdminTableColumn<AcademicRecord> => ({
+      key: dependency.field,
+      label: dependency.label,
+      align: 'right',
+      render: (record) => (
+        <span className="tabular-nums text-sm text-slate-600">
+          {record.dependencyCounts[dependency.field]}
+        </span>
+      ),
+    })),
+    {
+      key: 'actions',
+      label: 'Actions',
+      align: 'right',
+      render: (record) => (
+        <div className="flex lg:justify-end">
+          <CatalogRecordActions
+            name={record.name}
+            viewHref={`${base}/${record.id}`}
+            editHref={allowed('update') ? `${base}/${record.id}/edit` : undefined}
+            deleteAction={
+              allowed('delete') ? removeAcademicRecord.bind(null, resource, record.id) : undefined
+            }
+            deletionBlocked={Object.values(record.dependencyCounts).some((count) => count > 0)}
+          />
+        </div>
+      ),
+    },
+  ];
 
   return (
     <div className="vv-page min-w-0">
       <AdminPageHeader
         title={config.plural}
         description={config.description}
-        icon={<Library size={22} />}
+        icon={<Library size={22} aria-hidden="true" />}
         breadcrumbs={[
           { label: 'Workspace', href: '/' },
-          { label: 'Academic catalog', href: '/academic-catalog' },
+          {
+            label: 'Academic catalog',
+            href: '/academic-catalog',
+          },
           { label: config.plural },
         ]}
         actions={
@@ -94,144 +155,110 @@ export default async function AcademicRecordsPage({ params, searchParams }: Prop
         }
       />
 
-      <form method="get" action={base} className="vv-panel flex flex-wrap items-end gap-3 p-4">
-        <div className="vv-field min-w-0 flex-1">
-          <label className="vv-label" htmlFor="record-search">
-            Search
-          </label>
+      <section className="vv-panel min-w-0 overflow-hidden">
+        <form
+          key={`${search}:${status ?? ''}`}
+          method="get"
+          action={base}
+          className="flex flex-wrap items-end gap-3 p-4"
+        >
+          <div className="vv-field w-full min-w-0 sm:w-64">
+            <label className="vv-label" htmlFor="record-search">
+              Search
+            </label>
 
-          <input
-            id="record-search"
-            name="search"
-            className="vv-input"
-            defaultValue={search}
-            maxLength={100}
-            placeholder="Search by name or code"
-          />
-        </div>
+            <div className="relative">
+              <Search
+                size={16}
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
 
-        <div className="vv-field">
-          <label className="vv-label" htmlFor="record-status">
-            Status
-          </label>
+              <input
+                id="record-search"
+                name="search"
+                className="vv-input w-full pl-9"
+                defaultValue={search}
+                maxLength={100}
+                placeholder="Search name or code"
+              />
+            </div>
+          </div>
 
-          <select
-            id="record-status"
-            name="status"
-            className="vv-select"
-            defaultValue={status ?? ''}
-          >
-            <option value="">All statuses</option>
+          <div className="vv-field min-w-36">
+            <label className="vv-label" htmlFor="record-status">
+              Status
+            </label>
 
-            {STATUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
+            <select
+              id="record-status"
+              name="status"
+              className="vv-select"
+              defaultValue={status ?? ''}
+            >
+              <option value="">All statuses</option>
 
-        <button type="submit" className="vv-button-secondary">
-          Search
-        </button>
+              {STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        {(search || status) && (
-          <Link href={base} className="vv-button-ghost">
-            Clear
-          </Link>
-        )}
-      </form>
+          <button type="submit" className="vv-button-secondary">
+            Apply filters
+          </button>
 
-      {result.items.length === 0 ? (
-        <div className="vv-panel space-y-2 p-6 text-center">
-          <Library size={28} className="mx-auto text-muted" aria-hidden="true" />
-
-          <h2 className="vv-card-title">No records found</h2>
-
-          <p className="vv-help-text">Try another search or create a new record if permitted.</p>
-        </div>
-      ) : (
-        <ul className="vv-panel divide-y divide-border">
-          {result.items.map((record) => {
-            const blocked = Object.values(record.dependencyCounts).some((count) => count > 0);
-
-            return (
-              <li
-                key={record.id}
-                className="flex flex-col gap-3 p-4 xl:flex-row xl:items-center xl:justify-between"
-              >
-                <div className="flex min-w-0 items-start gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
-                    <Library size={20} aria-hidden="true" />
-                  </span>
-
-                  <div className="min-w-0 space-y-1">
-                    <Link
-                      href={`${base}/${record.id}`}
-                      className="font-semibold break-words text-heading hover:text-primary"
-                    >
-                      {record.name}
-                    </Link>
-
-                    <p className="vv-help-text">
-                      {record.code} · {record.status}
-                    </p>
-
-                    {Object.values(record.relationLabels).map((label) => (
-                      <p key={label} className="text-xs break-words text-muted">
-                        {label}
-                      </p>
-                    ))}
-
-                    <p className="text-xs text-muted">
-                      {config.dependencies
-                        .map(
-                          (dependency) =>
-                            `${dependency.label}: ${record.dependencyCounts[dependency.field]}`,
-                        )
-                        .join(' · ')}
-                    </p>
-                  </div>
-                </div>
-
-                <CatalogRecordActions
-                  name={record.name}
-                  viewHref={`${base}/${record.id}`}
-                  editHref={allowed('update') ? `${base}/${record.id}/edit` : undefined}
-                  deleteAction={
-                    allowed('delete')
-                      ? removeAcademicRecord.bind(null, resource, record.id)
-                      : undefined
-                  }
-                  deletionBlocked={blocked}
-                />
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      <div className="vv-panel flex flex-wrap items-center justify-between gap-3 p-4">
-        <p className="text-sm text-muted">
-          Page {page} of {Math.max(1, result.pagination.totalPages)}
-          {' · '}
-          {result.pagination.total} records
-        </p>
-
-        <div className="flex gap-2">
-          {result.pagination.hasPrevious && (
-            <Link href={pageHref(page - 1)} className="vv-button-secondary">
-              Previous
+          {(search || status) && (
+            <Link href={base} className="vv-button-ghost">
+              Reset
             </Link>
           )}
 
-          {result.pagination.hasNext && page < 1000 && (
-            <Link href={pageHref(page + 1)} className="vv-button-secondary">
-              Next
-            </Link>
-          )}
-        </div>
-      </div>
+          <span className="ml-auto self-center text-xs text-muted">
+            {result.pagination.total} records
+          </span>
+        </form>
+
+        <AdminDataTable
+          label={config.plural}
+          records={result.items}
+          columns={columns}
+          getKey={(record) => record.id}
+          emptyState={
+            <AdminEmptyState
+              title={search || status ? 'No matching records' : 'No records available'}
+              description={
+                search || status
+                  ? 'Try changing your search or status filter.'
+                  : `Create your first ${config.singular.toLowerCase()} to get started.`
+              }
+              actions={
+                search || status ? (
+                  <Link href={base} className="vv-button-secondary">
+                    Reset filters
+                  </Link>
+                ) : allowed('create') ? (
+                  <Link href={`${base}/new`} className="vv-button">
+                    <Plus size={16} aria-hidden="true" />
+                    Add {config.singular.toLowerCase()}
+                  </Link>
+                ) : undefined
+              }
+            />
+          }
+        />
+
+        <AdminTablePagination
+          page={result.pagination.page}
+          limit={result.pagination.limit}
+          total={result.pagination.total}
+          totalPages={result.pagination.totalPages}
+          previousHref={result.pagination.hasPrevious && page > 1 ? pageHref(page - 1) : undefined}
+          nextHref={result.pagination.hasNext && page < 1000 ? pageHref(page + 1) : undefined}
+        />
+      </section>
     </div>
   );
 }

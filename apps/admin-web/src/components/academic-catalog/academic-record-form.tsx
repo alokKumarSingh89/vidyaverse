@@ -4,7 +4,8 @@ import { useActionState, useState } from 'react';
 
 import Link from 'next/link';
 
-import { LoaderCircle } from 'lucide-react';
+import { LoaderCircle, LockKeyhole } from 'lucide-react';
+import { AdminFormSection } from '@/components/admin-form-section';
 
 import type { CatalogFormAction } from '@/lib/auth/academic-catalog';
 
@@ -41,7 +42,16 @@ function DynamicField({ field, value, options, editing, onChange }: FieldProps) 
   const immutable = editing && field.immutable;
 
   return (
-    <div className="vv-field min-w-0">
+    <div
+      className={`vv-field min-w-0 ${
+        field.kind === 'textarea' ||
+        field.kind === 'relation' ||
+        field.name === 'name' ||
+        field.kind === 'url'
+          ? 'md:col-span-2'
+          : ''
+      }`}
+    >
       <label htmlFor={id} className="vv-label">
         {field.label}
         {field.required ? ' *' : ''}
@@ -49,13 +59,20 @@ function DynamicField({ field, value, options, editing, onChange }: FieldProps) 
 
       {immutable ? (
         <>
-          <input
-            id={id}
-            className="vv-input"
-            value={options.find((option) => option.value === value)?.label ?? value}
-            readOnly
-            aria-describedby={`${id}-help`}
-          />
+          <div className="relative">
+            <LockKeyhole
+              size={16}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+            />
+            <input
+              id={id}
+              className="vv-input bg-slate-100 pl-10 text-slate-600"
+              value={options.find((option) => option.value === value)?.label ?? value}
+              readOnly
+              aria-describedby={`${id}-help`}
+            />
+          </div>
 
           <input type="hidden" name={field.name} value={value} />
 
@@ -136,7 +153,7 @@ export function AcademicRecordForm({
   return (
     <form
       action={formAction}
-      className="vv-panel vv-form-wide space-y-5 p-4 sm:p-6"
+      className="vv-panel w-full max-w-[800px] space-y-6 p-4 sm:p-6"
       aria-busy={pending}
     >
       <p className="vv-help-text">Fields marked * are required.</p>
@@ -154,31 +171,70 @@ export function AcademicRecordForm({
         </div>
       )}
 
-      <fieldset disabled={pending} className="min-w-0 space-y-4">
+      <fieldset disabled={pending} className="min-w-0 divide-y divide-slate-200 space-y-6">
         <legend className="sr-only">{config.singular} information</legend>
 
-        {config.fields.map((field) => (
-          <DynamicField
-            key={field.name}
-            field={field}
-            value={values[field.name] ?? ''}
-            options={
-              field.kind === 'relation'
-                ? (relationOptions[field.name] ?? [])
-                : (field.options ?? [])
-            }
-            editing={editing}
-            onChange={(value) =>
-              setValues((previous) => ({
-                ...previous,
-                [field.name]: value,
-              }))
-            }
-          />
-        ))}
+        {[
+          {
+            title: 'Academic relationships',
+            description: 'Define where this record belongs.',
+            fields: config.fields.filter((field) => field.kind === 'relation'),
+          },
+          {
+            title: 'Basic information',
+            description: 'Identify and configure this record.',
+            fields: config.fields
+              .filter(
+                (field) =>
+                  field.kind !== 'relation' && field.kind !== 'textarea' && field.kind !== 'url',
+              )
+              .sort((left, right) => {
+                const order = ['name', 'code', 'shortName', 'type', 'status'];
+
+                const rank = (name: string) => {
+                  const index = order.indexOf(name);
+                  return index === -1 ? order.length : index;
+                };
+
+                return rank(left.name) - rank(right.name);
+              }),
+          },
+          {
+            title: 'Additional information',
+            fields: config.fields
+              .filter((field) => field.kind === 'textarea' || field.kind === 'url')
+              .sort((left, right) => Number(right.kind === 'url') - Number(left.kind === 'url')),
+          },
+        ]
+          .filter((section) => section.fields.length > 0)
+          .map((section, index) => (
+            <div key={section.title} className={index > 0 ? 'pt-6' : undefined}>
+              <AdminFormSection title={section.title} description={section.description}>
+                {section.fields.map((field) => (
+                  <DynamicField
+                    key={field.name}
+                    field={field}
+                    value={values[field.name] ?? ''}
+                    options={
+                      field.kind === 'relation'
+                        ? (relationOptions[field.name] ?? [])
+                        : (field.options ?? [])
+                    }
+                    editing={editing}
+                    onChange={(value) =>
+                      setValues((previous) => ({
+                        ...previous,
+                        [field.name]: value,
+                      }))
+                    }
+                  />
+                ))}
+              </AdminFormSection>
+            </div>
+          ))}
       </fieldset>
 
-      <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+      <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
         {pending ? (
           <span className="vv-button-secondary" aria-disabled="true">
             Cancel
