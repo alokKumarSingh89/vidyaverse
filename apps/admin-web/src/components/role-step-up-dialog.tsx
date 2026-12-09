@@ -1,12 +1,15 @@
 'use client';
 
-import { OtpInput } from './otp-input';
-
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-
-import { ShieldCheck, Mail, LockKeyhole, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import type { RoleOperation } from '@/lib/auth/step-up.validation';
+import { isUuid } from '@/lib/auth/step-up.validation';
+import { isRecord } from '@/lib/auth/validation';
+
+import { AdminDialog } from './admin-dialog';
+import { AdminPasswordField } from './admin-password-field';
+import { OtpInput } from './otp-input';
+import { SecurityVerificationProgress } from './security-verification-progress';
 
 interface Props {
   operation: RoleOperation;
@@ -15,7 +18,12 @@ interface Props {
   onSuccess: () => void;
 }
 
-async function submit(endpoint: string, body: unknown) {
+interface Challenge {
+  challengeId: string;
+  expiresAt: string;
+}
+
+async function submit(endpoint: string, body: unknown): Promise<unknown> {
   const response = await fetch(endpoint, {
     method: 'POST',
     credentials: 'same-origin',
@@ -26,60 +34,80 @@ async function submit(endpoint: string, body: unknown) {
     body: JSON.stringify(body),
   });
 
-  const result = await response.json();
+  const result: unknown = await response.json();
 
   if (!response.ok) {
-    throw new Error(typeof result.message === 'string' ? result.message : 'Verification failed.');
+    throw new Error(
+      isRecord(result) && typeof result.message === 'string'
+        ? result.message
+        : 'Verification failed.',
+    );
   }
 
   return result;
 }
 
 export function RoleStepUpDialog({ operation, targetLabel, onClose, onSuccess }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const busy = useRef(false);
-  const titleId = useId();
 
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
-
-  const [challenge, setChallenge] = useState<{
-    challengeId: string;
-    expiresAt: string;
-  } | null>(null);
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
 
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-
   const [now, setNow] = useState(() => Date.now());
 
   const assigning = operation.operation === 'ASSIGN_ROLE';
-
   const action = assigning ? 'Assign' : 'Revoke';
 
   const expired = challenge !== null && Date.parse(challenge.expiresAt) <= now;
 
   useEffect(() => {
-    const element = dialog.current;
-
-    element?.showModal();
-
-    return () => element?.close();
-  }, []);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
 
     return () => window.clearInterval(timer);
   }, []);
 
-  async function handleSubmit(event: FormEvent) {
+  function closeVerification() {
+    if (busy.current) return;
+
+    setPassword('');
+    setOtp('');
+    setChallenge(null);
+    setError('');
+
+    onClose();
+  }
+
+  function restartVerification() {
+    if (busy.current) return;
+
+    setPassword('');
+    setOtp('');
+    setChallenge(null);
+    setError('');
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (busy.current || expired || (challenge ? !/^[0-9]{6}$/.test(otp) : !password)) return;
+    if (busy.current) return;
+
+    if (challenge) {
+      if (!/^[0-9]{6}$/.test(otp)) return;
+
+      if (Date.parse(challenge.expiresAt) <= Date.now()) {
+        setError('Verification expired. Start verification again.');
+        return;
+      }
+    } else if (!password) {
+      return;
+    }
 
     busy.current = true;
-
     setPending(true);
     setError('');
 
@@ -90,7 +118,20 @@ export function RoleStepUpDialog({ operation, targetLabel, onClose, onSuccess }:
           password,
         });
 
-        setChallenge(result);
+        if (
+          !isRecord(result) ||
+          !isUuid(result.challengeId) ||
+          typeof result.expiresAt !== 'string' ||
+          !Number.isFinite(Date.parse(result.expiresAt))
+        ) {
+          throw new Error('Invalid verification response.');
+        }
+
+        setChallenge({
+          challengeId: result.challengeId,
+          expiresAt: result.expiresAt,
+        });
+
         setNow(Date.now());
       } else {
         await submit('/api/admin/step-up/complete', {
@@ -107,7 +148,6 @@ export function RoleStepUpDialog({ operation, targetLabel, onClose, onSuccess }:
       setPassword('');
       setOtp('');
       setPending(false);
-
       busy.current = false;
     }
   }
@@ -116,156 +156,98 @@ export function RoleStepUpDialog({ operation, targetLabel, onClose, onSuccess }:
     ? Math.max(0, Math.ceil((Date.parse(challenge.expiresAt) - now) / 1000))
     : 0;
 
+  const countdown = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
+
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
-
-        if (!busy.current) onClose();
-      }}
-      className="admin-dialog-enter fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line bg-surface p-0 text-heading shadow-2xl backdrop:bg-slate-950/50"
+    <AdminDialog
+      open
+      title={challenge ? 'Verify your email' : 'Confirm your identity'}
+      description="Additional verification is required to change user access."
+      pending={pending}
+      onClose={closeVerification}
     >
+      <SecurityVerificationProgress step={challenge ? 2 : 1} />
+
+      <div className="mb-5 space-y-2 rounded-lg border border-line bg-surface-muted p-3">
+        <div>
+          <p className="text-xs text-muted">Target account</p>
+
+          <p className="mt-1 break-all text-sm font-medium text-heading">{targetLabel}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-muted">{action} role</span>
+
+          <span className="rounded-md bg-primary-soft px-2 py-1 text-xs font-semibold text-primary">
+            {operation.roleCode.replaceAll('_', ' ')}
+          </span>
+        </div>
+      </div>
+
       <form onSubmit={handleSubmit}>
-        <div className="p-6 sm:p-7">
-          <div className="flex items-start justify-between">
-            <span className="rounded-xl bg-indigo-50 p-3 text-indigo-600">
-              <ShieldCheck size={26} />
-            </span>
-
-            <button
-              type="button"
-              aria-label="Close verification"
-              disabled={pending}
-              onClick={onClose}
-              className="rounded-lg p-2 text-muted hover:bg-surface-muted"
-            >
-              <X size={20} />
-            </button>
+        {!challenge ? (
+          <div key="password" className="vv-fade-in">
+            <AdminPasswordField value={password} onChange={setPassword} disabled={pending} />
           </div>
+        ) : (
+          <div key="otp" className="vv-fade-in space-y-4">
+            <p className="text-sm leading-relaxed text-muted">
+              Enter the six-digit code sent to your registered email.
+            </p>
 
-          <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-primary">
-            Security verification · Step {challenge ? 2 : 1} of 2
-          </p>
+            <OtpInput
+              value={otp}
+              onChange={setOtp}
+              disabled={pending || expired}
+              invalid={Boolean(error) || expired}
+            />
 
-          <h2 id={titleId} className="mt-2 text-xl font-bold tracking-tight">
-            {challenge ? 'Verify your email' : 'Confirm your identity'}
-          </h2>
-
-          <p className="mt-2 text-sm leading-6 text-muted">
-            Additional verification is required to change user access.
-          </p>
-
-          <div className="my-5 space-y-3 rounded-xl border border-line bg-surface-muted p-4">
-            <div>
-              <p className="text-xs text-muted">Target account</p>
-
-              <p className="mt-1 break-all text-sm font-semibold">{targetLabel}</p>
-            </div>
-
-            <div>
-              <p className="text-xs text-muted">{action} role</p>
-
-              <p className="mt-1 text-sm font-semibold">
-                {operation.roleCode.replaceAll('_', ' ')}
-              </p>
-            </div>
-          </div>
-
-          {!challenge ? (
-            <div key="password" className="admin-stage-enter space-y-3">
-              <label htmlFor={`${titleId}-password`} className="block text-sm font-medium">
-                Current administrator password
-              </label>
-
-              <input
-                id={`${titleId}-password`}
-                type="password"
-                autoComplete="current-password"
-                required
-                maxLength={1024}
-                disabled={pending}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="admin-input w-full"
-                placeholder="Enter your password"
-              />
-
-              <div className="flex gap-2 text-xs leading-5 text-muted">
-                <Mail size={16} className="mt-0.5 shrink-0" />
-
-                <p>A verification code will be sent to your registered administrator email.</p>
-              </div>
-            </div>
-          ) : (
-            <div key="otp" className="admin-stage-enter space-y-3">
-              <p className="block text-sm font-medium">Six-digit verification code</p>
-
-              <OtpInput
-                value={otp}
-                onChange={setOtp}
-                disabled={pending || expired}
-                invalid={Boolean(error)}
-              />
-
-              <p className="text-xs text-muted">
-                {expired
-                  ? 'Verification code expired.'
-                  : `Code expires in ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className={expired ? 'text-xs text-danger' : 'text-xs text-muted'}>
+                {expired ? 'Verification code expired.' : 'Code expires in ' + countdown}
               </p>
 
               <button
                 type="button"
                 disabled={pending}
-                onClick={() => {
-                  setChallenge(null);
-                  setOtp('');
-                  setPassword('');
-                  setError('');
-                }}
-                className="text-sm font-medium text-primary"
+                onClick={restartVerification}
+                className="min-h-9 text-xs font-semibold text-primary"
               >
                 Start verification again
               </button>
             </div>
-          )}
+          </div>
+        )}
 
-          {error && (
-            <div
-              role="alert"
-              className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-            >
-              {error}
-            </div>
-          )}
-        </div>
+        {error && (
+          <div role="alert" className="vv-alert vv-alert-danger mt-4">
+            {error}
+          </div>
+        )}
 
-        <div className="space-y-3 border-t border-line p-6">
-          <button
-            type="submit"
-            disabled={pending || expired || (challenge ? otp.length !== 6 : password.length === 0)}
-            className="admin-button flex w-full items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <LockKeyhole size={16} />
-
-            {pending
-              ? 'Verifying...'
-              : challenge
-                ? `Verify and ${action.toLowerCase()} role`
-                : 'Send verification code'}
-          </button>
-
+        <div className="vv-dialog-actions">
           <button
             type="button"
             disabled={pending}
-            onClick={onClose}
-            className="admin-secondary-button w-full justify-center"
+            onClick={closeVerification}
+            className="vv-button-secondary"
           >
             Cancel
           </button>
+
+          <button
+            type="submit"
+            disabled={pending || expired || (challenge ? otp.length !== 6 : !password)}
+            className="vv-button"
+          >
+            {pending
+              ? 'Verifying...'
+              : challenge
+                ? 'Verify and ' + action.toLowerCase() + ' role'
+                : 'Send verification code'}
+          </button>
         </div>
       </form>
-    </dialog>
+    </AdminDialog>
   );
 }
