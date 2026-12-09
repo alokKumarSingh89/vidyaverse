@@ -8,6 +8,8 @@ import type { Prisma } from '../../../generated/prisma/client.js';
 
 import type { RoleCode } from '../../../generated/prisma/enums.js';
 
+import { assertRegisteredPermissionCodes } from '../utils/role-permission-policy.util.js';
+
 @Injectable()
 export class RolePermissionRepository {
   async findRole(transaction: Prisma.TransactionClient, code: RoleCode) {
@@ -41,6 +43,8 @@ export class RolePermissionRepository {
     transaction: Prisma.TransactionClient,
     codes: readonly string[],
   ) {
+    assertRegisteredPermissionCodes(codes);
+
     const permissions = await transaction.permission.findMany({
       where: {
         code: {
