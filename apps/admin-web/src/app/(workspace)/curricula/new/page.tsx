@@ -1,22 +1,30 @@
+import { notFound } from 'next/navigation';
+
 import { AdminPageHeader } from '@/components/admin-page-header';
 import { curriculumBreadcrumbs } from '@/components/curriculum-breadcrumbs';
-
-import { notFound } from 'next/navigation';
+import { CurriculumAuthoringForm } from '@/components/curriculum-authoring-form';
 
 import { ADMIN_PERMISSION, hasPermission } from '@/lib/auth/permissions';
 
 import { requireAdminSession } from '@/lib/server/session';
 
-import { CurriculumAuthoringForm } from '@/components/curriculum-authoring-form';
+import { loadProgramCourseOptions } from '@/lib/server/program-course-options';
 
 import { submitAuthoring } from '../authoring.actions';
 
 export default async function NewCurriculumPage() {
   const session = await requireAdminSession();
 
-  if (!hasPermission(session.principal.permissions, ADMIN_PERMISSION.CURRICULUM_CREATE)) {
+  const permissions = session.principal.permissions;
+
+  if (
+    !hasPermission(permissions, ADMIN_PERMISSION.CURRICULUM_CREATE) ||
+    !hasPermission(permissions, ADMIN_PERMISSION.CURRICULUM_READ)
+  ) {
     notFound();
   }
+
+  const courses = await loadProgramCourseOptions(session.token);
 
   const action = submitAuthoring.bind(null, {
     kind: 'curriculum',
@@ -32,7 +40,12 @@ export default async function NewCurriculumPage() {
         })}
       />
 
-      <CurriculumAuthoringForm kind="curriculum" action={action} cancelHref="/curricula" />
+      <CurriculumAuthoringForm
+        kind="curriculum"
+        action={action}
+        cancelHref="/curricula"
+        courses={courses}
+      />
     </div>
   );
 }

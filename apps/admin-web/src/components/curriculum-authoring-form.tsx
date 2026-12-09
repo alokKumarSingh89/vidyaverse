@@ -1,5 +1,8 @@
 'use client';
 
+import { ProgramCourseSelector } from './program-course-selector';
+import type { ProgramCourseOption } from '@/lib/server/program-course-options';
+
 import Link from 'next/link';
 
 import { useActionState } from 'react';
@@ -25,6 +28,7 @@ interface Props {
   readonly action: AuthoringAction;
   readonly cancelHref: string;
   readonly units?: readonly Option[];
+  readonly courses?: readonly ProgramCourseOption[];
 }
 
 const LABELS: Record<AuthoringKind, string> = {
@@ -150,12 +154,20 @@ function enumOptions(values: readonly string[]) {
   }));
 }
 
-export function CurriculumAuthoringForm({ kind, action, cancelHref, units = [] }: Props) {
+export function CurriculumAuthoringForm({
+  kind,
+  action,
+  cancelHref,
+  units = [],
+  courses = [],
+}: Props) {
   const [state, formAction, pending] = useActionState(action, {});
 
   const isContent = kind === 'unit' || kind === 'concept' || kind === 'objective';
 
   const missingUnits = kind === 'concept' && units.length === 0;
+
+  const missingCourses = kind === 'curriculum' && courses.length === 0;
 
   return (
     <form
@@ -194,15 +206,7 @@ export function CurriculumAuthoringForm({ kind, action, cancelHref, units = [] }
       <fieldset disabled={pending} className="min-w-0 space-y-5">
         <legend className="sr-only">Create {LABELS[kind]}</legend>
 
-        {kind === 'curriculum' && (
-          <Field
-            name="programCourseId"
-            label="Program course ID"
-            maxLength={36}
-            placeholder="Enter program course UUID"
-            help="The academic program course associated with this curriculum."
-          />
-        )}
+        {kind === 'curriculum' && <ProgramCourseSelector courses={courses} />}
 
         <Field
           name={kind === 'curriculum' ? 'name' : 'title'}
@@ -315,7 +319,11 @@ export function CurriculumAuthoringForm({ kind, action, cancelHref, units = [] }
           </Link>
         )}
 
-        <button type="submit" disabled={pending || missingUnits} className="vv-button">
+        <button
+          type="submit"
+          disabled={pending || missingUnits || missingCourses}
+          className="vv-button"
+        >
           {pending ? (
             <LoaderCircle
               size={17}
