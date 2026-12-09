@@ -221,7 +221,7 @@ export function RolePermissionEditor({
   }
 
   return (
-    <section className="admin-permission-editor space-y-5">
+    <section className="admin-permission-editor mx-auto w-full min-w-0 max-w-[1040px] space-y-5 pb-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
@@ -247,7 +247,7 @@ export function RolePermissionEditor({
         </button>
       </header>
 
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+      <div className="grid min-w-0 grid-cols-3 gap-2 sm:gap-3">
         {[
           {
             label: 'Granted',
@@ -265,7 +265,7 @@ export function RolePermissionEditor({
             color: 'text-danger',
           },
         ].map((item) => (
-          <div key={item.label} className="vv-panel p-3 sm:p-4">
+          <div key={item.label} className="vv-panel min-w-0 p-2.5 sm:p-4">
             <p className="text-xs text-muted sm:text-sm">{item.label}</p>
 
             <p className={['mt-1 text-xl font-semibold tabular-nums', item.color].join(' ')}>
@@ -283,7 +283,7 @@ export function RolePermissionEditor({
         disabled={stage !== 'edit'}
       />
 
-      <div className="admin-permission-actions">
+      <div className="admin-permission-actions flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="min-w-0">
           <p role="status" className="text-sm font-semibold text-heading">
             {changeCount} unsaved changes
@@ -296,7 +296,7 @@ export function RolePermissionEditor({
           </p>
         </div>
 
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="grid w-full min-w-0 grid-cols-1 gap-2 min-[360px]:grid-cols-2 xl:flex xl:w-auto xl:shrink-0 xl:justify-end">
           <button
             type="button"
             className="vv-button-secondary"

@@ -4,38 +4,13 @@
     max-width: 1040px;
     min-width: 0;
     margin-inline: auto;
-  }
-
-  .admin-permission-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-    align-items: start;
-    gap: 16px;
-  }
-
-  .admin-permission-row {
-    display: flex;
-    min-height: 52px;
-    min-width: 0;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 12px 4px;
-    cursor: pointer;
-  }
-
-  .admin-permission-row:hover {
-    background: var(--vv-canvas);
+    padding-bottom: 16px;
   }
 
   .admin-permission-actions {
     position: sticky;
     bottom: 12px;
     z-index: var(--vv-z-sticky);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
     padding: 12px 16px;
     border: 1px solid var(--vv-border);
     border-radius: var(--vv-radius-lg);
@@ -43,38 +18,25 @@
     box-shadow: var(--vv-shadow-panel);
   }
 
-  @media (max-width: 480px) {
+  .admin-permission-actions button {
+    min-width: 0;
+    white-space: normal;
+  }
+
+  @media (max-width: 767px) {
     .admin-permission-actions {
-      bottom: 8px;
+      bottom: max(8px, env(safe-area-inset-bottom));
       padding: 12px;
-    }
-
-    .admin-permission-actions > div {
-      flex-basis: 100%;
-    }
-  }
-}
-
-@layer components {
-  .admin-permission-editor {
-    padding-bottom: 16px;
-  }
-
-  .admin-permission-editor .vv-search {
-    width: min(100%, 320px);
-  }
-
-  .admin-permission-row {
-    border-radius: 6px;
-  }
-
-  @media (max-width: 640px) {
-    .admin-permission-editor .vv-search {
-      width: 100%;
     }
 
     .admin-permission-actions button {
       min-height: 44px;
+    }
+  }
+
+  @media (max-height: 480px) {
+    .admin-permission-actions {
+      position: static;
     }
   }
 }

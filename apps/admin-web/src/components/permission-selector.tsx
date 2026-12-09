@@ -59,7 +59,7 @@ export function PermissionSelector({
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="vv-search relative">
+        <div className="relative w-full min-w-0 sm:max-w-xs">
           <Search
             size={16}
             aria-hidden="true"
@@ -80,7 +80,7 @@ export function PermissionSelector({
         <div
           role="group"
           aria-label="Filter permissions"
-          className="flex max-w-full flex-wrap gap-1 rounded-lg bg-surface-muted p-1"
+          className="grid w-full min-w-0 grid-cols-2 gap-1 rounded-lg bg-surface-muted p-1 sm:flex sm:w-auto sm:flex-wrap"
         >
           {filters.map((item) => (
             <button
@@ -90,7 +90,7 @@ export function PermissionSelector({
               disabled={disabled}
               onClick={() => setFilter(item.value)}
               className={[
-                'min-h-9 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                'min-h-11 rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-9',
                 filter === item.value
                   ? 'bg-surface text-primary shadow-card'
                   : 'text-muted hover:text-heading',
@@ -121,7 +121,7 @@ export function PermissionSelector({
         </div>
       )}
 
-      <div className="admin-permission-grid">
+      <div className="grid min-w-0 grid-cols-1 gap-4">
         {groups.map((group) => {
           const expanded =
             !collapsed.includes(group.key) || Boolean(search.trim()) || filter !== 'all';
@@ -158,28 +158,39 @@ export function PermissionSelector({
               </button>
 
               {expanded && (
-                <div className="divide-y divide-line px-3">
+                <div className="grid min-w-0 grid-cols-1 gap-2 p-3 xl:grid-cols-2">
                   {group.items.map((permission) => {
                     const checked = selectedSet.has(permission.code);
 
                     const changed = checked !== originalSet.has(permission.code);
 
                     return (
-                      <label key={permission.code} className="admin-permission-row">
+                      <label
+                        key={permission.code}
+                        className={[
+                          'grid min-h-16 min-w-0 grid-cols-[20px_minmax(0,1fr)] items-start gap-x-3 gap-y-1 rounded-lg border p-3 transition-colors',
+                          disabled
+                            ? 'cursor-not-allowed opacity-70'
+                            : 'cursor-pointer hover:border-primary',
+                          checked
+                            ? 'border-primary/25 bg-primary-soft/40'
+                            : 'border-line bg-surface',
+                        ].join(' ')}
+                      >
                         <input
                           type="checkbox"
-                          className="vv-checkbox mt-0.5"
+                          className="vv-checkbox mt-0.5 size-[18px] shrink-0"
                           checked={checked}
                           disabled={disabled}
                           onChange={() => onToggle(permission.code)}
                         />
 
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-medium text-heading">
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium leading-relaxed text-heading">
                             {permission.name}
                           </span>
 
-                          <span className="block text-xs break-all text-muted">
+                          <span className="mt-1 block text-xs wrap-anywhere text-muted">
                             {permission.code}
                           </span>
 
@@ -193,7 +204,7 @@ export function PermissionSelector({
                         {changed && (
                           <span
                             className={[
-                              'shrink-0 rounded-md px-2 py-1 text-[11px] font-medium',
+                              'col-start-2 w-fit rounded-md px-2 py-1 text-[11px] font-medium',
                               checked
                                 ? 'bg-success-soft text-success'
                                 : 'bg-danger-soft text-danger',
