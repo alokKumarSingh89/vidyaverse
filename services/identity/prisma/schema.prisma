@@ -179,6 +179,7 @@ enum SessionStatus {
 }
 
 enum SessionRevocationReason {
+  ACCOUNT_DELETED
   USER_LOGOUT
   USER_LOGOUT_ALL
   DEVICE_REMOVED
@@ -247,6 +248,7 @@ enum RefreshTokenFamilyStatus {
 }
 
 enum RefreshTokenRevocationReason {
+  ACCOUNT_DELETED
   USER_LOGOUT
   USER_LOGOUT_ALL
   DEVICE_REMOVED
@@ -358,6 +360,7 @@ model SuperAdminBootstrapState {
 }
 
 enum AccountLifecycleAction {
+  ACCOUNT_DELETED
   ACCOUNT_UPDATED
   ACCOUNT_INVITED
   ACCOUNT_SUSPENDED

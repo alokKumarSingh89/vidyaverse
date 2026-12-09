@@ -35,6 +35,10 @@ import { AdminUserInvitationController } from './controllers/admin-user-invitati
 import { AdminUserUpdateService } from './services/admin-user-update.service.js';
 import { AdminUserUpdateController } from './controllers/admin-user-update.controller.js';
 
+import { AdminUserDeletionService } from './services/admin-user-deletion.service.js';
+import { AdminUserDeletionRepository } from './repositories/admin-user-deletion.repository.js';
+import { AdminUserDeletionController } from './controllers/admin-user-deletion.controller.js';
+
 @Module({
   imports: [
     DatabaseModule,
@@ -45,6 +49,7 @@ import { AdminUserUpdateController } from './controllers/admin-user-update.contr
   ],
 
   controllers: [
+    AdminUserDeletionController,
     AdminUserUpdateController,
     AdminUserInvitationController,
     AdminUsersController,
@@ -55,6 +60,8 @@ import { AdminUserUpdateController } from './controllers/admin-user-update.contr
   ],
 
   providers: [
+    AdminUserDeletionRepository,
+    AdminUserDeletionService,
     AdminUserUpdateService,
     AdminUserInvitationService,
     UserAdministrationRepository,
