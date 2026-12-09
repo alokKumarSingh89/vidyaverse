@@ -218,7 +218,7 @@ export class ProgramCourseService {
         });
 
         assertUnreferenced(
-          activeCurricula,
+          nonArchivedCurricula,
           'Archive dependent curricula before deactivating this course',
         );
       }
