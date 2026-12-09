@@ -9,7 +9,7 @@ import type {
   SaveEducationSystemDto,
 } from '../dto/education-system.dto.js';
 
-import { throwCatalogError } from '../utils/catalog-error.util.js';
+import { assertUnreferenced, withCatalogMutation } from '../utils/catalog-transaction.util.js';
 
 const SYSTEM_SELECT = {
   id: true,
@@ -136,63 +136,73 @@ export class EducationSystemService {
   }
 
   async create(input: SaveEducationSystemDto) {
-    try {
-      const record = await this.prisma.educationSystem.create({
+    return withCatalogMutation(this.prisma, async (tx) => {
+      const record = await tx.educationSystem.create({
         data: saveData(input),
         select: SYSTEM_SELECT,
       });
 
       return serializeSystem(record);
-    } catch (error) {
-      throwCatalogError(error);
-    }
+    });
   }
 
   async update(id: string, input: SaveEducationSystemDto) {
-    try {
-      const record = await this.prisma.educationSystem.update({
+    return withCatalogMutation(this.prisma, async (tx) => {
+      const existing = await tx.educationSystem.findUnique({
+        where: { id },
+        select: { id: true },
+      });
+
+      if (!existing) {
+        throw new NotFoundException('Education system not found');
+      }
+
+      if (input.status !== 'ACTIVE') {
+        const activeAuthorities = await tx.academicAuthority.count({
+          where: {
+            educationSystemId: id,
+            status: 'ACTIVE',
+          },
+        });
+
+        assertUnreferenced(activeAuthorities, 'Deactivate dependent academic authorities first');
+      }
+
+      const record = await tx.educationSystem.update({
         where: { id },
         data: saveData(input),
         select: SYSTEM_SELECT,
       });
 
       return serializeSystem(record);
-    } catch (error) {
-      throwCatalogError(error);
-    }
+    });
   }
 
   async remove(id: string): Promise<void> {
-    try {
-      await this.prisma.$transaction(async (tx) => {
-        const record = await tx.educationSystem.findUnique({
-          where: { id },
-          select: {
-            id: true,
-            _count: {
-              select: {
-                authorities: true,
-              },
+    await withCatalogMutation(this.prisma, async (tx) => {
+      const record = await tx.educationSystem.findUnique({
+        where: { id },
+        select: {
+          _count: {
+            select: {
+              authorities: true,
             },
           },
-        });
-
-        if (!record) {
-          throw new NotFoundException('Education system not found');
-        }
-
-        if (record._count.authorities > 0) {
-          throw new ConflictException(
-            'Remove dependent academic authorities before deleting this education system',
-          );
-        }
-
-        await tx.educationSystem.delete({
-          where: { id },
-        });
+        },
       });
-    } catch (error) {
-      throwCatalogError(error);
-    }
+
+      if (!record) {
+        throw new NotFoundException('Education system not found');
+      }
+
+      assertUnreferenced(
+        record._count.authorities,
+        'Remove dependent academic authorities before deleting this education system',
+      );
+
+      await tx.educationSystem.delete({
+        where: { id },
+      });
+    });
   }
 }

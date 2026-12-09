@@ -41,7 +41,15 @@ describe('EducationSystemService', () => {
     delete: vi.fn(),
   };
 
-  const transactionClient = { educationSystem };
+  const academicAuthority = {
+    count: vi.fn(),
+  };
+
+  const transactionClient = {
+    educationSystem,
+    academicAuthority,
+    $executeRaw: vi.fn().mockResolvedValue(0),
+  };
 
   const prisma = {
     educationSystem,
@@ -54,6 +62,7 @@ describe('EducationSystemService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    academicAuthority.count.mockResolvedValue(0);
 
     educationSystem.findUnique.mockResolvedValue(record);
     educationSystem.findMany.mockResolvedValue([record]);
@@ -185,5 +194,27 @@ describe('EducationSystemService', () => {
     await expect(service.remove(ID)).rejects.toBeInstanceOf(NotFoundException);
 
     expect(educationSystem.delete).not.toHaveBeenCalled();
+  });
+
+  it('rejects deactivation when active authorities exist', async () => {
+    academicAuthority.count.mockResolvedValueOnce(2);
+
+    await expect(
+      service.update(ID, {
+        ...input,
+        status: 'INACTIVE',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(educationSystem.update).not.toHaveBeenCalled();
+  });
+
+  it('allows deactivation without active authorities', async () => {
+    await service.update(ID, {
+      ...input,
+      status: 'INACTIVE',
+    });
+
+    expect(educationSystem.update).toHaveBeenCalled();
   });
 });
