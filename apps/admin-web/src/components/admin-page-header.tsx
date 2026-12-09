@@ -1,13 +1,8 @@
 import type { ReactNode } from 'react';
 
-import Link from 'next/link';
+import { AdminBreadcrumbs, type AdminBreadcrumb } from './admin-breadcrumbs';
 
-import { ChevronRight } from 'lucide-react';
-
-export interface AdminBreadcrumb {
-  readonly label: string;
-  readonly href?: string;
-}
+export type { AdminBreadcrumb } from './admin-breadcrumbs';
 
 interface AdminPageHeaderProps {
   readonly title: string;
@@ -26,36 +21,7 @@ export function AdminPageHeader({
 }: AdminPageHeaderProps) {
   return (
     <header className="space-y-4">
-      {breadcrumbs.length > 0 && (
-        <nav aria-label="Breadcrumb">
-          <ol className="flex flex-wrap items-center gap-2 text-xs">
-            {breadcrumbs.map((item, index) => {
-              const last = index === breadcrumbs.length - 1;
-
-              return (
-                <li key={index} className="flex min-w-0 items-center gap-2">
-                  {index > 0 && (
-                    <ChevronRight size={12} className="shrink-0 text-muted" aria-hidden="true" />
-                  )}
-
-                  {item.href && !last ? (
-                    <Link href={item.href} className="break-words text-muted hover:text-primary">
-                      {item.label}
-                    </Link>
-                  ) : (
-                    <span
-                      aria-current={last ? 'page' : undefined}
-                      className="break-words font-medium text-heading"
-                    >
-                      {item.label}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
-      )}
+      <AdminBreadcrumbs items={breadcrumbs} />
 
       <div className="vv-page-header">
         <div className="flex min-w-0 items-start gap-3">

@@ -1,5 +1,7 @@
 'use client';
 
+import { PermissionEditorActions } from './permission-editor-actions';
+
 import { OtpInput } from './otp-input';
 import { AdminDialog } from './admin-dialog';
 import { AdminPasswordField } from './admin-password-field';
@@ -221,7 +223,12 @@ export function RolePermissionEditor({
   }
 
   return (
-    <section className="admin-permission-editor mx-auto w-full min-w-0 max-w-[1040px] space-y-5 pb-4">
+    <section
+      className={[
+        'admin-permission-editor mx-auto w-full min-w-0 max-w-none space-y-5',
+        changeCount > 0 && stage === 'edit' ? 'pb-48' : 'pb-4',
+      ].join(' ')}
+    >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
@@ -283,39 +290,12 @@ export function RolePermissionEditor({
         disabled={stage !== 'edit'}
       />
 
-      <div className="admin-permission-actions flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="min-w-0">
-          <p role="status" className="text-sm font-semibold text-heading">
-            {changeCount} unsaved changes
-          </p>
-
-          <p className="mt-1 text-xs text-muted">
-            {changed
-              ? 'Security verification is required to save.'
-              : 'Select permissions to make changes.'}
-          </p>
-        </div>
-
-        <div className="grid w-full min-w-0 grid-cols-1 gap-2 min-[360px]:grid-cols-2 xl:flex xl:w-auto xl:shrink-0 xl:justify-end">
-          <button
-            type="button"
-            className="vv-button-secondary"
-            disabled={!changed || stage !== 'edit'}
-            onClick={() => setSelected([...grantedPermissions].sort())}
-          >
-            Reset changes
-          </button>
-
-          <button
-            type="button"
-            className="vv-button"
-            disabled={!changed || stage !== 'edit'}
-            onClick={reviewChanges}
-          >
-            Review changes
-          </button>
-        </div>
-      </div>
+      <PermissionEditorActions
+        changeCount={changeCount}
+        disabled={stage !== 'edit'}
+        onReset={() => setSelected([...grantedPermissions].sort())}
+        onReview={reviewChanges}
+      />
 
       <AdminDialog
         open={stage !== 'edit'}

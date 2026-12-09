@@ -76,7 +76,7 @@ describe('Permission selector responsive layout', () => {
 
       expect(label?.classList.contains('grid')).toBe(true);
 
-      expect(label?.classList.contains('grid-cols-[20px_minmax(0,1fr)]')).toBe(true);
+      expect(label?.classList.contains('grid-cols-[minmax(0,1fr)_24px]')).toBe(true);
     }
   });
 

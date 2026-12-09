@@ -1,3 +1,4 @@
+import { AdminBreadcrumbs } from '@/components/admin-breadcrumbs';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
@@ -51,13 +52,26 @@ export default async function EditRolePermissionsPage({ params }: Props) {
   const [role, catalog] = await Promise.all([getRole(token, roleCode), listPermissions(token)]);
 
   return (
-    <div className="space-y-7">
-      <Link
-        href={'/access-management/roles/' + roleCode}
-        className="text-sm font-medium text-primary"
-      >
-        Back to role details
-      </Link>
+    <div className="space-y-4">
+      <AdminBreadcrumbs
+        items={[
+          {
+            label: 'Access management',
+            href: '/access-management',
+          },
+          {
+            label: 'Roles',
+            href: '/access-management/roles',
+          },
+          {
+            label: role.name,
+            href: '/access-management/roles/' + role.code,
+          },
+          {
+            label: 'Edit permissions',
+          },
+        ]}
+      />
 
       <RolePermissionEditor
         roleCode={role.code}

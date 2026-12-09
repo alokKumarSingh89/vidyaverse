@@ -61,12 +61,14 @@ describe('Role permission editor', () => {
     expect(screen.getByText('Edit Administrator permissions')).toBeTruthy();
   });
 
-  it('disables review when no permissions have changed', () => {
+  it('hides review when no permissions have changed', () => {
     renderEditor();
 
-    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Review changes' });
-
-    expect(button.disabled).toBe(true);
+    expect(
+      screen.queryByRole('button', {
+        name: 'Review changes',
+      }),
+    ).toBeNull();
   });
 
   it('shows granted permissions as selected', () => {
@@ -106,7 +108,7 @@ describe('Role permission editor', () => {
 
     fireEvent.click(checkbox);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
 
     expect(checkbox.checked).toBe(false);
   });

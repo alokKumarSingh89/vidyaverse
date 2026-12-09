@@ -168,24 +168,28 @@ export function PermissionSelector({
                       <label
                         key={permission.code}
                         className={[
-                          'grid min-h-16 min-w-0 grid-cols-[20px_minmax(0,1fr)] items-start gap-x-3 gap-y-1 rounded-lg border p-3 transition-colors',
+                          'grid min-h-16 min-w-0 grid-cols-[minmax(0,1fr)_24px] items-center gap-x-4 gap-y-2 rounded-xl border p-4 transition-colors duration-150 motion-reduce:transition-none',
                           disabled
                             ? 'cursor-not-allowed opacity-70'
-                            : 'cursor-pointer hover:border-primary',
+                            : 'cursor-pointer hover:border-primary/60 hover:bg-primary-soft/20',
                           checked
-                            ? 'border-primary/25 bg-primary-soft/40'
+                            ? 'border-primary/30 bg-primary-soft/50'
                             : 'border-line bg-surface',
                         ].join(' ')}
                       >
                         <input
                           type="checkbox"
-                          className="vv-checkbox mt-0.5 size-[18px] shrink-0"
+                          className="col-start-2 row-start-1 size-6 cursor-pointer appearance-none rounded-[7px] border-[1.5px] border-control-border bg-surface transition-colors duration-150 checked:border-primary checked:bg-primary checked:bg-[url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2024%2024%22%20fill=%22none%22%20stroke=%22white%22%20stroke-width=%223%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22m6%2012%204%204%208-8%22/%3E%3C/svg%3E')] checked:bg-size-[18px] checked:bg-center checked:bg-no-repeat focus:not-focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-not-allowed motion-reduce:transition-none forced-colors:appearance-auto"
                           checked={checked}
                           disabled={disabled}
-                          onChange={() => onToggle(permission.code)}
+                          onChange={() => {
+                            if (disabled) return;
+
+                            onToggle(permission.code);
+                          }}
                         />
 
-                        <span className="min-w-0">
+                        <span className="col-start-1 row-start-1 min-w-0">
                           <span className="block text-sm font-medium leading-relaxed text-heading">
                             {permission.name}
                           </span>
@@ -204,7 +208,7 @@ export function PermissionSelector({
                         {changed && (
                           <span
                             className={[
-                              'col-start-2 w-fit rounded-md px-2 py-1 text-[11px] font-medium',
+                              'col-start-1 w-fit rounded-md px-2 py-1 text-[11px] font-medium',
                               checked
                                 ? 'bg-success-soft text-success'
                                 : 'bg-danger-soft text-danger',

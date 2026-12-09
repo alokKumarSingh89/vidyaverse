@@ -42,7 +42,7 @@ describe('OtpInput', () => {
 
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
 
-    expect(container.querySelectorAll('.admin-otp-box')).toHaveLength(6);
+    expect(container.querySelectorAll('[data-active]')).toHaveLength(6);
   });
 
   it('supports complete code entry', () => {
@@ -136,7 +136,7 @@ describe('OtpInput', () => {
   it('displays the correct digits in the visual boxes', () => {
     const { container } = render(<Harness initialValue="012345" />);
 
-    const boxes = Array.from(container.querySelectorAll('.admin-otp-box'));
+    const boxes = Array.from(container.querySelectorAll('[data-active]'));
 
     expect(boxes.map((box) => box.textContent).join('')).toBe('012345');
   });
