@@ -76,11 +76,7 @@ export function RoleStepUpDialog({ operation, targetLabel, onClose, onSuccess }:
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
 
-    if (
-      busy.current ||
-      expired ||
-      (challenge ? !/^[0-9]{6}$/.test(otp) : !password)
-    ) return;
+    if (busy.current || expired || (challenge ? !/^[0-9]{6}$/.test(otp) : !password)) return;
 
     busy.current = true;
 
@@ -204,9 +200,7 @@ export function RoleStepUpDialog({ operation, targetLabel, onClose, onSuccess }:
             </div>
           ) : (
             <div key="otp" className="admin-stage-enter space-y-3">
-              <p className="block text-sm font-medium">
-                Six-digit verification code
-              </p>
+              <p className="block text-sm font-medium">Six-digit verification code</p>
 
               <OtpInput
                 value={otp}

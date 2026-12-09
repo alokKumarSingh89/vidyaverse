@@ -1,18 +1,8 @@
 import { useState } from 'react';
 
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-import {
-  afterEach,
-  describe,
-  expect,
-  it,
-} from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { OtpInput } from './otp-input';
 
@@ -27,11 +17,7 @@ function Harness({
 
   return (
     <>
-      <OtpInput
-        value={value}
-        onChange={setValue}
-        disabled={disabled}
-      />
+      <OtpInput value={value} onChange={setValue} disabled={disabled} />
 
       <output data-testid="otp-value">{value}</output>
     </>

@@ -10,10 +10,7 @@ import { RolePermissionEditLink } from '@/components/role-permission-edit-link';
 import { ADMIN_PERMISSION } from '@/lib/auth/permissions';
 import { isRoleCode } from '@/lib/auth/authorization-catalog.validation';
 
-import {
-  catalogRequest,
-  requireCatalogAccess,
-} from '@/lib/server/authorization-catalog-access';
+import { catalogRequest, requireCatalogAccess } from '@/lib/server/authorization-catalog-access';
 
 import { getRole } from '@/lib/server/authorization-catalog-client';
 
@@ -24,9 +21,7 @@ interface Props {
 }
 
 export default async function RoleDetailsPage({ params }: Props) {
-  const session = await requireCatalogAccess(
-    ADMIN_PERMISSION.ROLE_READ,
-  );
+  const session = await requireCatalogAccess(ADMIN_PERMISSION.ROLE_READ);
 
   if (!session) {
     return <AdminAccessDenied />;
@@ -38,9 +33,7 @@ export default async function RoleDetailsPage({ params }: Props) {
     notFound();
   }
 
-  const role = await catalogRequest(
-    () => getRole(session.token, roleCode),
-  );
+  const role = await catalogRequest(() => getRole(session.token, roleCode));
 
   if (!role) {
     return <AdminAccessDenied />;
@@ -68,18 +61,12 @@ export default async function RoleDetailsPage({ params }: Props) {
                 Role configuration
               </p>
 
-              <h1 className="text-2xl font-bold tracking-tight text-heading">
-                {role.name}
-              </h1>
+              <h1 className="text-2xl font-bold tracking-tight text-heading">{role.name}</h1>
 
-              <p className="mt-1 text-xs font-medium text-muted">
-                {role.code}
-              </p>
+              <p className="mt-1 text-xs font-medium text-muted">{role.code}</p>
 
               {role.description && (
-                <p className="mt-3 text-sm leading-6 text-body">
-                  {role.description}
-                </p>
+                <p className="mt-3 text-sm leading-6 text-body">{role.description}</p>
               )}
             </div>
           </div>
@@ -98,9 +85,7 @@ export default async function RoleDetailsPage({ params }: Props) {
             <div>
               <p className="text-xs text-muted">Assigned permissions</p>
 
-              <p className="mt-1 text-xl font-bold text-heading">
-                {role.permissions.length}
-              </p>
+              <p className="mt-1 text-xl font-bold text-heading">{role.permissions.length}</p>
             </div>
           </div>
 
@@ -108,9 +93,7 @@ export default async function RoleDetailsPage({ params }: Props) {
             <p className="text-xs text-muted">Role type</p>
 
             <p className="mt-1 text-sm font-semibold text-heading">
-              {role.code === 'SUPER_ADMIN'
-                ? 'Protected system role'
-                : 'System role'}
+              {role.code === 'SUPER_ADMIN' ? 'Protected system role' : 'System role'}
             </p>
           </div>
         </div>
@@ -118,19 +101,12 @@ export default async function RoleDetailsPage({ params }: Props) {
 
       <section className="space-y-4">
         <div>
-          <h2 className="text-xl font-semibold text-heading">
-            Assigned permissions
-          </h2>
+          <h2 className="text-xl font-semibold text-heading">Assigned permissions</h2>
 
-          <p className="mt-1 text-sm text-muted">
-            Current permission assignments for this role.
-          </p>
+          <p className="mt-1 text-sm text-muted">Current permission assignments for this role.</p>
         </div>
 
-        <AuthorizationPermissionList
-          permissions={role.permissions}
-          assigned
-        />
+        <AuthorizationPermissionList permissions={role.permissions} assigned />
       </section>
     </div>
   );

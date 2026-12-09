@@ -138,7 +138,7 @@ describe('Role permission editor', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }));
 
-    expect(await screen.findByLabelText('Verification code')).toBeTruthy();
+    expect(await screen.findByRole('group', { name: 'Verification code' })).toBeTruthy();
 
     expect(fetchMock).toHaveBeenCalledOnce();
 

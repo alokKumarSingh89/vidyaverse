@@ -7,16 +7,9 @@ import { canManageRolePermissions } from '@/lib/server/role-permission-access';
 
 import { requireAdminSession } from '@/lib/server/session';
 
-import {
-  ADMIN_PERMISSION,
-  hasPermission,
-} from '@/lib/auth/permissions';
+import { ADMIN_PERMISSION, hasPermission } from '@/lib/auth/permissions';
 
-export async function RolePermissionEditLink({
-  roleCode,
-}: {
-  roleCode: string;
-}) {
+export async function RolePermissionEditLink({ roleCode }: { roleCode: string }) {
   if (!isEditableRole(roleCode)) return null;
 
   const { token, principal } = await requireAdminSession();

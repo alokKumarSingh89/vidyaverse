@@ -363,7 +363,11 @@ export function RolePermissionEditor({
       )}
 
       {stage === 'password' && (
-        <form key="password" onSubmit={createChallenge} className="admin-stage-enter admin-panel space-y-5 p-6">
+        <form
+          key="password"
+          onSubmit={createChallenge}
+          className="admin-stage-enter admin-panel space-y-5 p-6"
+        >
           <h2 className="text-lg font-semibold text-heading">Confirm your password</h2>
 
           <label className="block space-y-2">
