@@ -14,6 +14,7 @@ export interface AdminUserDeviceSummary {
 }
 
 export interface AdminUserDetailsResult extends AdminUserDetails {
-  readonly sessions: AdminUserSessionSummary;
-  readonly devices: AdminUserDeviceSummary;
+  readonly sessions: AdminUserSessionSummary | null;
+
+  readonly devices: AdminUserDeviceSummary | null;
 }
