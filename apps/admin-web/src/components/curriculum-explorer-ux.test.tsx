@@ -205,12 +205,37 @@ describe('Curriculum authoring UX', () => {
     expect(container.querySelector('form')).toHaveClass('vv-form-wide');
   });
 
-  it('provides help text for the program course ID', () => {
+  it('provides accessible help text for the program course selector', () => {
     render(<CurriculumAuthoringForm kind="curriculum" action={action} cancelHref="/curricula" />);
 
-    expect(screen.getByLabelText('Program course ID')).toHaveAccessibleDescription(
-      'The academic program course associated with this curriculum.',
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Program course',
+      }),
+    ).toHaveAccessibleDescription(
+      'Select the academic program course associated with this curriculum.',
     );
+  });
+
+  it('prevents curriculum creation when no active courses are available', () => {
+    render(
+      <CurriculumAuthoringForm
+        kind="curriculum"
+        action={action}
+        cancelHref="/curricula"
+        courses={[]}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Create curriculum',
+      }),
+    ).toBeDisabled();
+
+    expect(
+      screen.getByText('No active courses match the selected academic filters.'),
+    ).toBeInTheDocument();
   });
 
   it('prevents concept creation without learning units', () => {

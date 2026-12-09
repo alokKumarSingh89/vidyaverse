@@ -172,6 +172,7 @@ export function ProgramCourseSelector({
         <select
           id="programCourseId"
           name="programCourseId"
+          aria-describedby="program-course-help"
           className="vv-select"
           required
           value={courseId}
@@ -187,6 +188,10 @@ export function ProgramCourseSelector({
             </option>
           ))}
         </select>
+
+        <p id="program-course-help" className="vv-help-text">
+          Select the academic program course associated with this curriculum.
+        </p>
 
         <p className="vv-help-text" role="status">
           {availableCourses.length} available courses

@@ -12,7 +12,16 @@ describe('CurriculumAuthoringForm', () => {
 
     expect(screen.getByLabelText('Curriculum name')).toBeTruthy();
 
-    expect(screen.getByLabelText('Program course ID')).toBeTruthy();
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Program course',
+      }),
+    ).toBeTruthy();
+
+    expect(screen.getByLabelText('Academic authority')).toBeTruthy();
+    expect(screen.getByLabelText('Academic program')).toBeTruthy();
+    expect(screen.getByLabelText('Academic level')).toBeTruthy();
+    expect(screen.getByLabelText('Academic term')).toBeTruthy();
 
     expect(
       screen.getByRole('button', {
