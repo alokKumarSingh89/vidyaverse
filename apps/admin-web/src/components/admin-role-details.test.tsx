@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { cleanup, render, screen, within } from '@testing-library/react';
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -48,7 +49,7 @@ const superAdministrator: RoleCatalogItem = {
 };
 
 function EditAction() {
-  return <a href="/access-management/roles/ADMIN/edit">Edit permissions</a>;
+  return <Link href="/access-management/roles/ADMIN/edit">Edit permissions</Link>;
 }
 
 afterEach(cleanup);
