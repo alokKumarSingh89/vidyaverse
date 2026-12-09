@@ -1,17 +1,23 @@
 import Link from 'next/link';
-
 import { notFound } from 'next/navigation';
-
-import { Globe, Plus } from 'lucide-react';
+import { Globe, Plus, Search } from 'lucide-react';
 
 import { AdminPageHeader } from '@/components/admin-page-header';
-
+import { AdminDataTable, type AdminTableColumn } from '@/components/admin-data-table';
+import { AdminStatusIndicator } from '@/components/admin-status-indicator';
+import { AdminEmptyState } from '@/components/admin-empty-state';
+import { AdminTablePagination } from '@/components/admin-table-pagination';
 import { CatalogRecordActions } from '@/components/academic-catalog/catalog-record-actions';
 
-import { canManageCatalog, CATALOG_STATUSES, isCatalogStatus } from '@/lib/auth/academic-catalog';
+import {
+  canManageCatalog,
+  CATALOG_STATUSES,
+  isCatalogStatus,
+  type CatalogAction,
+  type EducationSystem,
+} from '@/lib/auth/academic-catalog';
 
 import { requireAdminSession } from '@/lib/server/session';
-
 import { listEducationSystems } from '@/lib/server/education-system-client';
 
 import { removeEducationSystem } from './actions';
@@ -28,24 +34,33 @@ interface Props {
 
 export default async function EducationSystemsPage({ searchParams }: Props) {
   const session = await requireAdminSession();
-
   const permissions = session.principal.permissions;
 
-  const allowed = (action: 'read' | 'create' | 'update' | 'delete') =>
+  const allowed = (action: CatalogAction) =>
     canManageCatalog(permissions, 'education-systems', action);
 
   if (!allowed('read')) notFound();
 
   const query = await searchParams;
 
-  const search = typeof query.search === 'string' ? query.search.trim().slice(0, 100) : '';
+  const search =
+    typeof query.search === 'string'
+      ? query.search.trim().slice(0, 100)
+      : '';
 
-  const status = isCatalogStatus(query.status) ? query.status : undefined;
+  const status = isCatalogStatus(query.status)
+    ? query.status
+    : undefined;
 
-  const requestedPage = typeof query.page === 'string' ? Number(query.page) : 1;
+  const requestedPage =
+    typeof query.page === 'string'
+      ? Number(query.page)
+      : 1;
 
   const page =
-    Number.isSafeInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 1000
+    Number.isSafeInteger(requestedPage) &&
+    requestedPage >= 1 &&
+    requestedPage <= 1000
       ? requestedPage
       : 1;
 
@@ -66,15 +81,89 @@ export default async function EducationSystemsPage({ searchParams }: Props) {
     return `${BASE}?${params}`;
   }
 
+  const columns: AdminTableColumn<EducationSystem>[] = [
+    {
+      key: 'name',
+      label: 'Education system',
+      render: (system) => (
+        <div className="min-w-0 max-w-md space-y-1">
+          <Link
+            href={`${BASE}/${system.id}`}
+            className="font-semibold break-words text-heading hover:text-primary"
+          >
+            {system.name}
+          </Link>
+
+          <p className="text-xs font-medium text-muted">
+            {system.code}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'country',
+      label: 'Country code',
+      render: (system) => (
+        <span className="text-sm text-slate-600">
+          {system.countryCode ?? 'Not specified'}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (system) => (
+        <AdminStatusIndicator status={system.status} />
+      ),
+    },
+    {
+      key: 'authorities',
+      label: 'Authorities',
+      align: 'right',
+      render: (system) => (
+        <span className="tabular-nums text-sm text-slate-600">
+          {system.authorityCount}
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      align: 'right',
+      render: (system) => (
+        <div className="flex lg:justify-end">
+          <CatalogRecordActions
+            name={system.name}
+            viewHref={`${BASE}/${system.id}`}
+            editHref={
+              allowed('update')
+                ? `${BASE}/${system.id}/edit`
+                : undefined
+            }
+            deleteAction={
+              allowed('delete')
+                ? removeEducationSystem.bind(null, system.id)
+                : undefined
+            }
+            deletionBlocked={system.authorityCount > 0}
+          />
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className="vv-page min-w-0">
       <AdminPageHeader
         title="Education systems"
         description="Manage national and international education systems."
-        icon={<Globe size={22} />}
+        icon={<Globe size={22} aria-hidden="true" />}
         breadcrumbs={[
           { label: 'Workspace', href: '/' },
-          { label: 'Academic catalog', href: '/academic-catalog' },
+          {
+            label: 'Academic catalog',
+            href: '/academic-catalog',
+          },
           { label: 'Education systems' },
         ]}
         actions={
@@ -87,122 +176,124 @@ export default async function EducationSystemsPage({ searchParams }: Props) {
         }
       />
 
-      <form action={BASE} method="get" className="vv-panel flex flex-wrap items-end gap-3 p-4">
-        <div className="vv-field min-w-0 flex-1">
-          <label className="vv-label" htmlFor="catalog-search">
-            Search
-          </label>
-          <input
-            id="catalog-search"
-            name="search"
-            className="vv-input"
-            defaultValue={search}
-            maxLength={100}
-            placeholder="Search by name or code"
-          />
-        </div>
+      <section className="vv-panel min-w-0 overflow-hidden">
+        <form
+          key={`${search}:${status ?? ''}`}
+          action={BASE}
+          method="get"
+          className="flex flex-wrap items-end gap-3 p-4"
+        >
+          <div className="vv-field w-full min-w-0 sm:w-64">
+            <label className="vv-label" htmlFor="catalog-search">
+              Search
+            </label>
 
-        <div className="vv-field">
-          <label className="vv-label" htmlFor="catalog-status">
-            Status
-          </label>
-          <select
-            id="catalog-status"
-            name="status"
-            className="vv-select"
-            defaultValue={status ?? ''}
-          >
-            <option value="">All statuses</option>
-            {CATALOG_STATUSES.map((value) => (
-              <option key={value} value={value}>
-                {value[0] + value.slice(1).toLowerCase()}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <button type="submit" className="vv-button-secondary">
-          Search
-        </button>
-
-        {(search || status) && (
-          <Link href={BASE} className="vv-button-ghost">
-            Clear
-          </Link>
-        )}
-      </form>
-
-      {result.items.length === 0 ? (
-        <div className="vv-panel space-y-2 p-6 text-center">
-          <Globe size={28} className="mx-auto text-muted" aria-hidden="true" />
-          <h2 className="vv-card-title">No education systems found</h2>
-          <p className="vv-help-text">Try another search or add an education system.</p>
-        </div>
-      ) : (
-        <ul className="vv-panel divide-y divide-border">
-          {result.items.map((system) => (
-            <li
-              key={system.id}
-              className="flex flex-col gap-3 p-4 xl:flex-row xl:items-center xl:justify-between"
-            >
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
-                  <Globe size={20} aria-hidden="true" />
-                </span>
-
-                <div className="min-w-0 space-y-1">
-                  <Link
-                    href={`${BASE}/${system.id}`}
-                    className="font-semibold break-words text-heading hover:text-primary"
-                  >
-                    {system.name}
-                  </Link>
-
-                  <p className="vv-help-text">
-                    {system.code} · {system.countryCode ?? 'No country'}
-                  </p>
-
-                  <p className="text-xs text-muted">
-                    {system.authorityCount} academic authorities · {system.status}
-                  </p>
-                </div>
-              </div>
-
-              <CatalogRecordActions
-                name={system.name}
-                viewHref={`${BASE}/${system.id}`}
-                editHref={allowed('update') ? `${BASE}/${system.id}/edit` : undefined}
-                deleteAction={
-                  allowed('delete') ? removeEducationSystem.bind(null, system.id) : undefined
-                }
-                deletionBlocked={system.authorityCount > 0}
+            <div className="relative">
+              <Search
+                size={16}
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               />
-            </li>
-          ))}
-        </ul>
-      )}
 
-      <div className="vv-panel flex flex-wrap items-center justify-between gap-3 p-4">
-        <p className="text-sm text-muted">
-          Page {page} of {Math.max(1, result.pagination.totalPages)}
-          {' · '}
-          {result.pagination.total} records
-        </p>
+              <input
+                id="catalog-search"
+                name="search"
+                className="vv-input w-full pl-9"
+                defaultValue={search}
+                maxLength={100}
+                placeholder="Search name or code"
+              />
+            </div>
+          </div>
 
-        <div className="flex gap-2">
-          {result.pagination.hasPrevious && (
-            <Link href={pageHref(page - 1)} className="vv-button-secondary">
-              Previous
+          <div className="vv-field min-w-36">
+            <label className="vv-label" htmlFor="catalog-status">
+              Status
+            </label>
+
+            <select
+              id="catalog-status"
+              name="status"
+              className="vv-select"
+              defaultValue={status ?? ''}
+            >
+              <option value="">All statuses</option>
+
+              {CATALOG_STATUSES.map((value) => (
+                <option key={value} value={value}>
+                  {value[0] + value.slice(1).toLowerCase()}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button type="submit" className="vv-button-secondary">
+            Apply filters
+          </button>
+
+          {(search || status) && (
+            <Link href={BASE} className="vv-button-ghost">
+              Reset
             </Link>
           )}
 
-          {result.pagination.hasNext && page < 1000 && (
-            <Link href={pageHref(page + 1)} className="vv-button-secondary">
-              Next
-            </Link>
-          )}
-        </div>
-      </div>
+          <span className="ml-auto self-center text-xs text-muted">
+            {result.pagination.total} records
+          </span>
+        </form>
+
+        <AdminDataTable
+          label="Education systems"
+          records={result.items}
+          columns={columns}
+          getKey={(system) => system.id}
+          emptyState={
+            <AdminEmptyState
+              title={
+                search || status
+                  ? 'No matching records'
+                  : 'No education systems available'
+              }
+              description={
+                search || status
+                  ? 'Try changing your search or status filter.'
+                  : allowed('create')
+                    ? 'Create your first education system to get started.'
+                    : 'No education systems have been configured.'
+              }
+              actions={
+                search || status ? (
+                  <Link href={BASE} className="vv-button-secondary">
+                    Reset filters
+                  </Link>
+                ) : allowed('create') ? (
+                  <Link href={`${BASE}/new`} className="vv-button">
+                    <Plus size={16} aria-hidden="true" />
+                    Add system
+                  </Link>
+                ) : undefined
+              }
+            />
+          }
+        />
+
+        <AdminTablePagination
+          page={result.pagination.page}
+          limit={result.pagination.limit}
+          total={result.pagination.total}
+          totalPages={result.pagination.totalPages}
+          previousHref={
+            result.pagination.hasPrevious && page > 1
+              ? pageHref(page - 1)
+              : undefined
+          }
+          nextHref={
+            result.pagination.hasNext && page < 1000
+              ? pageHref(page + 1)
+              : undefined
+          }
+        />
+      </section>
     </div>
   );
 }
