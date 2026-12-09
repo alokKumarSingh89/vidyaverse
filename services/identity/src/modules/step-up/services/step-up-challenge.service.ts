@@ -1,5 +1,7 @@
 import { assertCanManageRolePermissions } from '../../authorization/utils/role-permission-policy.util.js';
 
+import { canManagePermissionBoundary } from '../../authorization/utils/effective-permission-policy.util.js';
+
 import { acquireRoleManagementLock } from '../../authorization/utils/authorization-lock.util.js';
 
 import {
@@ -207,7 +209,26 @@ export class StepUpChallengeService {
 
         if (
           !canManageRole(authorization.roles, input.roleCode) ||
-          !canManageTarget(authorization.roles, targetAuthorization.roles)
+          !canManageTarget(authorization.roles, targetAuthorization.roles) ||
+          !canManagePermissionBoundary(
+            authorization,
+            targetAuthorization.permissions,
+          )
+        ) {
+          throw new ForbiddenException(STEP_UP_ERROR.INVALID_AUTHORIZATION);
+        }
+
+        const requestedRole = await this.roles.findRole(
+          transaction,
+          input.roleCode,
+        );
+
+        if (
+          !requestedRole ||
+          !canManagePermissionBoundary(
+            authorization,
+            requestedRole.permissions.map(({ permission }) => permission.code),
+          )
         ) {
           throw new ForbiddenException(STEP_UP_ERROR.INVALID_AUTHORIZATION);
         }
