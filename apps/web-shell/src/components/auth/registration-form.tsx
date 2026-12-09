@@ -148,26 +148,19 @@ export function RegistrationForm() {
             disabled={isSubmitting}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="you@example.com"
-            className="h-12 w-full rounded-xl border border-line bg-surface px-4 text-sm text-heading outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+            className="vv-input"
           />
         </div>
 
         {message && (
-          <div
-            role="alert"
-            className="flex items-start gap-3 rounded-xl bg-danger-soft p-4 text-sm text-danger"
-          >
+          <div role="alert" className="vv-alert vv-alert-danger">
             <CircleAlert className="h-5 w-5 shrink-0" />
 
             {message}
           </div>
         )}
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
-        >
+        <button type="submit" disabled={isSubmitting} className="vv-button vv-button-block">
           {isSubmitting ? (
             <>
               <LoaderCircle className="h-4 w-4 animate-spin" />

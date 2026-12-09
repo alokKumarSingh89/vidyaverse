@@ -41,19 +41,45 @@
 
 @layer components {
   .admin-panel {
-    @apply rounded-2xl border border-line bg-surface shadow-card;
+    min-width: 0;
+    border: 1px solid var(--vv-border);
+    border-radius: var(--vv-radius-lg);
+    background: var(--vv-surface);
+    box-shadow: var(--vv-shadow-card);
   }
 
   .admin-input {
-    @apply w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-sm text-heading;
+    width: 100%;
+    min-width: 0;
+    min-height: var(--vv-control-height);
+    padding: 8px 12px;
+    border: 1px solid var(--vv-control-border);
+    border-radius: var(--vv-radius-md);
+    background: var(--vv-surface);
+    color: var(--vv-heading);
+    font-size: var(--vv-font-sm);
   }
 
   .admin-button {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2
+      bg-primary text-sm font-semibold text-white
+      transition-colors hover:bg-primary-hover
+      disabled:cursor-not-allowed disabled:opacity-50;
+
+    min-height: var(--vv-control-height);
+    padding: 8px 16px;
+    border-radius: var(--vv-radius-md);
   }
 
   .admin-secondary-button {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-sm font-medium text-heading hover:bg-surface-muted;
+    @apply inline-flex items-center justify-center gap-2
+      border border-line-strong bg-surface text-sm
+      font-medium text-heading hover:bg-surface-muted
+      disabled:cursor-not-allowed disabled:opacity-50;
+
+    min-height: var(--vv-control-height);
+    padding: 8px 16px;
+    border-radius: var(--vv-radius-md);
   }
 }
 

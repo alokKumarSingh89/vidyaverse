@@ -10,7 +10,7 @@ const navigation = [
 export function PublicHeader() {
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-surface/95 backdrop-blur">
-      <div className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 px-5 lg:px-10">
+      <div className="vv-container flex h-18 max-w-[calc(var(--vv-content-width)+var(--vv-page-gutter)*2)] items-center justify-between gap-4  ">
         <Link href="/" aria-label="VidyaVerse home" className="flex shrink-0 items-center gap-3">
           <span className="grid size-10 place-items-center rounded-xl bg-primary text-white">
             <GraduationCap size={24} strokeWidth={1.8} />

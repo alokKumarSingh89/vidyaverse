@@ -67,7 +67,7 @@ export default function HomePage() {
 
       <main>
         {/* Hero section */}
-        <section className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 lg:grid-cols-2 lg:gap-16 lg:px-10 lg:py-24">
+        <section className="vv-container grid max-w-[calc(var(--vv-content-width)+var(--vv-page-gutter)*2)] items-center gap-12  py-16 lg:grid-cols-2 lg:gap-16  lg:py-24">
           <div>
             <p className="mb-5 text-xs font-semibold tracking-[0.18em] text-primary uppercase">
               Learn beyond the textbook
@@ -111,7 +111,7 @@ export default function HomePage() {
 
         {/* Learning approach */}
         <section id="how-it-works" className="scroll-mt-24 border-y border-line bg-surface">
-          <div className="mx-auto max-w-7xl px-5 py-16 lg:px-10">
+          <div className="vv-container  py-16 ">
             <div className="mx-auto max-w-2xl text-center">
               <p className="text-xs font-semibold tracking-widest text-primary uppercase">
                 The VidyaVerse approach
@@ -147,7 +147,7 @@ export default function HomePage() {
         </section>
 
         {/* Education levels */}
-        <section id="explore" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-16 lg:px-10">
+        <section id="explore" className="vv-container scroll-mt-24  py-16 ">
           <p className="text-xs font-semibold tracking-widest text-primary uppercase">
             Education without boundaries
           </p>
@@ -182,7 +182,7 @@ export default function HomePage() {
         </section>
 
         {/* Parent experience */}
-        <section id="parents" className="mx-auto max-w-7xl scroll-mt-24 px-5 pb-16 lg:px-10">
+        <section id="parents" className="vv-container scroll-mt-24  pb-16 ">
           <div className="rounded-3xl bg-heading p-8 text-white sm:p-12">
             <UsersRound size={32} className="text-indigo-300" />
 

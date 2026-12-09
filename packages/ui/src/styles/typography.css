@@ -1,0 +1,72 @@
+@layer components {
+  .vv-page-title {
+    color: var(--vv-heading);
+    font-size: clamp(1.5rem, 2.5vw, 1.875rem);
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -0.025em;
+    overflow-wrap: anywhere;
+  }
+
+  .vv-section-title {
+    color: var(--vv-heading);
+    font-size: var(--vv-font-xl);
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: -0.015em;
+  }
+
+  .vv-card-title {
+    color: var(--vv-heading);
+    font-size: var(--vv-font-base);
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  .vv-description {
+    max-width: 70ch;
+    color: var(--vv-muted);
+    font-size: var(--vv-font-sm);
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+
+  .vv-label {
+    display: block;
+    color: var(--vv-heading);
+    font-size: var(--vv-font-sm);
+    font-weight: 500;
+    line-height: 1.5;
+  }
+
+  .vv-help-text {
+    color: var(--vv-muted);
+    font-size: var(--vv-font-xs);
+    line-height: 1.6;
+  }
+
+  .vv-marketing-title {
+    max-width: 20ch;
+    color: var(--vv-heading);
+    font-size: clamp(2rem, 4.5vw, 3.5rem);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  .vv-marketing-description {
+    max-width: 60ch;
+    color: var(--vv-muted);
+    font-size: clamp(1rem, 1.5vw, 1.125rem);
+    line-height: 1.75;
+  }
+
+  .vv-eyebrow {
+    color: var(--vv-primary);
+    font-size: var(--vv-font-xs);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+}
