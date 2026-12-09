@@ -2,10 +2,16 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 
 import { RoleCode } from '../../../generated/prisma/enums.js';
 
+import { IDENTITY_PERMISSION } from '../constants/permission.constants.js';
+
 export const ROLE_PERMISSION_POLICY = Object.freeze({
   maximumPermissions: 500,
   maximumCodeLength: 150,
 });
+
+const registeredPermissionCodes: ReadonlySet<string> = new Set(
+  Object.values(IDENTITY_PERMISSION),
+);
 
 export function assertCanManageRolePermissions(
   actorRoles: readonly RoleCode[],
@@ -51,4 +57,18 @@ export function normalizePermissionCodes(codes: readonly string[]): string[] {
   }
 
   return [...normalized].sort();
+}
+
+export function assertRegisteredPermissionCodes(
+  codes: readonly string[],
+): void {
+  const normalized = normalizePermissionCodes(codes);
+
+  const hasUnregisteredPermission = normalized.some(
+    (code) => !registeredPermissionCodes.has(code),
+  );
+
+  if (hasUnregisteredPermission) {
+    throw new BadRequestException('One or more permissions are not registered');
+  }
 }

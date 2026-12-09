@@ -32,6 +32,7 @@ describe('Admin user filter', () => {
       },
 
       [RoleCode.ADMIN],
+      ['learning.access'],
     );
 
     expect(result.AND).toEqual([
@@ -39,9 +40,30 @@ describe('Admin user filter', () => {
         roles: {
           none: {
             role: {
-              code: {
-                in: [RoleCode.ADMIN, RoleCode.SUPER_ADMIN],
-              },
+              OR: [
+                {
+                  code: {
+                    in: [RoleCode.ADMIN, RoleCode.SUPER_ADMIN],
+                  },
+                },
+                {
+                  permissions: {
+                    some: {
+                      permission: {
+                        code: {
+                          notIn: [
+                            'guardian.children.manage',
+                            'guardian.children.read',
+                            'learning.access',
+                            'profile.read.self',
+                            'profile.update.self',
+                          ],
+                        },
+                      },
+                    },
+                  },
+                },
+              ],
             },
           },
         },

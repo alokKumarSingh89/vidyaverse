@@ -33,6 +33,7 @@ import { normalizeAccountLifecycleReason } from '../utils/account-lifecycle-reas
 
 import {
   assertAccountLifecycleTarget,
+  assertAccountLifecyclePermissionBoundary,
   assertSuperAdminSuspensionAllowed,
   resolveSuspensionTransition,
 } from '../utils/account-lifecycle-policy.util.js';
@@ -115,6 +116,17 @@ export class AccountLifecycleService {
             targetUserId,
             actorRoles,
             targetAuthorization.roles,
+          );
+
+          const currentActorAuthorization =
+            await this.roleRepository.resolveAuthorization(
+              transaction,
+              actor.userId,
+            );
+
+          assertAccountLifecyclePermissionBoundary(
+            currentActorAuthorization,
+            targetAuthorization,
           );
 
           const changed = resolveSuspensionTransition(target.status);

@@ -80,6 +80,7 @@ describe('RoleManagementService', () => {
       IDENTITY_PERMISSION.ROLE_READ,
       IDENTITY_PERMISSION.ROLE_ASSIGN,
       IDENTITY_PERMISSION.ROLE_REVOKE,
+      IDENTITY_PERMISSION.LEARNING_ACCESS,
     ],
   };
 
@@ -183,6 +184,7 @@ describe('RoleManagementService', () => {
       async (_transaction: Prisma.TransactionClient, code: RoleCode) => ({
         id: roleId,
         code,
+        permissions: [],
       }),
     );
 
@@ -864,5 +866,70 @@ describe('RoleManagementService', () => {
         expect(audit.recordRoleMutation).not.toHaveBeenCalled();
       },
     );
+  });
+
+  describe('effective permission boundaries', () => {
+    it('rejects assigning a role outside actor permission authority', async () => {
+      repository.findRole.mockResolvedValue({
+        id: roleId,
+        code: RoleCode.CONTENT_MANAGER,
+        permissions: [
+          {
+            permission: {
+              code: IDENTITY_PERMISSION.CURRICULUM_PUBLISH,
+            },
+          },
+        ],
+      });
+
+      await expect(service.assignRole(input)).rejects.toThrow(
+        ForbiddenException,
+      );
+
+      expect(repository.assignRole).not.toHaveBeenCalled();
+
+      expect(consumeStepUpAuthorization).not.toHaveBeenCalled();
+
+      expect(sessionInvalidation.invalidate).not.toHaveBeenCalled();
+    });
+
+    it('rejects revoking a role outside actor permission authority', async () => {
+      repository.findRole.mockResolvedValue({
+        id: roleId,
+        code: RoleCode.CONTENT_MANAGER,
+        permissions: [
+          {
+            permission: {
+              code: IDENTITY_PERMISSION.CURRICULUM_PUBLISH,
+            },
+          },
+        ],
+      });
+
+      await expect(service.revokeRole(input)).rejects.toThrow(
+        ForbiddenException,
+      );
+
+      expect(repository.revokeRole).not.toHaveBeenCalled();
+
+      expect(consumeStepUpAuthorization).not.toHaveBeenCalled();
+
+      expect(sessionInvalidation.invalidate).not.toHaveBeenCalled();
+    });
+
+    it('protects non-admin targets with permissions outside actor authority', async () => {
+      useAuthorizations(adminAuthorization, {
+        roles: [RoleCode.CONTENT_MANAGER],
+        permissions: [IDENTITY_PERMISSION.CURRICULUM_PUBLISH],
+      });
+
+      await expect(service.assignRole(input)).rejects.toThrow(
+        ForbiddenException,
+      );
+
+      expect(repository.assignRole).not.toHaveBeenCalled();
+
+      expect(consumeStepUpAuthorization).not.toHaveBeenCalled();
+    });
   });
 });

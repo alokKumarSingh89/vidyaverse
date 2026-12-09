@@ -11,24 +11,78 @@ describe('Admin user visibility', () => {
     expect(buildAdminUserVisibilityFilter([RoleCode.SUPER_ADMIN])).toEqual({});
   });
 
-  it('excludes privileged accounts for ADMIN', () => {
-    expect(buildAdminUserVisibilityFilter([RoleCode.ADMIN])).toEqual({
+  it('prioritizes SUPER_ADMIN privileges', () => {
+    expect(
+      buildAdminUserVisibilityFilter([RoleCode.ADMIN, RoleCode.SUPER_ADMIN]),
+    ).toEqual({});
+  });
+
+  it('excludes privileged roles and permissions for ADMIN', () => {
+    expect(
+      buildAdminUserVisibilityFilter([RoleCode.ADMIN], ['learning.access']),
+    ).toEqual({
       roles: {
         none: {
           role: {
-            code: {
-              in: [RoleCode.ADMIN, RoleCode.SUPER_ADMIN],
-            },
+            OR: [
+              {
+                code: {
+                  in: [RoleCode.ADMIN, RoleCode.SUPER_ADMIN],
+                },
+              },
+              {
+                permissions: {
+                  some: {
+                    permission: {
+                      code: {
+                        notIn: [
+                          'guardian.children.manage',
+                          'guardian.children.read',
+                          'learning.access',
+                          'profile.read.self',
+                          'profile.update.self',
+                        ],
+                      },
+                    },
+                  },
+                },
+              },
+            ],
           },
         },
       },
     });
   });
 
-  it('prioritizes SUPER_ADMIN privileges', () => {
+  it('normalizes duplicate permission codes', () => {
     expect(
-      buildAdminUserVisibilityFilter([RoleCode.ADMIN, RoleCode.SUPER_ADMIN]),
-    ).toEqual({});
+      buildAdminUserVisibilityFilter(
+        [RoleCode.ADMIN],
+        ['learning.access', 'learning.access'],
+      ),
+    ).toEqual(
+      buildAdminUserVisibilityFilter([RoleCode.ADMIN], ['learning.access']),
+    );
+  });
+
+  it('normalizes permission ordering', () => {
+    expect(
+      buildAdminUserVisibilityFilter(
+        [RoleCode.ADMIN],
+        ['learning.access', 'identity.user.read'],
+      ),
+    ).toEqual(
+      buildAdminUserVisibilityFilter(
+        [RoleCode.ADMIN],
+        ['identity.user.read', 'learning.access'],
+      ),
+    );
+  });
+
+  it('denies ADMIN when effective permissions are missing', () => {
+    expect(() => buildAdminUserVisibilityFilter([RoleCode.ADMIN])).toThrow(
+      ForbiddenException,
+    );
   });
 
   it.each([
@@ -40,14 +94,14 @@ describe('Admin user visibility', () => {
     RoleCode.SUPPORT_AGENT,
     'UNKNOWN',
   ])('rejects non-administrative role %s', (role) => {
-    expect(() => buildAdminUserVisibilityFilter([role])).toThrow(
-      ForbiddenException,
-    );
+    expect(() =>
+      buildAdminUserVisibilityFilter([role], ['identity.user.read']),
+    ).toThrow(ForbiddenException);
   });
 
   it('rejects users without roles', () => {
-    expect(() => buildAdminUserVisibilityFilter([])).toThrow(
-      ForbiddenException,
-    );
+    expect(() =>
+      buildAdminUserVisibilityFilter([], ['identity.user.read']),
+    ).toThrow(ForbiddenException);
   });
 });

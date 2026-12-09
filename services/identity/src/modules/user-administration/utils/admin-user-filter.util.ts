@@ -19,11 +19,11 @@ function escapeLikePattern(value: string): string {
 
 export function buildAdminUserFilter(
   query: AdminUserListQuery,
-
   actorRoles: readonly string[],
+  actorPermissions?: readonly string[],
 ): Prisma.UserWhereInput {
   const conditions: Prisma.UserWhereInput[] = [
-    buildAdminUserVisibilityFilter(actorRoles),
+    buildAdminUserVisibilityFilter(actorRoles, actorPermissions),
   ];
 
   const { pagination, search } = USER_ADMINISTRATION_POLICY;
@@ -90,14 +90,12 @@ export function buildAdminUserFilter(
         {
           email: {
             contains: escaped,
-
             mode: 'insensitive',
           },
         },
         {
           displayName: {
             contains: escaped,
-
             mode: 'insensitive',
           },
         },

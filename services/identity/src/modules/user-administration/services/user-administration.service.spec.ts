@@ -55,7 +55,7 @@ describe('UserAdministrationService', () => {
   };
 
   const actorAuthorization = {
-    authorize: vi.fn(),
+    authorizeEffective: vi.fn(),
   };
 
   const service = new UserAdministrationService(
@@ -73,7 +73,10 @@ describe('UserAdministrationService', () => {
 
     transaction.$executeRaw.mockResolvedValue(0);
 
-    actorAuthorization.authorize.mockResolvedValue([RoleCode.ADMIN]);
+    actorAuthorization.authorizeEffective.mockResolvedValue({
+      roles: [RoleCode.ADMIN],
+      permissions: ['identity.user.read'],
+    });
 
     repository.list.mockResolvedValue(result);
   });
@@ -88,14 +91,14 @@ describe('UserAdministrationService', () => {
     expect(transaction.$executeRaw).toHaveBeenCalledTimes(1);
 
     expect(transaction.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
-      actorAuthorization.authorize.mock.invocationCallOrder[0],
+      actorAuthorization.authorizeEffective.mock.invocationCallOrder[0],
     );
   });
 
   it('requires explicit USER_LIST permission', async () => {
     await service.listUsers(input);
 
-    expect(actorAuthorization.authorize).toHaveBeenCalledWith(
+    expect(actorAuthorization.authorizeEffective).toHaveBeenCalledWith(
       transaction,
       input.actor,
       IDENTITY_PERMISSION.USER_LIST,
@@ -105,9 +108,12 @@ describe('UserAdministrationService', () => {
   it('passes trusted actor roles to the repository', async () => {
     await service.listUsers(input);
 
-    expect(repository.list).toHaveBeenCalledWith(transaction, input.query, [
-      RoleCode.ADMIN,
-    ]);
+    expect(repository.list).toHaveBeenCalledWith(
+      transaction,
+      input.query,
+      [RoleCode.ADMIN],
+      ['identity.user.read'],
+    );
   });
 
   it('uses bounded transaction settings', async () => {
@@ -123,7 +129,7 @@ describe('UserAdministrationService', () => {
   it.each([new UnauthorizedException(), new ForbiddenException()])(
     'preserves authorization failures',
     async (error) => {
-      actorAuthorization.authorize.mockRejectedValue(error);
+      actorAuthorization.authorizeEffective.mockRejectedValue(error);
 
       await expect(service.listUsers(input)).rejects.toBe(error);
 
@@ -166,7 +172,7 @@ describe('UserAdministrationService', () => {
       ServiceUnavailableException,
     );
 
-    expect(actorAuthorization.authorize).not.toHaveBeenCalled();
+    expect(actorAuthorization.authorizeEffective).not.toHaveBeenCalled();
 
     expect(repository.list).not.toHaveBeenCalled();
   });

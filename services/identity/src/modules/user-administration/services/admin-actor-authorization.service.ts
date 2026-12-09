@@ -13,6 +13,8 @@ import { RoleManagementRepository } from '../../authorization/repositories/role-
 
 import { normalizeRoleManagementActor } from '../../authorization/utils/role-management-input.util.js';
 
+import type { EffectiveAuthorization } from '../../authorization/utils/effective-permission-policy.util.js';
+
 import { USER_ADMINISTRATION_ERROR } from '../constants/user-administration.constants.js';
 
 import type { UserAdministrationActor } from '../types/user-administration.types.js';
@@ -29,6 +31,20 @@ export class AdminActorAuthorizationService {
     actor: UserAdministrationActor,
     requiredPermission: string,
   ): Promise<readonly RoleCode[]> {
+    const authorization = await this.authorizeEffective(
+      transaction,
+      actor,
+      requiredPermission,
+    );
+
+    return authorization.roles;
+  }
+
+  async authorizeEffective(
+    transaction: Prisma.TransactionClient,
+    actor: UserAdministrationActor,
+    requiredPermission: string,
+  ): Promise<EffectiveAuthorization> {
     const normalized = normalizeRoleManagementActor(actor);
 
     const users = await this.repository.lockUsers(
@@ -82,6 +98,6 @@ export class AdminActorAuthorizationService {
       throw new ForbiddenException(USER_ADMINISTRATION_ERROR.FORBIDDEN);
     }
 
-    return authorization.roles;
+    return authorization;
   }
 }

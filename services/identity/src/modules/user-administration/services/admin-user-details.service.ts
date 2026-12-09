@@ -53,16 +53,18 @@ export class AdminUserDetailsService {
         async (transaction) => {
           await acquireRoleManagementLock(transaction);
 
-          const actorRoles = await this.actorAuthorization.authorize(
-            transaction,
-            input.actor,
-            IDENTITY_PERMISSION.USER_READ,
-          );
+          const authorization =
+            await this.actorAuthorization.authorizeEffective(
+              transaction,
+              input.actor,
+              IDENTITY_PERMISSION.USER_READ,
+            );
 
           const user = await this.repository.findById(
             transaction,
             targetUserId,
-            actorRoles,
+            authorization.roles,
+            authorization.permissions,
           );
 
           if (!user) {
@@ -102,7 +104,9 @@ export class AdminUserDetailsService {
         },
         {
           isolationLevel: 'ReadCommitted',
+
           maxWait: USER_ADMINISTRATION_POLICY.transaction.maxWaitMs,
+
           timeout: USER_ADMINISTRATION_POLICY.transaction.timeoutMs,
         },
       );

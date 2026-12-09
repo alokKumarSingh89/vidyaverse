@@ -77,7 +77,7 @@ describe('AdminUserDetailsService', () => {
   };
 
   const actorAuthorization = {
-    authorize: vi.fn(),
+    authorizeEffective: vi.fn(),
   };
 
   const activityRepository = {
@@ -105,7 +105,10 @@ describe('AdminUserDetailsService', () => {
 
     repository.findById.mockResolvedValue(user);
 
-    actorAuthorization.authorize.mockResolvedValue([RoleCode.ADMIN]);
+    actorAuthorization.authorizeEffective.mockResolvedValue({
+      roles: [RoleCode.ADMIN],
+      permissions: ['identity.user.read'],
+    });
 
     activityRepository.getSessionSummary.mockResolvedValue(sessions);
 
@@ -123,7 +126,7 @@ describe('AdminUserDetailsService', () => {
   it('requires explicit USER_READ permission', async () => {
     await service.getUser(input);
 
-    expect(actorAuthorization.authorize).toHaveBeenCalledWith(
+    expect(actorAuthorization.authorizeEffective).toHaveBeenCalledWith(
       transaction,
       input.actor,
       IDENTITY_PERMISSION.USER_READ,
@@ -134,7 +137,7 @@ describe('AdminUserDetailsService', () => {
     await service.getUser(input);
 
     expect(transaction.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
-      actorAuthorization.authorize.mock.invocationCallOrder[0],
+      actorAuthorization.authorizeEffective.mock.invocationCallOrder[0],
     );
   });
 
@@ -145,11 +148,15 @@ describe('AdminUserDetailsService', () => {
       transaction,
       input.targetUserId,
       [RoleCode.ADMIN],
+      ['identity.user.read'],
     );
   });
 
   it('supports SUPER_ADMIN visibility', async () => {
-    actorAuthorization.authorize.mockResolvedValue([RoleCode.SUPER_ADMIN]);
+    actorAuthorization.authorizeEffective.mockResolvedValue({
+      roles: [RoleCode.SUPER_ADMIN],
+      permissions: ['identity.user.read'],
+    });
 
     await service.getUser(input);
 
@@ -157,6 +164,7 @@ describe('AdminUserDetailsService', () => {
       transaction,
       input.targetUserId,
       [RoleCode.SUPER_ADMIN],
+      ['identity.user.read'],
     );
   });
 
@@ -195,13 +203,14 @@ describe('AdminUserDetailsService', () => {
       transaction,
       targetUserId.toLowerCase(),
       [RoleCode.ADMIN],
+      ['identity.user.read'],
     );
   });
 
   it.each([new UnauthorizedException(), new ForbiddenException()])(
     'preserves actor authorization errors',
     async (error) => {
-      actorAuthorization.authorize.mockRejectedValue(error);
+      actorAuthorization.authorizeEffective.mockRejectedValue(error);
 
       await expect(service.getUser(input)).rejects.toBe(error);
 
