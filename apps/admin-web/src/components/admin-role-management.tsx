@@ -53,7 +53,7 @@ export function AdminRoleManagement({ userId, targetLabel, roles, canAssign, can
   }
 
   return (
-    <div className="mt-6 space-y-5 border-t border-line pt-5">
+    <div className="mt-5 min-w-0 space-y-4 border-t border-line pt-5">
       <div className="flex items-center gap-2">
         <LockKeyhole size={16} className="text-primary" />
 
@@ -74,7 +74,7 @@ export function AdminRoleManagement({ userId, targetLabel, roles, canAssign, can
 
               setSelectedRole(value ?? '');
             }}
-            className="admin-input w-full"
+            className="vv-input w-full max-w-sm"
           >
             <option value="">Select a role</option>
 
@@ -93,7 +93,7 @@ export function AdminRoleManagement({ userId, targetLabel, roles, canAssign, can
                 openVerification(selectedRole, 'ASSIGN_ROLE');
               }
             }}
-            className="admin-button flex w-full items-center justify-center gap-2 disabled:opacity-50"
+            className="vv-button w-full sm:w-auto"
           >
             <Plus size={16} />
             Assign role
@@ -119,7 +119,7 @@ export function AdminRoleManagement({ userId, targetLabel, roles, canAssign, can
                   disabled={operation !== null}
                   aria-label={`Revoke ${role.name}`}
                   onClick={() => openVerification(role.code, 'REVOKE_ROLE')}
-                  className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                  className="min-h-11 rounded-lg border border-danger/20 px-3 py-2 text-xs font-semibold text-danger hover:bg-danger-soft disabled:opacity-50 sm:min-h-9"
                 >
                   Revoke
                 </button>

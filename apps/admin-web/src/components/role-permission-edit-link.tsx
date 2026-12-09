@@ -2,14 +2,15 @@ import Link from 'next/link';
 import { Pencil } from 'lucide-react';
 
 import { isEditableRole } from '@/lib/auth/role-permission.validation';
-
 import { canManageRolePermissions } from '@/lib/server/role-permission-access';
-
 import { requireAdminSession } from '@/lib/server/session';
-
 import { ADMIN_PERMISSION, hasPermission } from '@/lib/auth/permissions';
 
-export async function RolePermissionEditLink({ roleCode }: { roleCode: string }) {
+interface RolePermissionEditLinkProps {
+  readonly roleCode: string;
+}
+
+export async function RolePermissionEditLink({ roleCode }: RolePermissionEditLinkProps) {
   if (!isEditableRole(roleCode)) return null;
 
   const { token, principal } = await requireAdminSession();
@@ -25,16 +26,11 @@ export async function RolePermissionEditLink({ roleCode }: { roleCode: string })
   return (
     <Link
       href={'/access-management/roles/' + roleCode + '/edit'}
-      className={[
-        'inline-flex shrink-0 items-center justify-center gap-2',
-        'rounded-lg border border-primary/30 bg-primary-soft',
-        'px-4 py-2.5 text-sm font-semibold text-primary',
-        'transition-colors duration-150',
-        'hover:border-primary hover:bg-primary hover:text-white',
-      ].join(' ')}
+      className="vv-button-secondary inline-flex shrink-0 items-center justify-center gap-2 text-primary"
     >
       <Pencil size={15} aria-hidden="true" />
-      Edit permissions
+
+      <span>Edit permissions</span>
     </Link>
   );
 }

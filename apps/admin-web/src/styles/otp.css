@@ -1,0 +1,93 @@
+@layer components {
+  .admin-otp-group {
+    width: 100%;
+    max-width: 320px;
+    min-width: 0;
+    margin-inline: auto;
+  }
+
+  .admin-otp-control {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .admin-otp-native {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    cursor: text;
+    font-size: 16px;
+  }
+
+  .admin-otp-boxes {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .admin-otp-box {
+    display: grid;
+    box-sizing: border-box;
+    min-width: 0;
+    height: 48px;
+    place-items: center;
+    border: 1px solid var(--vv-border-strong);
+    border-radius: 8px;
+    background: var(--vv-surface);
+    color: var(--vv-heading);
+    font-size: 1.125rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    transition:
+      border-color var(--vv-duration-fast),
+      background-color var(--vv-duration-fast);
+  }
+
+  .admin-otp-box[data-filled='true'] {
+    background: var(--vv-primary-soft);
+  }
+
+  .admin-otp-control:focus-within .admin-otp-box[data-active='true'] {
+    border-color: var(--vv-primary);
+    outline: 2px solid var(--vv-primary);
+    outline-offset: 1px;
+  }
+
+  .admin-otp-boxes[data-invalid='true'] .admin-otp-box {
+    border-color: var(--vv-danger);
+  }
+
+  .admin-otp-boxes[data-disabled='true'] {
+    opacity: 0.6;
+  }
+
+  @media (max-width: 640px) {
+    .admin-otp-boxes {
+      gap: 6px;
+    }
+
+    .admin-otp-box {
+      height: 44px;
+    }
+  }
+
+  @media (max-width: 360px) {
+    .admin-otp-boxes {
+      gap: 4px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-otp-box {
+    transition: none;
+  }
+}

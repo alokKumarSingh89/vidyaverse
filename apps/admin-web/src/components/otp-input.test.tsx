@@ -6,117 +6,138 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { OtpInput } from './otp-input';
 
-function Harness({
-  initialValue = '',
-  disabled = false,
-}: {
-  initialValue?: string;
-  disabled?: boolean;
-}) {
+interface HarnessProps {
+  readonly initialValue?: string;
+  readonly disabled?: boolean;
+  readonly invalid?: boolean;
+}
+
+function Harness({ initialValue = '', disabled = false, invalid = false }: HarnessProps) {
   const [value, setValue] = useState(initialValue);
 
   return (
     <>
-      <OtpInput value={value} onChange={setValue} disabled={disabled} />
+      <OtpInput value={value} onChange={setValue} disabled={disabled} invalid={invalid} />
 
       <output data-testid="otp-value">{value}</output>
     </>
   );
 }
 
-function digit(index: number) {
-  return screen.getByRole<HTMLInputElement>('textbox', {
-    name: 'Digit ' + index + ' of 6',
+function getInput() {
+  return screen.getByLabelText<HTMLInputElement>('Six-digit verification code');
+}
+
+function enterValue(value: string) {
+  fireEvent.change(getInput(), {
+    target: { value },
   });
 }
 
 afterEach(cleanup);
 
 describe('OtpInput', () => {
-  it('renders six input boxes', () => {
-    render(<Harness />);
+  it('renders one accessible input and six visual boxes', () => {
+    const { container } = render(<Harness />);
 
-    expect(screen.getAllByRole('textbox')).toHaveLength(6);
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+
+    expect(container.querySelectorAll('.admin-otp-box')).toHaveLength(6);
   });
 
-  it('focuses the first digit', () => {
+  it('supports complete code entry', () => {
     render(<Harness />);
 
-    expect(document.activeElement).toBe(digit(1));
-  });
+    enterValue('123456');
 
-  it('moves focus after entering a digit', () => {
-    render(<Harness />);
-
-    fireEvent.change(digit(1), {
-      target: { value: '1' },
-    });
-
-    expect(document.activeElement).toBe(digit(2));
+    expect(getInput().value).toBe('123456');
   });
 
   it('preserves leading zeroes', () => {
     render(<Harness />);
 
-    fireEvent.change(digit(1), {
-      target: { value: '0' },
-    });
+    enterValue('012345');
 
-    expect(digit(1).value).toBe('0');
-    expect(screen.getByTestId('otp-value').textContent).toBe('0');
+    expect(getInput().value).toBe('012345');
   });
 
-  it('distributes a pasted OTP across all boxes', () => {
+  it('rejects non-numeric characters', () => {
     render(<Harness />);
 
-    fireEvent.paste(digit(1), {
-      clipboardData: {
-        getData: () => '012345',
-      },
-    });
+    enterValue('a1b2c3');
 
-    expect(screen.getByTestId('otp-value').textContent).toBe('012345');
-
-    expect(digit(1).value).toBe('0');
-    expect(digit(6).value).toBe('5');
+    expect(getInput().value).toBe('123');
   });
 
-  it('rejects non-numeric input', () => {
+  it('normalizes formatted verification codes', () => {
     render(<Harness />);
 
-    fireEvent.change(digit(1), {
-      target: { value: 'a' },
-    });
+    enterValue('012-345');
 
-    expect(screen.getByTestId('otp-value').textContent).toBe('');
+    expect(getInput().value).toBe('012345');
   });
 
-  it('supports backspace navigation', () => {
-    render(<Harness initialValue="12" />);
-
-    fireEvent.keyDown(digit(3), {
-      key: 'Backspace',
-    });
-
-    expect(document.activeElement).toBe(digit(2));
-    expect(screen.getByTestId('otp-value').textContent).toBe('1');
-  });
-
-  it('supports arrow navigation', () => {
+  it('limits the verification code to six digits', () => {
     render(<Harness />);
 
-    fireEvent.keyDown(digit(1), {
-      key: 'ArrowRight',
-    });
+    enterValue('123456789');
 
-    expect(document.activeElement).toBe(digit(2));
+    expect(getInput().value).toBe('123456');
   });
 
-  it('disables every input during verification', () => {
+  it('supports deletion', () => {
+    render(<Harness initialValue="123456" />);
+
+    enterValue('12345');
+
+    expect(getInput().value).toBe('12345');
+  });
+
+  it('supports replacement of an existing digit', () => {
+    render(<Harness initialValue="123456" />);
+
+    enterValue('129456');
+
+    expect(getInput().value).toBe('129456');
+  });
+
+  it('supports clearing the verification code', () => {
+    render(<Harness initialValue="123456" />);
+
+    enterValue('');
+
+    expect(getInput().value).toBe('');
+  });
+
+  it('supports mobile numeric keyboards', () => {
+    render(<Harness />);
+
+    expect(getInput().inputMode).toBe('numeric');
+  });
+
+  it('supports browser verification code autofill', () => {
+    render(<Harness />);
+
+    expect(getInput().autocomplete).toBe('one-time-code');
+  });
+
+  it('disables input during verification', () => {
     render(<Harness disabled />);
 
-    for (let index = 1; index <= 6; index += 1) {
-      expect(digit(index).disabled).toBe(true);
-    }
+    expect(getInput().disabled).toBe(true);
+  });
+
+  it('exposes invalid verification state', () => {
+    render(<Harness invalid />);
+
+    expect(getInput().getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('displays the correct digits in the visual boxes', () => {
+    const { container } = render(<Harness initialValue="012345" />);
+
+    const boxes = Array.from(container.querySelectorAll('.admin-otp-box'));
+
+    expect(boxes.map((box) => box.textContent).join('')).toBe('012345');
   });
 });

@@ -63,39 +63,118 @@
     color: var(--vv-primary);
   }
 
-  .vv-dialog {
-    position: fixed;
-    inset: 0;
-    width: calc(100% - 32px);
-    max-width: var(--vv-dialog-width);
-    max-height: calc(100dvh - 32px);
-    margin: auto;
-    overflow-y: auto;
-    padding: var(--vv-space-6);
-    border: 1px solid var(--vv-border);
-    border-radius: var(--vv-radius-xl);
-    background: var(--vv-surface);
-    color: var(--vv-text);
-    box-shadow: var(--vv-shadow-dialog);
-    overscroll-behavior: contain;
-  }
-
-  .vv-dialog::backdrop {
-    background: rgb(23 32 51 / 48%);
-    backdrop-filter: blur(3px);
-  }
-
-  .vv-dialog-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--vv-space-2);
-    margin-top: var(--vv-space-6);
-  }
-
   @media (min-width: 768px) {
     .vv-card {
       padding: var(--vv-space-6);
     }
+  }
+}
+
+/* Shared native dialog layout */
+
+dialog.vv-dialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  width: min(var(--vv-dialog-width, 440px), calc(100% - 32px));
+  min-width: 0;
+  max-width: var(--vv-dialog-width, 440px);
+  height: fit-content;
+  min-height: 0;
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--vv-border);
+  border-radius: 16px;
+  background: var(--vv-surface);
+  color: var(--vv-heading);
+  box-shadow: var(--vv-shadow-dialog);
+}
+
+dialog.vv-dialog:not([open]) {
+  display: none;
+}
+
+dialog.vv-dialog::backdrop {
+  background: rgb(23 32 51 / 48%);
+}
+
+.vv-dialog-inner {
+  min-width: 0;
+  padding: 24px;
+}
+
+.vv-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.vv-dialog-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.vv-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--vv-border);
+}
+
+.vv-dialog-actions > button {
+  min-height: 40px;
+  max-width: 100%;
+  white-space: normal;
+}
+
+.vv-dialog-handle {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  dialog.vv-dialog {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 24px);
+    margin: 0;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .vv-dialog-inner {
+    padding: 16px;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+
+  .vv-dialog-handle {
+    display: block;
+    width: 32px;
+    height: 4px;
+    margin: 0 auto 16px;
+    border-radius: 999px;
+    background: var(--vv-border-strong);
+  }
+
+  .vv-dialog-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .vv-dialog-actions > button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  dialog.vv-dialog input {
+    font-size: 16px;
   }
 }

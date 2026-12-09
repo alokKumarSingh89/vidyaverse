@@ -11,6 +11,20 @@ vi.mock('next/navigation', () => ({
 
 import { RolePermissionEditor } from './role-permission-editor';
 
+Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+  configurable: true,
+  value(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  },
+});
+
+Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+  configurable: true,
+  value(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  },
+});
+
 const permissions = [
   {
     code: 'curriculum.read',
@@ -76,7 +90,7 @@ describe('Role permission editor', () => {
   it('filters permissions by search', () => {
     renderEditor();
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search permissions' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search permissions' }), {
       target: { value: 'create' },
     });
 
@@ -143,5 +157,66 @@ describe('Role permission editor', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
 
     expect(screen.queryByLabelText('Current password')).toBeNull();
+  });
+});
+
+describe('Permission verification modal', () => {
+  it('keeps the permission editor visible during review', () => {
+    renderEditor();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Create curricula/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+
+    expect(
+      screen.getByRole('dialog', {
+        name: 'Review permission changes',
+      }),
+    ).toBeTruthy();
+
+    expect(screen.getByText('Edit Administrator permissions')).toBeTruthy();
+  });
+
+  it('preserves selected permissions when review is cancelled', () => {
+    renderEditor();
+
+    const checkbox = screen.getByRole<HTMLInputElement>('checkbox', { name: /Create curricula/ });
+
+    fireEvent.click(checkbox);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+
+    expect(checkbox.checked).toBe(true);
+    expect(checkbox.disabled).toBe(false);
+  });
+
+  it('disables permission editing while verification is open', () => {
+    renderEditor();
+
+    const checkbox = screen.getByRole<HTMLInputElement>('checkbox', { name: /Create curricula/ });
+
+    fireEvent.click(checkbox);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+
+    expect(checkbox.disabled).toBe(true);
+  });
+
+  it('does not request verification when review is cancelled', () => {
+    const fetchMock = vi.fn();
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderEditor();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Create curricula/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
