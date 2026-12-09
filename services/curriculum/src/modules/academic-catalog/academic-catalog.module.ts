@@ -1,3 +1,9 @@
+import { AcademicTermController } from './controllers/academic-term.controller.js';
+import { AcademicTermService } from './services/academic-term.service.js';
+import { AcademicLevelController } from './controllers/academic-level.controller.js';
+import { AcademicLevelService } from './services/academic-level.service.js';
+import { AcademicProgramController } from './controllers/academic-program.controller.js';
+import { AcademicProgramService } from './services/academic-program.service.js';
 import { EducationStageController } from './controllers/education-stage.controller.js';
 import { EducationStageService } from './services/education-stage.service.js';
 import { AcademicAuthorityController } from './controllers/academic-authority.controller.js';
@@ -19,12 +25,18 @@ import { AcademicCatalogQueryService } from './services/academic-catalog-query.s
 @Module({
   imports: [DatabaseModule, AuthorizationModule],
   controllers: [
+    AcademicTermController,
+    AcademicLevelController,
+    AcademicProgramController,
     AcademicCatalogController,
     EducationSystemController,
     EducationStageController,
     AcademicAuthorityController,
   ],
   providers: [
+    AcademicTermService,
+    AcademicLevelService,
+    AcademicProgramService,
     AcademicCatalogQueryService,
     EducationSystemService,
     EducationStageService,
