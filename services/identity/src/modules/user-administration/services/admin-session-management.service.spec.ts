@@ -69,7 +69,7 @@ describe('AdminSessionManagementService', () => {
   };
 
   const actorAuthorization = {
-    authorize: vi.fn(),
+    authorizeEffective: vi.fn(),
   };
 
   const audit = {
@@ -119,7 +119,14 @@ describe('AdminSessionManagementService', () => {
       permissions: [],
     });
 
-    actorAuthorization.authorize.mockResolvedValue([RoleCode.ADMIN]);
+    actorAuthorization.authorizeEffective.mockResolvedValue({
+      roles: [RoleCode.ADMIN],
+      permissions: [
+        IDENTITY_PERMISSION.SESSION_READ,
+        IDENTITY_PERMISSION.SESSION_REVOKE,
+        IDENTITY_PERMISSION.LEARNING_ACCESS,
+      ],
+    });
 
     repository.listSessions.mockResolvedValue(listResult);
     repository.sessionExists.mockResolvedValue(true);
@@ -143,7 +150,7 @@ describe('AdminSessionManagementService', () => {
   it('requires SESSION_READ permission', async () => {
     await service.listSessions(listInput);
 
-    expect(actorAuthorization.authorize).toHaveBeenCalledWith(
+    expect(actorAuthorization.authorizeEffective).toHaveBeenCalledWith(
       transaction,
       actor,
       IDENTITY_PERMISSION.SESSION_READ,
@@ -190,7 +197,7 @@ describe('AdminSessionManagementService', () => {
   it('requires SESSION_REVOKE permission', async () => {
     await service.revoke(revokeInput);
 
-    expect(actorAuthorization.authorize).toHaveBeenCalledWith(
+    expect(actorAuthorization.authorizeEffective).toHaveBeenCalledWith(
       transaction,
       actor,
       IDENTITY_PERMISSION.SESSION_REVOKE,
@@ -278,7 +285,13 @@ describe('AdminSessionManagementService', () => {
   );
 
   it('allows SUPER_ADMIN to revoke ADMIN sessions', async () => {
-    actorAuthorization.authorize.mockResolvedValue([RoleCode.SUPER_ADMIN]);
+    actorAuthorization.authorizeEffective.mockResolvedValue({
+      roles: [RoleCode.SUPER_ADMIN],
+      permissions: [
+        IDENTITY_PERMISSION.SESSION_READ,
+        IDENTITY_PERMISSION.SESSION_REVOKE,
+      ],
+    });
 
     roleRepository.resolveAuthorization.mockResolvedValue({
       roles: [RoleCode.ADMIN],
@@ -333,7 +346,7 @@ describe('AdminSessionManagementService', () => {
   it.each([new UnauthorizedException(), new ForbiddenException()])(
     'preserves actor authorization failures',
     async (error) => {
-      actorAuthorization.authorize.mockRejectedValue(error);
+      actorAuthorization.authorizeEffective.mockRejectedValue(error);
 
       await expect(service.revoke(revokeInput)).rejects.toBe(error);
 
@@ -376,6 +389,119 @@ describe('AdminSessionManagementService', () => {
     await expect(service.revoke(revokeInput)).resolves.toMatchObject({
       previousStatus: UserStatus.SUSPENDED,
       status: UserStatus.SUSPENDED,
+    });
+  });
+
+  describe('effective permission boundaries', () => {
+    function mockProtectedTarget() {
+      roleRepository.resolveAuthorization.mockResolvedValue({
+        roles: [RoleCode.CONTENT_MANAGER],
+        permissions: [IDENTITY_PERMISSION.GUARDIAN_CHILDREN_MANAGE],
+      });
+    }
+
+    it('rejects listing sessions outside actor authority', async () => {
+      mockProtectedTarget();
+
+      await expect(service.listSessions(listInput)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+
+      expect(repository.listSessions).not.toHaveBeenCalled();
+
+      expect(audit.recordSessionRevocation).not.toHaveBeenCalled();
+    });
+
+    it('rejects individual revocation outside actor authority', async () => {
+      mockProtectedTarget();
+
+      await expect(service.revoke(revokeInput)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+
+      expect(repository.sessionExists).not.toHaveBeenCalled();
+
+      expect(repository.revokeSession).not.toHaveBeenCalled();
+
+      expect(repository.revokeAllSessions).not.toHaveBeenCalled();
+
+      expect(audit.recordSessionRevocation).not.toHaveBeenCalled();
+    });
+
+    it('rejects bulk revocation outside actor authority', async () => {
+      mockProtectedTarget();
+
+      const { sessionId: _, ...input } = revokeInput;
+
+      await expect(service.revoke(input)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+
+      expect(repository.revokeSession).not.toHaveBeenCalled();
+
+      expect(repository.revokeAllSessions).not.toHaveBeenCalled();
+
+      expect(audit.recordSessionRevocation).not.toHaveBeenCalled();
+    });
+
+    it('allows listing sessions within actor authority', async () => {
+      roleRepository.resolveAuthorization.mockResolvedValue({
+        roles: [RoleCode.STUDENT],
+        permissions: [IDENTITY_PERMISSION.LEARNING_ACCESS],
+      });
+
+      await expect(service.listSessions(listInput)).resolves.toEqual(
+        listResult,
+      );
+    });
+
+    it('allows individual revocation within actor authority', async () => {
+      roleRepository.resolveAuthorization.mockResolvedValue({
+        roles: [RoleCode.STUDENT],
+        permissions: [IDENTITY_PERMISSION.LEARNING_ACCESS],
+      });
+
+      await expect(service.revoke(revokeInput)).resolves.toMatchObject({
+        changed: true,
+        revokedSessions: 1,
+      });
+    });
+
+    it('rejects targets with mixed allowed and disallowed permissions', async () => {
+      roleRepository.resolveAuthorization.mockResolvedValue({
+        roles: [RoleCode.STUDENT, RoleCode.CONTENT_MANAGER],
+        permissions: [
+          IDENTITY_PERMISSION.LEARNING_ACCESS,
+          IDENTITY_PERMISSION.GUARDIAN_CHILDREN_MANAGE,
+        ],
+      });
+
+      await expect(service.listSessions(listInput)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+
+      expect(repository.listSessions).not.toHaveBeenCalled();
+    });
+
+    it('preserves SUPER_ADMIN target management authority', async () => {
+      mockProtectedTarget();
+
+      actorAuthorization.authorizeEffective.mockResolvedValue({
+        roles: [RoleCode.SUPER_ADMIN],
+        permissions: [
+          IDENTITY_PERMISSION.SESSION_READ,
+          IDENTITY_PERMISSION.SESSION_REVOKE,
+        ],
+      });
+
+      await expect(service.listSessions(listInput)).resolves.toEqual(
+        listResult,
+      );
+
+      await expect(service.revoke(revokeInput)).resolves.toMatchObject({
+        changed: true,
+        revokedSessions: 1,
+      });
     });
   });
 });

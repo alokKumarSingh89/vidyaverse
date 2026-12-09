@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   HttpException,
   Inject,
   Injectable,
@@ -16,6 +17,8 @@ import { RoleManagementRepository } from '../../authorization/repositories/role-
 import { IDENTITY_PERMISSION } from '../../authorization/constants/permission.constants.js';
 
 import { acquireRoleManagementLock } from '../../authorization/utils/authorization-lock.util.js';
+
+import { canDelegatePermissions } from '../../authorization/utils/effective-permission-policy.util.js';
 
 import {
   normalizeResourceIdentifier,
@@ -84,11 +87,12 @@ export class AdminSessionManagementService {
         targetUserId,
       );
 
-      const actorRoles = await this.actorAuthorization.authorize(
-        transaction,
-        actor,
-        IDENTITY_PERMISSION.SESSION_READ,
-      );
+      const actorAuthorization =
+        await this.actorAuthorization.authorizeEffective(
+          transaction,
+          actor,
+          IDENTITY_PERMISSION.SESSION_READ,
+        );
 
       const target = users.find((user) => user.id === targetUserId);
 
@@ -104,9 +108,15 @@ export class AdminSessionManagementService {
       assertAccountLifecycleTarget(
         actor.userId,
         targetUserId,
-        actorRoles,
+        actorAuthorization.roles,
         authorization.roles,
       );
+
+      if (
+        !canDelegatePermissions(actorAuthorization, authorization.permissions)
+      ) {
+        throw new ForbiddenException(USER_ADMINISTRATION_ERROR.FORBIDDEN);
+      }
 
       return this.repository.listSessions(
         transaction,
@@ -138,13 +148,19 @@ export class AdminSessionManagementService {
         targetUserId,
       );
 
-      const actorRoles = await this.actorAuthorization.authorize(
-        transaction,
-        actor,
-        IDENTITY_PERMISSION.SESSION_REVOKE,
-      );
+      const actorAuthorization =
+        await this.actorAuthorization.authorizeEffective(
+          transaction,
+          actor,
+          IDENTITY_PERMISSION.SESSION_REVOKE,
+        );
 
-      assertAccountLifecycleTarget(actor.userId, targetUserId, actorRoles, []);
+      assertAccountLifecycleTarget(
+        actor.userId,
+        targetUserId,
+        actorAuthorization.roles,
+        [],
+      );
 
       const target = users.find((user) => user.id === targetUserId);
 
@@ -160,9 +176,15 @@ export class AdminSessionManagementService {
       assertAccountLifecycleTarget(
         actor.userId,
         targetUserId,
-        actorRoles,
+        actorAuthorization.roles,
         authorization.roles,
       );
+
+      if (
+        !canDelegatePermissions(actorAuthorization, authorization.permissions)
+      ) {
+        throw new ForbiddenException(USER_ADMINISTRATION_ERROR.FORBIDDEN);
+      }
 
       let revokedSessions: number;
 
