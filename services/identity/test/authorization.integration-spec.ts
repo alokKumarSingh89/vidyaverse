@@ -178,16 +178,78 @@ describe('Authorization integration', () => {
       },
     );
 
-    it.each(IDENTITY_ROLE_CATALOG)(
-      'creates default grants for $code',
-      async (definition) => {
-        const permissions = await getRolePermissions(definition.code);
+    it('ensures Super Admin retains mandatory default grants', async () => {
+      const definition = IDENTITY_ROLE_CATALOG.find(
+        (role) => role.code === RoleCode.SUPER_ADMIN,
+      );
 
-        expect(permissions).toEqual(
-          expect.arrayContaining([...definition.permissions]),
-        );
-      },
-    );
+      expect(definition).toBeDefined();
+
+      if (!definition) {
+        throw new Error('Super Admin role definition is missing');
+      }
+
+      const permissions = await getRolePermissions(RoleCode.SUPER_ADMIN);
+
+      expect(permissions).toEqual(
+        expect.arrayContaining([...definition.permissions]),
+      );
+    });
+
+    it('preserves existing stakeholder grants when seeded again', async () => {
+      const stakeholderRoles = IDENTITY_ROLE_CATALOG.filter(
+        (definition) => definition.code !== RoleCode.SUPER_ADMIN,
+      );
+
+      const before = await Promise.all(
+        stakeholderRoles.map(async (definition) => ({
+          code: definition.code,
+          permissions: await getRolePermissions(definition.code),
+        })),
+      );
+
+      await seedAuthorization(prisma);
+
+      const after = await Promise.all(
+        stakeholderRoles.map(async (definition) => ({
+          code: definition.code,
+          permissions: await getRolePermissions(definition.code),
+        })),
+      );
+
+      expect(after).toEqual(before);
+    });
+
+    it.each([
+      IDENTITY_PERMISSION.GUARDIAN_CHILDREN_CREATE,
+      IDENTITY_PERMISSION.GUARDIAN_CHILDREN_UPDATE,
+      IDENTITY_PERMISSION.GUARDIAN_CHILDREN_DELETE,
+      IDENTITY_PERMISSION.GUARDIAN_CHILDREN_RESTORE,
+    ])('registers guardian permission %s for delegation', async (code) => {
+      const permission = await prisma.permission.findUnique({
+        where: { code },
+      });
+
+      expect(permission).not.toBeNull();
+      expect(permission?.code).toBe(code);
+    });
+
+    it('defines all independent guardian permissions for new Parent roles', () => {
+      const definition = IDENTITY_ROLE_CATALOG.find(
+        (role) => role.code === RoleCode.PARENT,
+      );
+
+      expect(definition?.permissions).toEqual([
+        IDENTITY_PERMISSION.PROFILE_READ_SELF,
+        IDENTITY_PERMISSION.PROFILE_UPDATE_SELF,
+        IDENTITY_PERMISSION.GUARDIAN_CHILDREN_READ,
+        IDENTITY_PERMISSION.GUARDIAN_CHILDREN_MANAGE,
+        IDENTITY_PERMISSION.GUARDIAN_CHILDREN_CREATE,
+        IDENTITY_PERMISSION.GUARDIAN_CHILDREN_UPDATE,
+        IDENTITY_PERMISSION.GUARDIAN_CHILDREN_DELETE,
+        IDENTITY_PERMISSION.GUARDIAN_CHILDREN_RESTORE,
+      ]);
+    });
 
     it('assigns learning access to students', async () => {
       const permissions = await getRolePermissions(RoleCode.STUDENT);
