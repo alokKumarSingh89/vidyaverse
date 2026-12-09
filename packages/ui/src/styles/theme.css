@@ -1,9 +1,21 @@
 @import './tokens.css';
+@import './typography.css';
+@import './layout.css';
+@import './controls.css';
+@import './surfaces.css';
+@import './motion.css';
 
 @theme inline {
   --color-primary: var(--vv-primary);
   --color-primary-hover: var(--vv-primary-hover);
   --color-primary-soft: var(--vv-primary-soft);
+
+  --color-secondary: var(--vv-secondary);
+  --color-secondary-hover: var(--vv-secondary-hover);
+  --color-secondary-soft: var(--vv-secondary-soft);
+
+  --color-accent: var(--vv-accent);
+  --color-accent-soft: var(--vv-accent-soft);
 
   --color-canvas: var(--vv-canvas);
   --color-surface: var(--vv-surface);
@@ -27,4 +39,31 @@
 
   --shadow-card: var(--vv-shadow-card);
   --shadow-panel: var(--vv-shadow-panel);
+  --shadow-dialog: var(--vv-shadow-dialog);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    min-width: 0;
+    line-height: 1.5;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--vv-primary);
+    outline-offset: 3px;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  ::selection {
+    background: var(--vv-primary-soft);
+    color: var(--vv-primary-hover);
+  }
 }
