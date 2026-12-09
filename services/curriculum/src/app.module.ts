@@ -1,3 +1,4 @@
+import { AcademicCatalogModule } from './modules/academic-catalog/academic-catalog.module.js';
 import { PublishingModule } from './modules/publishing/publishing.module.js';
 import { Module } from '@nestjs/common';
 
@@ -15,6 +16,7 @@ import { CurriculumQueryModule } from './modules/curriculum-query/curriculum-que
   imports: [
     PublishingModule,
     CurriculumQueryModule,
+    AcademicCatalogModule,
     ConfigModule.forRoot({
       isGlobal: true,
       cache: true,
