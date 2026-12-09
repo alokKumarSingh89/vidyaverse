@@ -1,14 +1,24 @@
-import { CurriculumCreateLink } from '@/components/curriculum-create-link';
-
 import { notFound } from 'next/navigation';
 
 import { AccessDenied } from '@/components/access-denied';
+import { CurriculumCreateLink } from '@/components/curriculum-create-link';
+import { curriculumBreadcrumbs } from '@/components/curriculum-breadcrumbs';
 
 import { ExplorerPanel, ExplorerStat } from '@/components/curriculum-explorer';
 
 import { explorerSession, explorerRequest, ownedVersion } from '@/lib/server/curriculum-explorer';
 
 import { getConcept } from '@/lib/server/curriculum-client';
+
+function ConceptInformation({ label, value }: { readonly label: string; readonly value: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted">{label}</dt>
+
+      <dd className="mt-1.5 wrap-anywhere text-sm font-medium text-heading">{value}</dd>
+    </div>
+  );
+}
 
 export default async function CurriculumConceptPage({
   params,
@@ -43,20 +53,32 @@ export default async function CurriculumConceptPage({
     notFound();
   }
 
+  const base = `/curricula/${curriculumId}/versions/${versionId}/concepts`;
+
   return (
     <ExplorerPanel
       title={concept.title}
       description={`${version.title} · ${concept.unitTitle}`}
-      back={`/curricula/${curriculumId}/versions/${versionId}/concepts`}
+      back={base}
+      backLabel="All concepts"
+      breadcrumbs={curriculumBreadcrumbs({
+        curriculumId,
+        versionId,
+        versionTitle: version.title,
+        section: 'concepts',
+        conceptId,
+        conceptTitle: concept.title,
+      })}
+      actions={
+        <CurriculumCreateLink
+          href={`${base}/${conceptId}/objectives/new`}
+          label="Create learning objective"
+          operation="update"
+          status={version.status}
+        />
+      }
     >
-      <CurriculumCreateLink
-        href={`/curricula/${curriculumId}/versions/${versionId}/concepts/${conceptId}/objectives/new`}
-        label="Create learning objective"
-        operation="update"
-        status={version.status}
-      />
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <ExplorerStat label="Objectives" value={concept.objectiveCount} />
 
         <ExplorerStat label="Experiences" value={concept.experienceCount} />
@@ -66,40 +88,24 @@ export default async function CurriculumConceptPage({
         <ExplorerStat label="Translations" value={concept.translationCount} />
       </div>
 
-      <section className="rounded-xl border border-line p-5">
-        <h2 className="font-semibold text-heading">Concept information</h2>
+      <section className="vv-card">
+        <h2 className="text-base font-semibold text-heading">Concept information</h2>
 
-        <dl className="mt-5 grid gap-5 sm:grid-cols-2">
-          <div>
-            <dt className="text-sm text-muted">Concept code</dt>
+        <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-5 border-t border-line pt-4 sm:grid-cols-2">
+          <ConceptInformation label="Concept code" value={concept.code} />
 
-            <dd className="mt-1 font-medium text-heading">{concept.code}</dd>
-          </div>
+          <ConceptInformation label="Learning unit" value={concept.unitTitle} />
 
-          <div>
-            <dt className="text-sm text-muted">Learning unit</dt>
+          <ConceptInformation label="Concept type" value={concept.type.replaceAll('_', ' ')} />
 
-            <dd className="mt-1 font-medium text-heading">{concept.unitTitle}</dd>
-          </div>
-
-          <div>
-            <dt className="text-sm text-muted">Concept type</dt>
-
-            <dd className="mt-1 font-medium text-heading">{concept.type}</dd>
-          </div>
-
-          <div>
-            <dt className="text-sm text-muted">Difficulty</dt>
-
-            <dd className="mt-1 font-medium text-heading">{concept.difficulty}</dd>
-          </div>
+          <ConceptInformation label="Difficulty" value={concept.difficulty.replaceAll('_', ' ')} />
         </dl>
       </section>
 
-      <section className="rounded-xl border border-line p-5">
-        <h2 className="font-semibold text-heading">Description</h2>
+      <section className="vv-card">
+        <h2 className="text-base font-semibold text-heading">Description</h2>
 
-        <p className="mt-3 text-sm leading-relaxed text-muted">
+        <p className="mt-3 wrap-anywhere whitespace-pre-wrap text-sm leading-relaxed text-body">
           {concept.description ?? 'No description provided.'}
         </p>
       </section>
