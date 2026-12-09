@@ -44,7 +44,7 @@ function UserIdentity({ user }: { readonly user: AdminUserSummary }) {
         <div className="mt-1 flex min-w-0 items-start gap-1.5 text-xs text-muted">
           <span className="min-w-0 wrap-anywhere">{user.email ?? 'No email'}</span>
 
-          {user.emailVerifiedAt && (
+          {user.email && user.emailVerifiedAt && (
             <CheckCircle2
               size={14}
               className="mt-0.5 shrink-0 text-success"

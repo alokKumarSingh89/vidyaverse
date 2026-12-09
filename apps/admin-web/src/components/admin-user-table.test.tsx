@@ -32,20 +32,24 @@ describe('AdminUserTable', () => {
   it('renders user identity and role information', () => {
     render(<AdminUserTable users={[user]} canReadDetails />);
 
-    expect(screen.getByText('Test Student')).toBeInTheDocument();
-    expect(screen.getByText('student@example.com')).toBeInTheDocument();
-    expect(screen.getByText('Student')).toBeInTheDocument();
-    expect(screen.getByText('ACTIVE')).toBeInTheDocument();
+    expect(screen.getAllByText('Test Student')).toHaveLength(2);
+    expect(screen.getAllByText('student@example.com')).toHaveLength(2);
+    expect(screen.getAllByText('Student')).toHaveLength(2);
+    expect(screen.getAllByText('ACTIVE')).toHaveLength(2);
   });
 
   it('renders the authorized details link', () => {
     render(<AdminUserTable users={[user]} canReadDetails />);
 
-    expect(
-      screen.getByRole('link', {
-        name: 'View Test Student',
-      }),
-    ).toHaveAttribute('href', `/users/${user.id}`);
+    const links = screen.getAllByRole('link', {
+      name: 'View Test Student',
+    });
+
+    expect(links).toHaveLength(2);
+
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', `/users/${user.id}`);
+    }
   });
 
   it('hides details links without permission', () => {
@@ -53,18 +57,18 @@ describe('AdminUserTable', () => {
 
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
 
-    expect(screen.getByText('Restricted')).toBeInTheDocument();
+    expect(screen.getAllByText('Restricted')).toHaveLength(2);
   });
 
   it('handles accounts without assigned roles', () => {
     render(<AdminUserTable users={[{ ...user, roles: [] }]} canReadDetails />);
 
-    expect(screen.getByText('No roles')).toBeInTheDocument();
+    expect(screen.getAllByText('No roles')).toHaveLength(2);
   });
 
   it('handles accounts without an email address', () => {
     render(<AdminUserTable users={[{ ...user, email: null }]} canReadDetails />);
 
-    expect(screen.getByText('No email')).toBeInTheDocument();
+    expect(screen.getAllByText('No email')).toHaveLength(2);
   });
 });
