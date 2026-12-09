@@ -69,6 +69,7 @@ describe('Admin user filter', () => {
         },
       },
 
+      { deletedAt: null },
       {
         roles: {
           some: {
