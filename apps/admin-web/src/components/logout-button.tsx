@@ -35,8 +35,13 @@ export function LogoutButton() {
 
   return (
     <div>
-      <button type="button" disabled={pending} onClick={logout} className="admin-secondary-button">
-        <LogOut size={16} />
+      <button
+        type="button"
+        disabled={pending}
+        onClick={logout}
+        className="vv-button-secondary shrink-0"
+      >
+        <LogOut size={16} aria-hidden="true" />
         {pending ? 'Signing out...' : 'Sign out'}
       </button>
 
