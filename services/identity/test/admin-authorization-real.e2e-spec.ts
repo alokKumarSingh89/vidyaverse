@@ -1,3 +1,5 @@
+import { PasswordService } from '../src/modules/auth/services/password.service.js';
+
 import { createTestStepUpAuthorization } from './helpers/step-up-test-fixture.js';
 
 import { StepUpOperation } from '../src/generated/prisma/enums.js';
@@ -178,7 +180,17 @@ describe('Real administrative authorization E2E', () => {
       return;
     }
 
+    assertTestEnvironment();
+
     await prisma.$transaction([
+      prisma.outboxEvent.deleteMany({
+        where: {
+          aggregateId: {
+            in: ids,
+          },
+        },
+      }),
+
       prisma.stepUpChallenge.deleteMany({
         where: {
           OR: [{ actorUserId: { in: ids } }, { targetUserId: { in: ids } }],
@@ -252,6 +264,390 @@ describe('Real administrative authorization E2E', () => {
         await app?.close();
       }
     }
+  });
+
+  describe('Authorization seed safety', () => {
+    it('preserves delegated permissions and explicit removals during reseeding', async () => {
+      assertTestEnvironment();
+
+      const role = await prisma.role.findUniqueOrThrow({
+        where: { code: RoleCode.ADMIN },
+        select: { id: true },
+      });
+
+      const delegated = await prisma.permission.findUniqueOrThrow({
+        where: {
+          code: IDENTITY_PERMISSION.CURRICULUM_PUBLISH,
+        },
+        select: { id: true },
+      });
+
+      const defaultPermission = await prisma.permission.findUniqueOrThrow({
+        where: {
+          code: IDENTITY_PERMISSION.CURRICULUM_READ,
+        },
+        select: { id: true },
+      });
+
+      const delegatedMapping = {
+        roleId: role.id,
+        permissionId: delegated.id,
+      };
+
+      const defaultMapping = {
+        roleId: role.id,
+        permissionId: defaultPermission.id,
+      };
+
+      const added = await prisma.rolePermission.createMany({
+        data: [delegatedMapping],
+        skipDuplicates: true,
+      });
+
+      let removedCount = 0;
+
+      try {
+        const removed = await prisma.rolePermission.deleteMany({
+          where: defaultMapping,
+        });
+
+        removedCount = removed.count;
+
+        const before = await prisma.rolePermission.findMany({
+          where: { roleId: role.id },
+          select: { permissionId: true },
+          orderBy: { permissionId: 'asc' },
+        });
+
+        await seedAuthorization(prisma);
+
+        const after = await prisma.rolePermission.findMany({
+          where: { roleId: role.id },
+          select: { permissionId: true },
+          orderBy: { permissionId: 'asc' },
+        });
+
+        expect(after).toEqual(before);
+
+        expect(after).toContainEqual({
+          permissionId: delegated.id,
+        });
+
+        expect(after).not.toContainEqual({
+          permissionId: defaultPermission.id,
+        });
+      } finally {
+        if (added.count === 1) {
+          await prisma.rolePermission.deleteMany({
+            where: delegatedMapping,
+          });
+        }
+
+        if (removedCount === 1) {
+          await prisma.rolePermission.createMany({
+            data: [defaultMapping],
+            skipDuplicates: true,
+          });
+        }
+      }
+    });
+  });
+
+  describe('Password-verified step-up authorization', () => {
+    const password = 'Identity-E2E-Secure-Password-2026!';
+
+    const endpoint = '/api/v1/admin/step-up/challenges';
+
+    async function createPasswordVerifiedAdmin() {
+      assertTestEnvironment();
+
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const passwordService = app.get(PasswordService);
+
+      const passwordHash = await passwordService.hash(password);
+
+      await prisma.user.update({
+        where: { id: admin.userId },
+        data: {
+          credential: {
+            update: {
+              passwordHash,
+            },
+          },
+        },
+      });
+
+      return admin;
+    }
+
+    async function requestChallenge(
+      actor: AuthenticatedTestUser,
+      targetUserId: string,
+      roleCode: RoleCode,
+      operation: StepUpOperation = StepUpOperation.ASSIGN_ROLE,
+      suppliedPassword: string = password,
+    ) {
+      return request(app.getHttpServer())
+        .post(endpoint)
+        .set('Authorization', authorization(actor))
+        .send({
+          targetUserId,
+          roleCode,
+          operation,
+          password: suppliedPassword,
+        });
+    }
+
+    async function expectRejectedChallenge(
+      actor: AuthenticatedTestUser,
+      targetUserId: string,
+      roleCode: RoleCode,
+      operation: StepUpOperation = StepUpOperation.ASSIGN_ROLE,
+    ): Promise<void> {
+      const where = {
+        actorUserId: actor.userId,
+      };
+
+      const before = await prisma.stepUpChallenge.count({
+        where,
+      });
+
+      await requestChallenge(actor, targetUserId, roleCode, operation).then(
+        (response) => {
+          expect(response.status).toBe(403);
+        },
+      );
+
+      const after = await prisma.stepUpChallenge.count({
+        where,
+      });
+
+      expect(after).toBe(before);
+    }
+
+    async function withRolePermission(
+      roleCode: RoleCode,
+      permissionCode: string,
+      enabled: boolean,
+      callback: () => Promise<void>,
+    ): Promise<void> {
+      assertTestEnvironment();
+
+      const role = await prisma.role.findUniqueOrThrow({
+        where: { code: roleCode },
+        select: { id: true },
+      });
+
+      const permission = await prisma.permission.findUniqueOrThrow({
+        where: { code: permissionCode },
+        select: { id: true },
+      });
+
+      const mapping = {
+        roleId: role.id,
+        permissionId: permission.id,
+      };
+
+      const existed = await prisma.rolePermission.count({
+        where: mapping,
+      });
+
+      try {
+        if (enabled) {
+          await prisma.rolePermission.createMany({
+            data: [mapping],
+            skipDuplicates: true,
+          });
+        } else {
+          await prisma.rolePermission.deleteMany({
+            where: mapping,
+          });
+        }
+
+        await callback();
+      } finally {
+        if (existed === 1) {
+          await prisma.rolePermission.createMany({
+            data: [mapping],
+            skipDuplicates: true,
+          });
+        } else {
+          await prisma.rolePermission.deleteMany({
+            where: mapping,
+          });
+        }
+      }
+    }
+
+    it('issues a challenge for an authorized student operation', async () => {
+      const admin = await createPasswordVerifiedAdmin();
+
+      const student = await createUser(RoleCode.STUDENT);
+
+      const response = await requestChallenge(
+        admin,
+        student.userId,
+        RoleCode.STUDENT,
+      );
+
+      expect(response.status).toBe(201);
+
+      expect(response.body).toMatchObject({
+        challengeId: expect.any(String),
+        expiresAt: expect.any(String),
+      });
+
+      expect(response.body).not.toHaveProperty('otp');
+      expect(response.body).not.toHaveProperty('otpHash');
+      expect(response.body).not.toHaveProperty('password');
+
+      const challenge = await prisma.stepUpChallenge.findUniqueOrThrow({
+        where: {
+          id: response.body.challengeId,
+        },
+      });
+
+      expect(challenge.actorUserId).toBe(admin.userId);
+      expect(challenge.actorSessionId).toBe(admin.sessionId);
+      expect(challenge.targetUserId).toBe(student.userId);
+      expect(challenge.roleCode).toBe(RoleCode.STUDENT);
+      expect(challenge.operation).toBe(StepUpOperation.ASSIGN_ROLE);
+    });
+
+    it.each([RoleCode.ADMIN, RoleCode.SUPER_ADMIN])(
+      'rejects assignment challenges for %s',
+      async (roleCode) => {
+        const admin = await createPasswordVerifiedAdmin();
+
+        const student = await createUser(RoleCode.STUDENT);
+
+        await expectRejectedChallenge(admin, student.userId, roleCode);
+      },
+    );
+
+    it('rejects challenges targeting a Super Admin', async () => {
+      const admin = await createPasswordVerifiedAdmin();
+
+      const target = await createUser(RoleCode.SUPER_ADMIN);
+
+      await expectRejectedChallenge(admin, target.userId, RoleCode.STUDENT);
+    });
+
+    it('rejects challenges targeting an account outside the effective permission boundary', async () => {
+      const admin = await createPasswordVerifiedAdmin();
+
+      const target = await createUser(RoleCode.CONTENT_MANAGER);
+
+      await withRolePermission(
+        RoleCode.ADMIN,
+        IDENTITY_PERMISSION.CURRICULUM_PUBLISH,
+        false,
+        async () => {
+          await withRolePermission(
+            RoleCode.CONTENT_MANAGER,
+            IDENTITY_PERMISSION.CURRICULUM_PUBLISH,
+            true,
+            async () => {
+              await expectRejectedChallenge(
+                admin,
+                target.userId,
+                RoleCode.STUDENT,
+              );
+            },
+          );
+        },
+      );
+    });
+
+    it('rejects requested roles containing unauthorized administrative permissions', async () => {
+      const admin = await createPasswordVerifiedAdmin();
+
+      const student = await createUser(RoleCode.STUDENT);
+
+      await withRolePermission(
+        RoleCode.ADMIN,
+        IDENTITY_PERMISSION.CURRICULUM_PUBLISH,
+        false,
+        async () => {
+          await withRolePermission(
+            RoleCode.CONTENT_MANAGER,
+            IDENTITY_PERMISSION.CURRICULUM_PUBLISH,
+            true,
+            async () => {
+              await expectRejectedChallenge(
+                admin,
+                student.userId,
+                RoleCode.CONTENT_MANAGER,
+              );
+            },
+          );
+        },
+      );
+    });
+
+    it('rejects assignment challenges after permission removal', async () => {
+      const admin = await createPasswordVerifiedAdmin();
+
+      const student = await createUser(RoleCode.STUDENT);
+
+      await withRolePermission(
+        RoleCode.ADMIN,
+        IDENTITY_PERMISSION.ROLE_ASSIGN,
+        false,
+        async () => {
+          await expectRejectedChallenge(
+            admin,
+            student.userId,
+            RoleCode.STUDENT,
+          );
+        },
+      );
+    });
+
+    it('requires revoke permission independently of assign permission', async () => {
+      const admin = await createPasswordVerifiedAdmin();
+
+      const student = await createUser(RoleCode.STUDENT);
+
+      await withRolePermission(
+        RoleCode.ADMIN,
+        IDENTITY_PERMISSION.ROLE_REVOKE,
+        false,
+        async () => {
+          await expectRejectedChallenge(
+            admin,
+            student.userId,
+            RoleCode.STUDENT,
+            StepUpOperation.REVOKE_ROLE,
+          );
+        },
+      );
+    });
+
+    it('rejects invalid passwords without creating a challenge', async () => {
+      const admin = await createPasswordVerifiedAdmin();
+
+      const student = await createUser(RoleCode.STUDENT);
+
+      const response = await requestChallenge(
+        admin,
+        student.userId,
+        RoleCode.STUDENT,
+        StepUpOperation.ASSIGN_ROLE,
+        'Incorrect-Test-Password-2026!',
+      );
+
+      expect(response.status).toBe(401);
+
+      expect(
+        await prisma.stepUpChallenge.count({
+          where: {
+            actorUserId: admin.userId,
+          },
+        }),
+      ).toBe(0);
+    });
   });
 
   describe('Authentication', () => {

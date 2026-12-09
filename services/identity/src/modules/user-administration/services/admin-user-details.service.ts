@@ -73,6 +73,18 @@ export class AdminUserDetailsService {
             );
           }
 
+          if (
+            !authorization.permissions.includes(
+              IDENTITY_PERMISSION.SESSION_READ,
+            )
+          ) {
+            return {
+              ...user,
+              sessions: null,
+              devices: null,
+            };
+          }
+
           const clock = await transaction.$queryRaw<
             Array<{ now: Date }>
           >`SELECT clock_timestamp() AS now`;

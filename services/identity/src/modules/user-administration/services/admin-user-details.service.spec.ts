@@ -107,7 +107,10 @@ describe('AdminUserDetailsService', () => {
 
     actorAuthorization.authorizeEffective.mockResolvedValue({
       roles: [RoleCode.ADMIN],
-      permissions: ['identity.user.read'],
+      permissions: [
+        IDENTITY_PERMISSION.USER_READ,
+        IDENTITY_PERMISSION.SESSION_READ,
+      ],
     });
 
     activityRepository.getSessionSummary.mockResolvedValue(sessions);
@@ -148,14 +151,17 @@ describe('AdminUserDetailsService', () => {
       transaction,
       input.targetUserId,
       [RoleCode.ADMIN],
-      ['identity.user.read'],
+      [IDENTITY_PERMISSION.USER_READ, IDENTITY_PERMISSION.SESSION_READ],
     );
   });
 
   it('supports SUPER_ADMIN visibility', async () => {
     actorAuthorization.authorizeEffective.mockResolvedValue({
       roles: [RoleCode.SUPER_ADMIN],
-      permissions: ['identity.user.read'],
+      permissions: [
+        IDENTITY_PERMISSION.USER_READ,
+        IDENTITY_PERMISSION.SESSION_READ,
+      ],
     });
 
     await service.getUser(input);
@@ -164,7 +170,7 @@ describe('AdminUserDetailsService', () => {
       transaction,
       input.targetUserId,
       [RoleCode.SUPER_ADMIN],
-      ['identity.user.read'],
+      [IDENTITY_PERMISSION.USER_READ, IDENTITY_PERMISSION.SESSION_READ],
     );
   });
 
@@ -203,7 +209,7 @@ describe('AdminUserDetailsService', () => {
       transaction,
       targetUserId.toLowerCase(),
       [RoleCode.ADMIN],
-      ['identity.user.read'],
+      [IDENTITY_PERMISSION.USER_READ, IDENTITY_PERMISSION.SESSION_READ],
     );
   });
 
@@ -290,6 +296,105 @@ describe('AdminUserDetailsService', () => {
       isolationLevel: 'ReadCommitted',
       maxWait: 5000,
       timeout: 10000,
+    });
+  });
+
+  describe('independent activity permissions', () => {
+    it('returns account details without session permission', async () => {
+      actorAuthorization.authorizeEffective.mockResolvedValue({
+        roles: [RoleCode.ADMIN],
+        permissions: [IDENTITY_PERMISSION.USER_READ],
+      });
+
+      await expect(service.getUser(input)).resolves.toEqual({
+        ...user,
+        sessions: null,
+        devices: null,
+      });
+    });
+
+    it('does not query restricted session information', async () => {
+      actorAuthorization.authorizeEffective.mockResolvedValue({
+        roles: [RoleCode.ADMIN],
+        permissions: [IDENTITY_PERMISSION.USER_READ],
+      });
+
+      await service.getUser(input);
+
+      expect(activityRepository.getSessionSummary).not.toHaveBeenCalled();
+
+      expect(activityRepository.getDeviceSummary).not.toHaveBeenCalled();
+
+      expect(transaction.$queryRaw).not.toHaveBeenCalled();
+    });
+
+    it('returns activity when both permissions are granted', async () => {
+      actorAuthorization.authorizeEffective.mockResolvedValue({
+        roles: [RoleCode.ADMIN],
+        permissions: [
+          IDENTITY_PERMISSION.USER_READ,
+          IDENTITY_PERMISSION.SESSION_READ,
+        ],
+      });
+
+      await expect(service.getUser(input)).resolves.toEqual({
+        ...user,
+        sessions,
+        devices,
+      });
+    });
+
+    it('does not infer session read from session revoke', async () => {
+      actorAuthorization.authorizeEffective.mockResolvedValue({
+        roles: [RoleCode.ADMIN],
+        permissions: [
+          IDENTITY_PERMISSION.USER_READ,
+          IDENTITY_PERMISSION.SESSION_REVOKE,
+        ],
+      });
+
+      await expect(service.getUser(input)).resolves.toEqual({
+        ...user,
+        sessions: null,
+        devices: null,
+      });
+
+      expect(activityRepository.getSessionSummary).not.toHaveBeenCalled();
+
+      expect(activityRepository.getDeviceSummary).not.toHaveBeenCalled();
+    });
+
+    it('does not bypass explicit session permission by role name', async () => {
+      actorAuthorization.authorizeEffective.mockResolvedValue({
+        roles: [RoleCode.SUPER_ADMIN],
+        permissions: [IDENTITY_PERMISSION.USER_READ],
+      });
+
+      await expect(service.getUser(input)).resolves.toEqual({
+        ...user,
+        sessions: null,
+        devices: null,
+      });
+    });
+
+    it('does not substitute session read for user read', async () => {
+      actorAuthorization.authorizeEffective.mockRejectedValue(
+        new ForbiddenException(),
+      );
+
+      await expect(service.getUser(input)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+
+      expect(actorAuthorization.authorizeEffective).toHaveBeenCalledWith(
+        transaction,
+        input.actor,
+        IDENTITY_PERMISSION.USER_READ,
+      );
+
+      expect(repository.findById).not.toHaveBeenCalled();
+
+      expect(activityRepository.getSessionSummary).not.toHaveBeenCalled();
     });
   });
 });
