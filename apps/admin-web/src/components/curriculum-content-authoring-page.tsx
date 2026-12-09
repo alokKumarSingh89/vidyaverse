@@ -1,3 +1,6 @@
+import { AdminPageHeader } from '@/components/admin-page-header';
+import { curriculumBreadcrumbs } from '@/components/curriculum-breadcrumbs';
+
 import { notFound } from 'next/navigation';
 
 import { ADMIN_PERMISSION, hasPermission } from '@/lib/auth/permissions';
@@ -53,6 +56,7 @@ export async function CurriculumContentAuthoringPage({
   const base = `/curricula/${curriculumId}/versions/${versionId}`;
 
   let cancelHref = `${base}/units`;
+  let conceptTitle: string | undefined;
 
   if (kind === 'concept') {
     cancelHref = `${base}/concepts`;
@@ -69,6 +73,7 @@ export async function CurriculumContentAuthoringPage({
       notFound();
     }
 
+    conceptTitle = concept.title;
     cancelHref = `${base}/concepts/${conceptId}`;
   }
 
@@ -88,14 +93,20 @@ export async function CurriculumContentAuthoringPage({
   };
 
   return (
-    <div className="space-y-7">
-      <header className="space-y-2">
-        <p className="text-sm text-muted">
-          {version.curriculum.name} / Version {version.version}
-        </p>
-
-        <h1 className="text-2xl font-semibold text-heading">Create {labels[kind]}</h1>
-      </header>
+    <div className="vv-page min-w-0">
+      <AdminPageHeader
+        title={`Create ${labels[kind]}`}
+        description={`${version.curriculum.name} · Version ${version.version}`}
+        breadcrumbs={curriculumBreadcrumbs({
+          curriculumId,
+          versionId,
+          versionTitle: version.title,
+          section: kind === 'unit' ? 'units' : 'concepts',
+          conceptId: kind === 'objective' ? conceptId : undefined,
+          conceptTitle,
+          current: `Create ${labels[kind]}`,
+        })}
+      />
 
       <CurriculumAuthoringForm kind={kind} action={action} cancelHref={cancelHref} units={units} />
     </div>

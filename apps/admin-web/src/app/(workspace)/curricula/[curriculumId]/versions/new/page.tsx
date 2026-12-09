@@ -1,3 +1,6 @@
+import { AdminPageHeader } from '@/components/admin-page-header';
+import { curriculumBreadcrumbs } from '@/components/curriculum-breadcrumbs';
+
 import { notFound } from 'next/navigation';
 
 import { ADMIN_PERMISSION, hasPermission } from '@/lib/auth/permissions';
@@ -44,12 +47,15 @@ export default async function NewVersionPage({ params }: Props) {
   });
 
   return (
-    <div className="space-y-7">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold text-heading">Create draft version</h1>
-
-        <p className="text-sm text-muted">Version numbering is assigned automatically.</p>
-      </header>
+    <div className="vv-page min-w-0">
+      <AdminPageHeader
+        title="Create draft version"
+        description="Version numbering is assigned automatically."
+        breadcrumbs={curriculumBreadcrumbs({
+          curriculumId,
+          current: 'Create draft version',
+        })}
+      />
 
       <CurriculumAuthoringForm
         kind="version"
