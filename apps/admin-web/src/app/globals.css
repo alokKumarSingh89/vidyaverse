@@ -56,3 +56,88 @@
     @apply inline-flex items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-sm font-medium text-heading hover:bg-surface-muted;
   }
 }
+
+/* VidyaVerse workspace motion */
+
+@keyframes admin-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes admin-dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes admin-backdrop-enter {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@layer components {
+  .admin-page-enter {
+    animation: admin-page-enter 220ms cubic-bezier(0.2, 0.65, 0.3, 1) both;
+  }
+
+  .admin-stage-enter {
+    animation: admin-page-enter 180ms ease-out both;
+  }
+
+  .admin-dialog-enter[open] {
+    animation: admin-dialog-enter 200ms ease-out both;
+  }
+
+  .admin-dialog-enter[open]::backdrop {
+    animation: admin-backdrop-enter 180ms ease-out both;
+  }
+
+  .admin-interactive-card {
+    transition:
+      transform 180ms ease,
+      border-color 180ms ease,
+      box-shadow 180ms ease;
+  }
+
+  @media (hover: hover) {
+    .admin-interactive-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgb(15 23 42 / 0.07);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-page-enter,
+  .admin-stage-enter,
+  .admin-dialog-enter[open],
+  .admin-dialog-enter[open]::backdrop {
+    animation: none;
+  }
+
+  .admin-interactive-card {
+    transition: none;
+  }
+
+  .admin-interactive-card:hover {
+    transform: none;
+  }
+}

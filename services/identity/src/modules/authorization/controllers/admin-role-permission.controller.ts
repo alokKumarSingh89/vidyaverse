@@ -1,3 +1,5 @@
+import { Get } from '@nestjs/common';
+
 import {
   Body,
   Controller,
@@ -69,5 +71,15 @@ export class AdminRolePermissionController {
       permissions: body.permissions,
       authorization: authorization ?? '',
     });
+  }
+
+  @Get('permission-management/capability')
+  @Header('Cache-Control', 'no-store')
+  @Header('Pragma', 'no-cache')
+  @AdminRateLimit(ADMIN_RATE_LIMIT_POLICY.STEP_UP_VERIFY)
+  permissionManagementCapability() {
+    return {
+      allowed: true,
+    };
   }
 }

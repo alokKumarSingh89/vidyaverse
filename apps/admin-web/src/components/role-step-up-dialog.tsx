@@ -1,5 +1,7 @@
 'use client';
 
+import { OtpInput } from './otp-input';
+
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import { ShieldCheck, Mail, LockKeyhole, X } from 'lucide-react';
@@ -74,7 +76,7 @@ export function RoleStepUpDialog({ operation, targetLabel, onClose, onSuccess }:
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
 
-    if (busy.current || expired) return;
+    if (busy.current || expired || (challenge ? !/^[0-9]{6}$/.test(otp) : !password)) return;
 
     busy.current = true;
 
@@ -123,7 +125,7 @@ export function RoleStepUpDialog({ operation, targetLabel, onClose, onSuccess }:
 
         if (!busy.current) onClose();
       }}
-      className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line bg-surface p-0 text-heading shadow-2xl backdrop:bg-slate-950/50"
+      className="admin-dialog-enter fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line bg-surface p-0 text-heading shadow-2xl backdrop:bg-slate-950/50"
     >
       <form onSubmit={handleSubmit}>
         <div className="p-6 sm:p-7">
@@ -172,7 +174,7 @@ export function RoleStepUpDialog({ operation, targetLabel, onClose, onSuccess }:
           </div>
 
           {!challenge ? (
-            <div className="space-y-3">
+            <div key="password" className="admin-stage-enter space-y-3">
               <label htmlFor={`${titleId}-password`} className="block text-sm font-medium">
                 Current administrator password
               </label>
@@ -197,24 +199,14 @@ export function RoleStepUpDialog({ operation, targetLabel, onClose, onSuccess }:
               </div>
             </div>
           ) : (
-            <div className="space-y-3">
-              <label htmlFor={`${titleId}-otp`} className="block text-sm font-medium">
-                Six-digit verification code
-              </label>
+            <div key="otp" className="admin-stage-enter space-y-3">
+              <p className="block text-sm font-medium">Six-digit verification code</p>
 
-              <input
-                id={`${titleId}-otp`}
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                required
-                maxLength={6}
-                disabled={pending || expired}
+              <OtpInput
                 value={otp}
-                onChange={(event) => setOtp(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
-                className="admin-input w-full text-center font-mono text-2xl tracking-[0.35em]"
-                placeholder="000000"
+                onChange={setOtp}
+                disabled={pending || expired}
+                invalid={Boolean(error)}
               />
 
               <p className="text-xs text-muted">

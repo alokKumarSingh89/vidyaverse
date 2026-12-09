@@ -116,3 +116,39 @@ permission digest mismatch, concurrent mutations,
 session invalidation and seed persistence.
 
 Admin Web permission editing remains the next increment.
+
+## Admin Web permission editor
+
+Route:
+
+/access-management/roles/:roleCode/edit
+
+The editor loads registered permissions and the current role
+permission snapshot from Identity.
+
+Administrators can search permissions, grant or revoke
+permissions, reset changes and review the resulting difference.
+
+Only authorized Super Administrators can open the editor.
+The SUPER_ADMIN role remains protected.
+
+The browser submits password verification and OTP verification
+through same-origin Next.js BFF endpoints.
+
+Identity access tokens and single-use step-up authorization
+tokens remain server-side.
+
+The original and requested permission sets are frozen when
+the administrator reviews the change.
+
+Identity independently validates the request digest,
+current role membership, session status and permission snapshot.
+
+After a successful mutation, affected users may need to
+authenticate again.
+
+If the mutation outcome cannot be confirmed, reload the
+role details before attempting another permission change.
+
+Dedicated PostgreSQL and HTTP security regression coverage
+remains required before production deployment.
