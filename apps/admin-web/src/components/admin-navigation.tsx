@@ -51,41 +51,65 @@ const groups = [
   },
 ];
 
-export function AdminNavigation({ permissions }: { permissions: readonly string[] }) {
+interface AdminNavigationProps {
+  readonly permissions: readonly string[];
+  readonly collapsed?: boolean;
+  readonly onNavigate?: () => void;
+}
+
+export function AdminNavigation({
+  permissions,
+  collapsed = false,
+  onNavigate,
+}: AdminNavigationProps) {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Administration navigation" className="space-y-6">
+    <nav
+      aria-label="Administration navigation"
+      className={['space-y-5', collapsed ? 'admin-navigation-collapsed' : ''].join(' ')}
+    >
       {groups.map((group) => {
         const items = group.items.filter((item) => hasPermission(permissions, item.permission));
 
-        if (items.length === 0) return null;
+        if (items.length === 0) {
+          return null;
+        }
 
         return (
           <section key={group.label}>
-            <p className="mb-3 px-4 text-xs font-semibold tracking-widest text-muted uppercase">
+            <p
+              className={
+                collapsed
+                  ? 'sr-only'
+                  : 'mb-2 px-3 text-[11px] font-semibold tracking-wider text-muted uppercase'
+              }
+            >
               {group.label}
             </p>
 
-            <div className="flex flex-wrap gap-2 lg:flex-col">
+            <div className="flex flex-col gap-1">
               {items.map((item) => {
                 const active =
                   item.href === '/'
                     ? pathname === '/'
-                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                    : pathname === item.href || pathname.startsWith(item.href + '/');
+
+                const Icon = item.icon;
 
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
+                    aria-label={item.label}
                     aria-current={active ? 'page' : undefined}
-                    className={[
-                      'flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium',
-                      active ? 'bg-primary-soft text-primary' : 'text-body hover:bg-surface-muted',
-                    ].join(' ')}
+                    title={collapsed ? item.label : undefined}
+                    onClick={onNavigate}
+                    className="admin-navigation-link"
                   >
-                    <item.icon size={19} />
-                    {item.label}
+                    <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+
+                    {!collapsed && <span className="min-w-0">{item.label}</span>}
                   </Link>
                 );
               })}
