@@ -1,3 +1,7 @@
+import { canDelegatePermissions } from '../../authorization/utils/effective-permission-policy.util.js';
+
+import type { EffectiveAuthorization } from '../../authorization/utils/effective-permission-policy.util.js';
+
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 
 import { RoleCode, UserStatus } from '../../../generated/prisma/enums.js';
@@ -56,5 +60,14 @@ export function assertSuperAdminSuspensionAllowed(
     otherEligibleSuperAdmins < 1
   ) {
     throw new ConflictException(USER_ADMINISTRATION_ERROR.LAST_SUPER_ADMIN);
+  }
+}
+
+export function assertAccountLifecyclePermissionBoundary(
+  actor: EffectiveAuthorization,
+  target: EffectiveAuthorization,
+): void {
+  if (!canDelegatePermissions(actor, target.permissions)) {
+    throw new ForbiddenException(USER_ADMINISTRATION_ERROR.FORBIDDEN);
   }
 }

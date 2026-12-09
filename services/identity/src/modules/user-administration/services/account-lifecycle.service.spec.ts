@@ -79,13 +79,46 @@ describe('AccountLifecycleService', () => {
     recordSuspension: vi.fn(),
   };
 
-  const service = new AccountLifecycleService(
+  function mockCurrentActorAuthorization() {
+    const resolveTarget =
+      roleRepository.resolveAuthorization.getMockImplementation();
+
+    const authorizeActor = actorAuthorization.authorize.getMockImplementation();
+
+    roleRepository.resolveAuthorization.mockImplementation(
+      async (transaction, userId) => {
+        if (userId === actor.userId) {
+          const roles = await authorizeActor?.(
+            transaction,
+            actor,
+            IDENTITY_PERMISSION.USER_SUSPEND,
+          );
+
+          return {
+            roles,
+            permissions: Object.values(IDENTITY_PERMISSION),
+          };
+        }
+
+        return resolveTarget?.(transaction, userId);
+      },
+    );
+  }
+
+  const lifecycleService = new AccountLifecycleService(
     prisma as unknown as PrismaService,
     roleRepository as unknown as RoleManagementRepository,
     repository as unknown as AccountLifecycleRepository,
     actorAuthorization as unknown as AdminActorAuthorizationService,
     audit as unknown as AccountLifecycleAuditService,
   );
+
+  const service = {
+    suspend: (input: Parameters<typeof lifecycleService.suspend>[0]) => {
+      mockCurrentActorAuthorization();
+      return lifecycleService.suspend(input);
+    },
+  };
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -410,5 +443,20 @@ describe('AccountLifecycleService', () => {
       maxWait: 5000,
       timeout: 10000,
     });
+  });
+
+  it('rejects targets outside actor effective permissions', async () => {
+    roleRepository.resolveAuthorization.mockResolvedValue({
+      roles: [RoleCode.CONTENT_MANAGER],
+      permissions: ['test.permission.outside.actor.authority'],
+    });
+
+    await expect(service.suspend(input)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+
+    expect(repository.suspendAccount).not.toHaveBeenCalled();
+
+    expect(audit.recordSuspension).not.toHaveBeenCalled();
   });
 });

@@ -31,7 +31,10 @@ import { AccountReactivationRepository } from '../repositories/account-reactivat
 
 import { normalizeAccountLifecycleReason } from '../utils/account-lifecycle-reason.util.js';
 
-import { assertAccountLifecycleTarget } from '../utils/account-lifecycle-policy.util.js';
+import {
+  assertAccountLifecycleTarget,
+  assertAccountLifecyclePermissionBoundary,
+} from '../utils/account-lifecycle-policy.util.js';
 
 import {
   assertReactivationEligibility,
@@ -118,6 +121,17 @@ export class AccountReactivationService {
             targetUserId,
             actorRoles,
             targetAuthorization.roles,
+          );
+
+          const currentActorAuthorization =
+            await this.roleRepository.resolveAuthorization(
+              transaction,
+              actor.userId,
+            );
+
+          assertAccountLifecyclePermissionBoundary(
+            currentActorAuthorization,
+            targetAuthorization,
           );
 
           const changed = resolveReactivationTransition(target.status);
