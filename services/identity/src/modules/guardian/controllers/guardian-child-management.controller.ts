@@ -42,8 +42,6 @@ import type {
 @Controller('guardian/children')
 @Roles(RoleCode.PARENT)
 @UseGuards(AdminRateLimitGuard)
-@Header('Cache-Control', 'no-store')
-@Header('Pragma', 'no-cache')
 export class GuardianChildManagementController {
   constructor(
     @Inject(ChildProfileManagementService)
@@ -57,6 +55,8 @@ export class GuardianChildManagementController {
     limit: 60,
     windowMs: 60_000,
   })
+  @Header('Cache-Control', 'no-store')
+  @Header('Pragma', 'no-cache')
   async list(
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Query() query: ListChildProfilesDto,
@@ -78,6 +78,8 @@ export class GuardianChildManagementController {
     limit: 60,
     windowMs: 60_000,
   })
+  @Header('Cache-Control', 'no-store')
+  @Header('Pragma', 'no-cache')
   async get(
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Param('childUserId', ParseUUIDPipe)
@@ -99,6 +101,8 @@ export class GuardianChildManagementController {
     limit: 20,
     windowMs: 60_000,
   })
+  @Header('Cache-Control', 'no-store')
+  @Header('Pragma', 'no-cache')
   async update(
     @CurrentUser() principal: AuthenticatedPrincipal,
     @Param('childUserId', ParseUUIDPipe)
