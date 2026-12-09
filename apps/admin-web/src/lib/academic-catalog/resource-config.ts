@@ -5,6 +5,8 @@ export type FieldKind = 'text' | 'textarea' | 'number' | 'select' | 'relation' |
 export interface FieldOption {
   readonly value: string;
   readonly label: string;
+  readonly academicProgramId?: string;
+  readonly academicAuthorityId?: string;
 }
 
 export interface CatalogField {

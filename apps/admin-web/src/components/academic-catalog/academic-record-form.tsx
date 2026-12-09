@@ -1,5 +1,10 @@
 'use client';
 
+import {
+  getContextualRelationOptions,
+  updateContextualFormValues,
+} from '@/lib/academic-catalog/relationship-options';
+
 import { useActionState, useState } from 'react';
 
 import Link from 'next/link';
@@ -33,10 +38,11 @@ interface FieldProps {
   readonly value: string;
   readonly options: readonly FieldOption[];
   readonly editing: boolean;
+  readonly disabled?: boolean;
   readonly onChange: (value: string) => void;
 }
 
-function DynamicField({ field, value, options, editing, onChange }: FieldProps) {
+function DynamicField({ field, value, options, editing, disabled = false, onChange }: FieldProps) {
   const id = `catalog-${field.name}`;
 
   const immutable = editing && field.immutable;
@@ -99,6 +105,7 @@ function DynamicField({ field, value, options, editing, onChange }: FieldProps) 
           id={id}
           name={field.name}
           className="vv-select"
+          disabled={disabled}
           value={value}
           required={field.required}
           onChange={(event) => onChange(event.target.value)}
@@ -151,6 +158,14 @@ export function AcademicRecordForm({
 
   const editing = initial !== undefined;
 
+  const isCourseCreation = !editing && config.resource === 'program-courses';
+
+  const getOptions = (fieldName: string) =>
+    getContextualRelationOptions(config.resource, fieldName, values, relationOptions, editing);
+
+  const missingCompatibleSubject =
+    isCourseCreation && Boolean(values.academicTermId) && getOptions('subjectId').length === 0;
+
   const missingParent = config.fields.some(
     (field) =>
       field.kind === 'relation' &&
@@ -177,6 +192,12 @@ export function AcademicRecordForm({
         <div role="alert" className="vv-alert vv-alert-warning">
           No eligible parent records are available. Create or activate the required parent record
           first.
+        </div>
+      )}
+
+      {missingCompatibleSubject && (
+        <div role="alert" className="vv-alert vv-alert-warning">
+          No active subjects are available for the selected academic authority.
         </div>
       )}
 
@@ -225,16 +246,18 @@ export function AcademicRecordForm({
                     field={field}
                     value={values[field.name] ?? ''}
                     options={
-                      field.kind === 'relation'
-                        ? (relationOptions[field.name] ?? [])
-                        : (field.options ?? [])
+                      field.kind === 'relation' ? getOptions(field.name) : (field.options ?? [])
                     }
                     editing={editing}
+                    disabled={
+                      isCourseCreation &&
+                      !values.academicTermId &&
+                      (field.name === 'subjectId' || field.name === 'academicSpecializationId')
+                    }
                     onChange={(value) =>
-                      setValues((previous) => ({
-                        ...previous,
-                        [field.name]: value,
-                      }))
+                      setValues((previous) =>
+                        updateContextualFormValues(config.resource, previous, field.name, value),
+                      )
                     }
                   />
                 ))}
@@ -254,7 +277,16 @@ export function AcademicRecordForm({
           </Link>
         )}
 
-        <button type="submit" className="vv-button" disabled={pending || missingParent}>
+        <button
+          type="submit"
+          className="vv-button"
+          disabled={
+            pending ||
+            missingParent ||
+            missingCompatibleSubject ||
+            (isCourseCreation && !values.academicTermId)
+          }
+        >
           {pending && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}
 
           {pending

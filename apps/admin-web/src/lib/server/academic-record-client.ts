@@ -32,6 +32,8 @@ export interface AcademicRecord {
   readonly values: CatalogRecordInput;
   readonly dependencyCounts: Record<string, number>;
   readonly relationLabels: Record<string, string>;
+  readonly academicProgramId?: string;
+  readonly academicAuthorityId?: string;
 }
 
 export type RelationOptions = Record<string, readonly FieldOption[]>;
@@ -158,6 +160,10 @@ export function parseAcademicRecord(resource: ManagedResource, value: unknown): 
     status: value.status,
     values,
     dependencyCounts,
+    ...(isRecordId(value.academicProgramId) ? { academicProgramId: value.academicProgramId } : {}),
+    ...(isRecordId(value.academicAuthorityId)
+      ? { academicAuthorityId: value.academicAuthorityId }
+      : {}),
     relationLabels,
   };
 }
@@ -350,6 +356,12 @@ export async function loadRelationOptions(
         options.push({
           value: record.id,
           label: `${record.name} (${record.code})`,
+          ...('academicProgramId' in record && typeof record.academicProgramId === 'string'
+            ? { academicProgramId: record.academicProgramId }
+            : {}),
+          ...('academicAuthorityId' in record && typeof record.academicAuthorityId === 'string'
+            ? { academicAuthorityId: record.academicAuthorityId }
+            : {}),
         });
       }
 
