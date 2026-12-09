@@ -9,6 +9,15 @@ import { throwCatalogError } from './catalog-error.util.js';
 const CATALOG_LOCK_NAMESPACE = 1447641922;
 const CATALOG_LOCK_KEY = 1;
 
+export async function acquireCatalogMutationLock(tx: Prisma.TransactionClient): Promise<void> {
+  await tx.$executeRaw`
+          SELECT pg_advisory_xact_lock(
+            ${CATALOG_LOCK_NAMESPACE}::integer,
+            ${CATALOG_LOCK_KEY}::integer
+          )
+        `;
+}
+
 export async function withCatalogMutation<T>(
   prisma: PrismaService,
   operation: (tx: Prisma.TransactionClient) => Promise<T>,
@@ -16,12 +25,7 @@ export async function withCatalogMutation<T>(
   try {
     return await prisma.$transaction(
       async (tx) => {
-        await tx.$executeRaw`
-          SELECT pg_advisory_xact_lock(
-            ${CATALOG_LOCK_NAMESPACE}::integer,
-            ${CATALOG_LOCK_KEY}::integer
-          )
-        `;
+        await acquireCatalogMutationLock(tx);
 
         return operation(tx);
       },

@@ -1,3 +1,6 @@
+import { acquireCatalogMutationLock } from '../../academic-catalog/utils/catalog-transaction.util.js';
+import { resolveProgramCourseRelations } from '../../academic-catalog/utils/program-course-relations.util.js';
+
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 
 import { CatalogStatus, CurriculumStatus } from '../../../generated/prisma/enums.js';
@@ -38,6 +41,8 @@ export class CurriculumAuthoringService {
   async createCurriculum(input: CreateCurriculumDto) {
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await acquireCatalogMutationLock(tx);
+
         const course = await tx.programCourse.findUnique({
           where: {
             id: input.programCourseId,
@@ -51,6 +56,19 @@ export class CurriculumAuthoringService {
         if (course.status !== CatalogStatus.ACTIVE) {
           throw new ConflictException('Academic program course is not active');
         }
+
+        await resolveProgramCourseRelations(tx, {
+          code: course.code,
+          academicTermId: course.academicTermId,
+          subjectId: course.subjectId,
+          academicSpecializationId: course.academicSpecializationId,
+          requirementType: course.requirementType,
+          credits: course.credits?.toNumber() ?? null,
+          theoryHours: course.theoryHours,
+          practicalHours: course.practicalHours,
+          sortOrder: course.sortOrder,
+          status: course.status,
+        });
 
         return tx.curriculum.create({
           data: {
