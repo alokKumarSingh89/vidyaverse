@@ -30,24 +30,29 @@ export function AdminDialog({
   useEffect(() => {
     const dialog = dialogRef.current;
 
-    if (!dialog) return;
+    if (!dialog || !open) return;
 
-    if (open && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     const previousOverflow = document.body.style.overflow;
+
+    if (!dialog.open) {
+      dialog.showModal();
+    }
 
     document.body.style.overflow = 'hidden';
 
     return () => {
+      if (dialog.open) {
+        dialog.close();
+      }
+
       document.body.style.overflow = previousOverflow;
+
+      if (previousFocus?.isConnected) {
+        previousFocus.focus({ preventScroll: true });
+      }
     };
   }, [open]);
 
@@ -64,31 +69,35 @@ export function AdminDialog({
         if (!pending) onClose();
       }}
     >
-      <header className="mb-5 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 id={titleId} className="vv-section-title">
-            {title}
-          </h2>
+      <div className="vv-dialog-inner">
+        <div className="vv-dialog-handle" aria-hidden="true" />
 
-          {description && (
-            <p id={descriptionId} className="vv-description mt-1">
-              {description}
-            </p>
-          )}
-        </div>
+        <header className="vv-dialog-header">
+          <div className="min-w-0">
+            <h2 id={titleId} className="text-xl font-semibold leading-tight text-heading">
+              {title}
+            </h2>
 
-        <button
-          type="button"
-          aria-label="Close dialog"
-          disabled={pending}
-          className="vv-icon-button shrink-0 disabled:opacity-40"
-          onClick={onClose}
-        >
-          <X size={18} aria-hidden="true" />
-        </button>
-      </header>
+            {description && (
+              <p id={descriptionId} className="mt-2 text-xs leading-relaxed text-muted">
+                {description}
+              </p>
+            )}
+          </div>
 
-      {children}
+          <button
+            type="button"
+            aria-label="Close dialog"
+            disabled={pending}
+            className="vv-icon-button shrink-0 disabled:opacity-40"
+            onClick={onClose}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </header>
+
+        <div className="vv-dialog-body">{children}</div>
+      </div>
     </dialog>
   );
 }
