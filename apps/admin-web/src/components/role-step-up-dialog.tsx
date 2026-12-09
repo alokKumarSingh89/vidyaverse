@@ -1,5 +1,7 @@
 'use client';
 
+import { OtpInput } from './otp-input';
+
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import { ShieldCheck, Mail, LockKeyhole, X } from 'lucide-react';
@@ -74,7 +76,11 @@ export function RoleStepUpDialog({ operation, targetLabel, onClose, onSuccess }:
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
 
-    if (busy.current || expired) return;
+    if (
+      busy.current ||
+      expired ||
+      (challenge ? !/^[0-9]{6}$/.test(otp) : !password)
+    ) return;
 
     busy.current = true;
 
@@ -198,23 +204,15 @@ export function RoleStepUpDialog({ operation, targetLabel, onClose, onSuccess }:
             </div>
           ) : (
             <div className="space-y-3">
-              <label htmlFor={`${titleId}-otp`} className="block text-sm font-medium">
+              <p className="block text-sm font-medium">
                 Six-digit verification code
-              </label>
+              </p>
 
-              <input
-                id={`${titleId}-otp`}
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                required
-                maxLength={6}
-                disabled={pending || expired}
+              <OtpInput
                 value={otp}
-                onChange={(event) => setOtp(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
-                className="admin-input w-full text-center font-mono text-2xl tracking-[0.35em]"
-                placeholder="000000"
+                onChange={setOtp}
+                disabled={pending || expired}
+                invalid={Boolean(error)}
               />
 
               <p className="text-xs text-muted">
