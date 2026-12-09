@@ -1,0 +1,100 @@
+@layer components {
+  .vv-container {
+    width: 100%;
+    max-width: calc(var(--vv-content-width) + var(--vv-page-gutter) * 2);
+    margin-inline: auto;
+    padding-inline: var(--vv-page-gutter);
+    min-width: 0;
+  }
+
+  .vv-workspace {
+    width: 100%;
+    max-width: var(--vv-content-width);
+    margin-inline: auto;
+    min-width: 0;
+  }
+
+  .vv-reading {
+    width: 100%;
+    max-width: var(--vv-reading-width);
+    margin-inline: auto;
+  }
+
+  .vv-form {
+    width: 100%;
+    max-width: var(--vv-form-width);
+  }
+
+  .vv-form-wide {
+    width: 100%;
+    max-width: var(--vv-wide-form-width);
+  }
+
+  .vv-page {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--vv-space-6);
+  }
+
+  .vv-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--vv-space-4);
+  }
+
+  .vv-page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--vv-space-2);
+  }
+
+  .vv-section {
+    padding-block: var(--vv-space-12);
+  }
+
+  .vv-stack {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--vv-space-4);
+  }
+
+  .vv-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--vv-space-2);
+  }
+
+  .vv-search {
+    width: 100%;
+    max-width: var(--vv-search-width);
+  }
+
+  .vv-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: var(--vv-space-4);
+  }
+
+  .vv-table-scroll {
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+
+  @media (min-width: 1024px) {
+    .vv-page {
+      gap: var(--vv-space-8);
+    }
+
+    .vv-section {
+      padding-block: var(--vv-space-16);
+    }
+  }
+}
