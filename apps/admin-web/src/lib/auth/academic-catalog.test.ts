@@ -110,7 +110,7 @@ describe('education system form validation', () => {
     });
   });
 
-  it.each([
+  it.each<Record<string, string>>([
     { code: '' },
     { code: 'INVALID CODE' },
     { code: 'A'.repeat(51) },
