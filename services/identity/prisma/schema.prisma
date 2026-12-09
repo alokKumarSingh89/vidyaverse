@@ -56,6 +56,9 @@ model User {
   devices             Device[]
   sessions            Session[]
   passwordResetTokens PasswordResetToken[]
+  childProfile        ChildProfile?
+
+  guardianRelationships GuardianChildRelationship[] @relation("GuardianRelationships")
 
   @@index([status])
   @@index([deletedAt, createdAt])
@@ -449,4 +452,44 @@ model RolePermissionAuditEvent {
   @@index([roleCode, createdAt])
   @@index([createdAt, id])
   @@map("role_permission_audit_events")
+}
+
+enum GuardianChildRelationshipStatus {
+  ACTIVE
+  ENDED
+}
+
+model ChildProfile {
+  userId String @id @map("user_id") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  guardianRelationships GuardianChildRelationship[]
+
+  @@map("child_profiles")
+}
+
+model GuardianChildRelationship {
+  id String @id @default(uuid()) @db.Uuid
+
+  guardianUserId String @map("guardian_user_id") @db.Uuid
+  childUserId    String @map("child_user_id") @db.Uuid
+
+  status GuardianChildRelationshipStatus @default(ACTIVE)
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  endedAt   DateTime? @map("ended_at") @db.Timestamptz(3)
+
+  guardian User @relation("GuardianRelationships", fields: [guardianUserId], references: [id], onDelete: Restrict)
+
+  child ChildProfile @relation(fields: [childUserId], references: [userId], onDelete: Restrict)
+
+  @@unique([guardianUserId, childUserId])
+  @@index([guardianUserId, status])
+  @@index([childUserId, status])
+  @@map("guardian_child_relationships")
 }
