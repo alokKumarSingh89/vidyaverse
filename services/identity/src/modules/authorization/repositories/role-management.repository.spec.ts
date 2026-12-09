@@ -278,6 +278,16 @@ describe('RoleManagementRepository', () => {
         id: true,
 
         code: true,
+
+        permissions: {
+          select: {
+            permission: {
+              select: {
+                code: true,
+              },
+            },
+          },
+        },
       },
     });
   });

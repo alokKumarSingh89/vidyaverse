@@ -56,6 +56,8 @@ import type { RoleManagementContext } from '../types/role-management-transaction
 
 import { acquireRoleManagementLock } from '../utils/authorization-lock.util.js';
 
+import { canDelegatePermissions } from '../utils/effective-permission-policy.util.js';
+
 import {
   canManageRole,
   canManageTarget,
@@ -175,6 +177,16 @@ export class RoleManagementService {
 
       if (!role) {
         throw new NotFoundException(ROLE_MANAGEMENT_ERROR.ROLE_NOT_FOUND);
+      }
+
+      const rolePermissions = role.permissions.map(
+        ({ permission }) => permission.code,
+      );
+
+      if (
+        !canDelegatePermissions(context.actorAuthorization, rolePermissions)
+      ) {
+        throw new ForbiddenException(ROLE_MANAGEMENT_ERROR.FORBIDDEN);
       }
 
       let changed: boolean;
@@ -323,6 +335,10 @@ export class RoleManagementService {
       !canManageTarget(
         context.actorAuthorization.roles,
         context.targetAuthorization.roles,
+      ) ||
+      !canDelegatePermissions(
+        context.actorAuthorization,
+        context.targetAuthorization.permissions,
       )
     ) {
       throw new ForbiddenException(ROLE_MANAGEMENT_ERROR.FORBIDDEN);
