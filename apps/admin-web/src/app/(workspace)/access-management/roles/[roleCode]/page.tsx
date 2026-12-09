@@ -1,3 +1,4 @@
+import { RolePermissionEditLink } from '@/components/role-permission-edit-link';
 import Link from 'next/link';
 
 import { notFound } from 'next/navigation';
@@ -58,8 +59,8 @@ export default async function RoleDetailsPage({ params }: Props) {
           </span>
 
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-bold text-heading">{role.name}</h1>
-
+            <h1 className="text-2xl font-bold text-heading">{role.name} </h1>
+            <RolePermissionEditLink roleCode={role.code} />
             <p className="mt-1 text-sm text-muted">{role.code}</p>
 
             {role.description && <p className="mt-3 text-sm text-body">{role.description}</p>}
