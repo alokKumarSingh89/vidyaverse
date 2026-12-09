@@ -1,4 +1,10 @@
 export const ADMIN_USER_RATE_LIMIT_POLICY = {
+  USER_DELETED_LIST: {
+    name: 'admin-user-deleted-list',
+    limit: 30,
+    windowMs: 60_000,
+  },
+
   USER_LIST: {
     name: 'admin-user-list',
     limit: 30,
