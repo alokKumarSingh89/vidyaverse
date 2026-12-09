@@ -35,6 +35,8 @@ import { AdminUserDetailsService } from '../services/admin-user-details.service.
 
 import type { AdminUserListResult } from '../types/user-administration.types.js';
 
+import type { DeletedUserListResult } from '../types/deleted-user.types.js';
+
 import type { AdminUserDetailsResult } from '../types/admin-user-details.types.js';
 
 @Controller('admin/users')
@@ -59,6 +61,30 @@ export class AdminUsersController {
     @Query() query: AdminUserListQueryDto,
   ): Promise<AdminUserListResult> {
     return this.service.listUsers({
+      actor: {
+        userId: principal.userId,
+        sessionId: principal.sessionId,
+      },
+      query: {
+        search: query.search,
+        status: query.status,
+        role: query.role,
+        limit: query.limit,
+        offset: query.offset,
+      },
+    });
+  }
+
+  @Get('deleted')
+  @Permissions(IDENTITY_PERMISSION.USER_DELETED_LIST)
+  @AdminRateLimit(ADMIN_USER_RATE_LIMIT_POLICY.USER_DELETED_LIST)
+  @Header('Cache-Control', 'no-store')
+  @Header('Pragma', 'no-cache')
+  async listDeletedUsers(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Query() query: AdminUserListQueryDto,
+  ): Promise<DeletedUserListResult> {
+    return this.service.listDeletedUsers({
       actor: {
         userId: principal.userId,
         sessionId: principal.sessionId,

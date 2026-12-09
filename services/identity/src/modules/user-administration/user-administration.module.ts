@@ -26,10 +26,37 @@ import { AdminAccountReactivationController } from './controllers/admin-account-
 import { AdminUserSessionsController } from './controllers/admin-user-sessions.controller.js';
 import { AdminAccountLifecycleAuditController } from './controllers/admin-account-lifecycle-audit.controller.js';
 
+import { AuthModule } from '../auth/auth.module.js';
+import { OutboxModule } from '../outbox/outbox.module.js';
+
+import { AdminUserInvitationService } from './services/admin-user-invitation.service.js';
+import { AdminUserInvitationController } from './controllers/admin-user-invitation.controller.js';
+
+import { AdminUserUpdateService } from './services/admin-user-update.service.js';
+import { AdminUserUpdateController } from './controllers/admin-user-update.controller.js';
+
+import { AdminUserDeletionService } from './services/admin-user-deletion.service.js';
+import { AdminUserDeletionRepository } from './repositories/admin-user-deletion.repository.js';
+import { AdminUserDeletionController } from './controllers/admin-user-deletion.controller.js';
+
+import { AdminUserRestorationRepository } from './repositories/admin-user-restoration.repository.js';
+import { AdminUserRestorationService } from './services/admin-user-restoration.service.js';
+import { AdminUserRestorationController } from './controllers/admin-user-restoration.controller.js';
+
 @Module({
-  imports: [DatabaseModule, AuthorizationModule, RateLimitModule],
+  imports: [
+    DatabaseModule,
+    AuthorizationModule,
+    RateLimitModule,
+    AuthModule,
+    OutboxModule,
+  ],
 
   controllers: [
+    AdminUserRestorationController,
+    AdminUserDeletionController,
+    AdminUserUpdateController,
+    AdminUserInvitationController,
     AdminUsersController,
     AdminAccountLifecycleController,
     AdminAccountReactivationController,
@@ -38,6 +65,12 @@ import { AdminAccountLifecycleAuditController } from './controllers/admin-accoun
   ],
 
   providers: [
+    AdminUserRestorationRepository,
+    AdminUserRestorationService,
+    AdminUserDeletionRepository,
+    AdminUserDeletionService,
+    AdminUserUpdateService,
+    AdminUserInvitationService,
     UserAdministrationRepository,
     AdminUserActivityRepository,
     AccountLifecycleRepository,

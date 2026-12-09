@@ -21,9 +21,13 @@ export function buildAdminUserFilter(
   query: AdminUserListQuery,
   actorRoles: readonly string[],
   actorPermissions?: readonly string[],
+  scope: 'ordinary' | 'deleted' = 'ordinary',
 ): Prisma.UserWhereInput {
   const conditions: Prisma.UserWhereInput[] = [
     buildAdminUserVisibilityFilter(actorRoles, actorPermissions),
+    {
+      deletedAt: scope === 'deleted' ? { not: null } : null,
+    },
   ];
 
   const { pagination, search } = USER_ADMINISTRATION_POLICY;

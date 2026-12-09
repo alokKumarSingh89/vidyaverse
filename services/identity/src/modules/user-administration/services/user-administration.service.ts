@@ -25,6 +25,8 @@ import type {
   AdminUserListResult,
 } from '../types/user-administration.types.js';
 
+import type { DeletedUserListResult } from '../types/deleted-user.types.js';
+
 @Injectable()
 export class UserAdministrationService {
   constructor(
@@ -60,9 +62,46 @@ export class UserAdministrationService {
         },
         {
           isolationLevel: 'ReadCommitted',
-
           maxWait: USER_ADMINISTRATION_POLICY.transaction.maxWaitMs,
+          timeout: USER_ADMINISTRATION_POLICY.transaction.timeoutMs,
+        },
+      );
+    } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
 
+      throw new ServiceUnavailableException(
+        USER_ADMINISTRATION_ERROR.UNAVAILABLE,
+      );
+    }
+  }
+
+  async listDeletedUsers(
+    input: AdminUserListInput,
+  ): Promise<DeletedUserListResult> {
+    try {
+      return await this.prisma.$transaction(
+        async (transaction) => {
+          await acquireRoleManagementLock(transaction);
+
+          const authorization =
+            await this.actorAuthorization.authorizeEffective(
+              transaction,
+              input.actor,
+              IDENTITY_PERMISSION.USER_DELETED_LIST,
+            );
+
+          return this.repository.listDeleted(
+            transaction,
+            input.query,
+            authorization.roles,
+            authorization.permissions,
+          );
+        },
+        {
+          isolationLevel: 'ReadCommitted',
+          maxWait: USER_ADMINISTRATION_POLICY.transaction.maxWaitMs,
           timeout: USER_ADMINISTRATION_POLICY.transaction.timeoutMs,
         },
       );
