@@ -350,7 +350,10 @@ describe('Guardian child creation E2E', () => {
 
   function listChildren(
     actor: AuthenticatedTestUser,
-    query: Record<string, string | number> = {},
+    query: {
+      limit?: string | number;
+      offset?: string | number;
+    } = {},
   ) {
     return request(app.getHttpServer())
       .get(endpoint)
