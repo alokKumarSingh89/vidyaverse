@@ -40,36 +40,52 @@ export default async function RolesPage({ searchParams }: Props) {
   const roles = filterCatalog(catalog.items, search);
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="mb-2 text-xs font-semibold tracking-wider text-primary uppercase">
-            Identity and access management
-          </p>
+    <div className="min-w-0 space-y-5 sm:space-y-6">
+      <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="mb-2 text-xs font-medium text-muted">Access management / Roles</p>
 
-          <h1 className="text-3xl font-bold tracking-tight text-heading">Roles</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-heading sm:text-2xl">Roles</h1>
 
-          <p className="mt-2 text-sm text-muted">
-            Inspect platform roles and assigned permissions.
+          <p className="mt-2 text-sm leading-relaxed text-muted">
+            Review platform roles and their assigned permissions.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl border border-line bg-surface px-5 py-3">
-          <ShieldCheck size={24} className="text-primary" />
+        <div className="flex shrink-0 items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5">
+          <span
+            aria-hidden="true"
+            className="flex size-9 items-center justify-center rounded-lg bg-primary-soft text-primary"
+          >
+            <ShieldCheck size={18} />
+          </span>
 
           <div>
-            <p className="text-xs text-muted">Matching roles</p>
+            <p className="text-xs text-muted">Platform roles</p>
 
-            <p className="text-xl font-bold text-heading">{roles.length}</p>
+            <p className="mt-0.5 text-lg font-semibold text-heading tabular-nums">
+              {catalog.items.length}
+            </p>
           </div>
         </div>
       </header>
 
-      <CatalogSearch
-        action="/access-management/roles"
-        search={search}
-        placeholder="Search roles by name or code"
-      />
+      <section aria-labelledby="role-directory-heading" className="admin-panel min-w-0 p-4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="role-directory-heading" className="text-base font-semibold text-heading">
+            Role directory
+          </h2>
+
+          <span className="text-xs text-muted tabular-nums">{roles.length} matching roles</span>
+        </div>
+
+        <CatalogSearch
+          action="/access-management/roles"
+          search={search}
+          placeholder="Search roles by name or code"
+          embedded
+        />
+      </section>
 
       <AuthorizationRoleList roles={roles} />
     </div>
