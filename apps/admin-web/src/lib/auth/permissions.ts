@@ -1,3 +1,5 @@
+import { canAccessAcademicCatalog } from './academic-catalog';
+
 export const ADMIN_PERMISSION = {
   CURRICULUM_READ: 'curriculum.read',
   CURRICULUM_CREATE: 'curriculum.create',
@@ -57,5 +59,8 @@ export function hasPermission(permissions: readonly string[], required: string):
 }
 
 export function canAccessAdmin(permissions: readonly string[]): boolean {
-  return hasPermission(permissions, ADMIN_PERMISSION.CURRICULUM_READ);
+  return (
+    hasPermission(permissions, ADMIN_PERMISSION.CURRICULUM_READ) ||
+    canAccessAcademicCatalog(permissions)
+  );
 }
