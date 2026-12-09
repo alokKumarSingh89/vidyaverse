@@ -26,10 +26,23 @@ import { AdminAccountReactivationController } from './controllers/admin-account-
 import { AdminUserSessionsController } from './controllers/admin-user-sessions.controller.js';
 import { AdminAccountLifecycleAuditController } from './controllers/admin-account-lifecycle-audit.controller.js';
 
+import { AuthModule } from '../auth/auth.module.js';
+import { OutboxModule } from '../outbox/outbox.module.js';
+
+import { AdminUserInvitationService } from './services/admin-user-invitation.service.js';
+import { AdminUserInvitationController } from './controllers/admin-user-invitation.controller.js';
+
 @Module({
-  imports: [DatabaseModule, AuthorizationModule, RateLimitModule],
+  imports: [
+    DatabaseModule,
+    AuthorizationModule,
+    RateLimitModule,
+    AuthModule,
+    OutboxModule,
+  ],
 
   controllers: [
+    AdminUserInvitationController,
     AdminUsersController,
     AdminAccountLifecycleController,
     AdminAccountReactivationController,
@@ -38,6 +51,7 @@ import { AdminAccountLifecycleAuditController } from './controllers/admin-accoun
   ],
 
   providers: [
+    AdminUserInvitationService,
     UserAdministrationRepository,
     AdminUserActivityRepository,
     AccountLifecycleRepository,

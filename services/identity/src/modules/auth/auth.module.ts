@@ -41,6 +41,6 @@ import { ResendVerificationService } from './services/resend-verification.servic
     ResendVerificationService,
   ],
 
-  exports: [PasswordModule],
+  exports: [PasswordModule, VerificationTokenService],
 })
 export class AuthModule {}

@@ -358,6 +358,7 @@ model SuperAdminBootstrapState {
 }
 
 enum AccountLifecycleAction {
+  ACCOUNT_INVITED
   ACCOUNT_SUSPENDED
   ACCOUNT_REACTIVATED
   SESSIONS_REVOKED
