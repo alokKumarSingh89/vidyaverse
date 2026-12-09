@@ -1,24 +1,25 @@
-import { KeyRound } from 'lucide-react';
+import { KeyRound, Layers, CheckCircle2 } from 'lucide-react';
 
 import type { PermissionCatalogItem } from '@/lib/auth/authorization-catalog.types';
 
 import { groupPermissions } from '@/lib/auth/authorization-catalog.utils';
 
-export function AuthorizationPermissionList({
-  permissions,
-  assigned = false,
-}: {
+interface Props {
   readonly permissions: readonly PermissionCatalogItem[];
   readonly assigned?: boolean;
-}) {
+}
+
+export function AuthorizationPermissionList({ permissions, assigned = false }: Props) {
   const groups = groupPermissions(permissions);
 
   if (groups.length === 0) {
     return (
-      <section className="admin-panel p-8 text-center">
-        <KeyRound size={30} className="mx-auto mb-3 text-muted" />
+      <section className="admin-panel min-w-0 px-4 py-8 text-center">
+        <span className="mx-auto mb-3 flex size-11 items-center justify-center rounded-xl bg-surface-muted text-muted">
+          <KeyRound size={22} aria-hidden="true" />
+        </span>
 
-        <h2 className="font-semibold text-heading">
+        <h2 className="text-sm font-semibold text-heading">
           {assigned ? 'No permissions assigned' : 'No permissions found'}
         </h2>
 
@@ -30,35 +31,60 @@ export function AuthorizationPermissionList({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-3">
       {groups.map((group) => (
-        <section key={group.code} className="admin-panel overflow-hidden">
-          <header className="flex items-center justify-between border-b border-line bg-surface-muted px-5 py-4">
-            <h2 className="font-semibold text-heading">{group.label}</h2>
+        <section
+          key={group.code}
+          aria-label={group.label + ' permissions'}
+          className="admin-panel min-w-0 overflow-hidden"
+        >
+          <header className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-muted/70 px-3 py-3 sm:px-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <Layers size={17} aria-hidden="true" className="shrink-0 text-muted" />
 
-            <span className="text-xs text-muted">{group.items.length} permissions</span>
+              <h2 className="text-sm font-semibold wrap-anywhere text-heading">{group.label}</h2>
+            </div>
+
+            <span className="shrink-0 text-xs font-medium text-muted tabular-nums">
+              {group.items.length} permissions
+            </span>
           </header>
 
-          <ul className="divide-y divide-line">
+          <ul className="min-w-0 divide-y divide-line">
             {group.items.map((permission) => (
-              <li key={permission.id} className="flex items-start gap-3 px-5 py-4">
-                <KeyRound size={18} className="mt-1 shrink-0 text-primary" />
+              <li
+                key={permission.id}
+                className="flex min-w-0 items-start gap-2.5 px-3 py-3 sm:gap-3 sm:px-4"
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary"
+                >
+                  <KeyRound size={15} />
+                </span>
 
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-sm font-medium text-heading">{permission.name}</h3>
+                  <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                    <h3 className="min-w-0 text-sm font-medium wrap-anywhere text-heading">
+                      {permission.name}
+                    </h3>
 
-                  <p className="mt-1 text-xs break-all text-muted">{permission.code}</p>
+                    {assigned && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-success-soft px-1.5 py-0.5 text-xs font-medium text-success">
+                        <CheckCircle2 size={12} aria-hidden="true" />
+                        Assigned
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="mt-1 text-xs wrap-anywhere text-muted">{permission.code}</p>
 
                   {permission.description && (
-                    <p className="mt-2 text-sm text-body">{permission.description}</p>
+                    <p className="mt-1.5 text-xs leading-relaxed wrap-anywhere text-body sm:text-sm">
+                      {permission.description}
+                    </p>
                   )}
                 </div>
-
-                {assigned && (
-                  <span className="rounded-full bg-surface-muted px-2.5 py-1 text-xs font-medium text-body">
-                    Assigned
-                  </span>
-                )}
               </li>
             ))}
           </ul>
