@@ -26,18 +26,15 @@ import {
 export class UserAdministrationRepository {
   async list(
     transaction: Prisma.TransactionClient,
-
     query: AdminUserListQuery,
-
     actorRoles: readonly string[],
+    actorPermissions?: readonly string[],
   ): Promise<AdminUserListResult> {
-    const where = buildAdminUserFilter(query, actorRoles);
+    const where = buildAdminUserFilter(query, actorRoles, actorPermissions);
 
     const records = await transaction.user.findMany({
       where,
-
       select: ADMIN_USER_SUMMARY_SELECT,
-
       orderBy: [
         {
           createdAt: 'desc',
@@ -46,9 +43,7 @@ export class UserAdministrationRepository {
           id: 'desc',
         },
       ],
-
       skip: query.offset,
-
       take: query.limit,
     });
 
@@ -58,14 +53,10 @@ export class UserAdministrationRepository {
 
     return {
       items: records.map(mapAdminUserSummary),
-
       pagination: {
         limit: query.limit,
-
         offset: query.offset,
-
         total,
-
         hasMore: query.offset + records.length < total,
       },
     };
@@ -73,12 +64,14 @@ export class UserAdministrationRepository {
 
   async findById(
     transaction: Prisma.TransactionClient,
-
     targetUserId: string,
-
     actorRoles: readonly string[],
+    actorPermissions?: readonly string[],
   ): Promise<AdminUserDetails | null> {
-    const visibility = buildAdminUserVisibilityFilter(actorRoles);
+    const visibility = buildAdminUserVisibilityFilter(
+      actorRoles,
+      actorPermissions,
+    );
 
     const record = await transaction.user.findFirst({
       where: {
@@ -86,11 +79,9 @@ export class UserAdministrationRepository {
           {
             id: targetUserId,
           },
-
           visibility,
         ],
       },
-
       select: ADMIN_USER_DETAILS_SELECT,
     });
 

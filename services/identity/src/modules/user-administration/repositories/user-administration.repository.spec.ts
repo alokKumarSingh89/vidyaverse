@@ -136,6 +136,7 @@ describe('UserAdministrationRepository', () => {
       },
 
       [RoleCode.ADMIN],
+      ['learning.access'],
     );
 
     const listArguments = transaction.user.findMany.mock.calls[0][0];
@@ -213,6 +214,7 @@ describe('UserAdministrationRepository', () => {
         userId,
 
         [RoleCode.ADMIN],
+        ['learning.access'],
       ),
     ).resolves.toBeNull();
   });
@@ -224,6 +226,7 @@ describe('UserAdministrationRepository', () => {
       userId,
 
       [RoleCode.ADMIN],
+      ['learning.access'],
     );
 
     expect(transaction.user.findFirst).toHaveBeenCalledWith({
@@ -236,9 +239,24 @@ describe('UserAdministrationRepository', () => {
             roles: {
               none: {
                 role: {
-                  code: {
-                    in: [RoleCode.ADMIN, RoleCode.SUPER_ADMIN],
-                  },
+                  OR: [
+                    {
+                      code: {
+                        in: [RoleCode.ADMIN, RoleCode.SUPER_ADMIN],
+                      },
+                    },
+                    {
+                      permissions: {
+                        some: {
+                          permission: {
+                            code: {
+                              notIn: ['learning.access'],
+                            },
+                          },
+                        },
+                      },
+                    },
+                  ],
                 },
               },
             },

@@ -44,13 +44,19 @@ export class UserAdministrationService {
         async (transaction) => {
           await acquireRoleManagementLock(transaction);
 
-          const actorRoles = await this.actorAuthorization.authorize(
-            transaction,
-            input.actor,
-            IDENTITY_PERMISSION.USER_LIST,
-          );
+          const authorization =
+            await this.actorAuthorization.authorizeEffective(
+              transaction,
+              input.actor,
+              IDENTITY_PERMISSION.USER_LIST,
+            );
 
-          return this.repository.list(transaction, input.query, actorRoles);
+          return this.repository.list(
+            transaction,
+            input.query,
+            authorization.roles,
+            authorization.permissions,
+          );
         },
         {
           isolationLevel: 'ReadCommitted',
