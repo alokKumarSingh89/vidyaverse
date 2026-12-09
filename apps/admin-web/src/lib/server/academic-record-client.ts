@@ -2,6 +2,7 @@ import 'server-only';
 
 import {
   getResourceConfig,
+  isManagedResource,
   type FieldOption,
   type ManagedResource,
 } from '@/lib/academic-catalog/resource-config';
@@ -119,19 +120,22 @@ export function parseAcademicRecord(resource: ManagedResource, value: unknown): 
     dependencyCounts[dependency.field] = count;
   }
 
-  if (resource === 'academic-authorities') {
-    const system = value.educationSystem;
+  for (const field of config.fields) {
+    if (field.kind !== 'relation') continue;
+
+    const relationKey = field.name.replace(/Id$/, '');
+    const relation = value[relationKey];
 
     if (
-      !isObject(system) ||
-      system.id !== values.educationSystemId ||
-      typeof system.name !== 'string' ||
-      typeof system.code !== 'string'
+      !isObject(relation) ||
+      relation.id !== values[field.name] ||
+      typeof relation.name !== 'string' ||
+      typeof relation.code !== 'string'
     ) {
       throw new ServiceError(503);
     }
 
-    relationLabels.educationSystemId = `${system.name} (${system.code})`;
+    relationLabels[field.name] = `${relation.name} (${relation.code})`;
   }
 
   return {
@@ -299,20 +303,30 @@ export async function loadRelationOptions(
       continue;
     }
 
-    if (
-      field.relation !== 'education-systems' ||
-      !canManageCatalog(permissions, 'education-systems', 'read')
-    ) {
+    const relation = field.relation;
+
+    if (!relation || !canManageCatalog(permissions, relation, 'read')) {
       throw new ServiceError(403);
     }
 
     const options: FieldOption[] = [];
 
     for (let page = 1; page <= 100; page += 1) {
-      const records = await listEducationSystems(token, {
+      const query = {
         page,
-        status: 'ACTIVE',
-      });
+        status: 'ACTIVE' as const,
+      };
+
+      const records =
+        relation === 'education-systems'
+          ? await listEducationSystems(token, query)
+          : isManagedResource(relation)
+            ? await listAcademicRecords(token, relation, query)
+            : null;
+
+      if (!records) {
+        throw new ServiceError(503);
+      }
 
       for (const record of records.items) {
         options.push({
