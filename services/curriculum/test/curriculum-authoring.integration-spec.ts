@@ -1,3 +1,5 @@
+import { repairSeededCourseRelationships } from './helpers/repair-seeded-course-relationships.js';
+
 import { createCurriculumCloningFixture } from './helpers/curriculum-cloning-test-fixture.js';
 
 import { randomUUID } from 'node:crypto';
@@ -32,10 +34,41 @@ describe('Curriculum authoring - PostgreSQL', () => {
     prisma = createTestDatabase();
 
     await prisma.$connect();
+
+    await repairSeededCourseRelationships(prisma);
   });
 
   afterAll(async () => {
     await prisma?.$disconnect();
+  });
+
+  it('associates the seeded course with a subject from the same authority', async () => {
+    const course = await findAuthoringProgramCourse(prisma);
+
+    const stored = await prisma.programCourse.findUniqueOrThrow({
+      where: {
+        id: course.id,
+      },
+
+      include: {
+        subject: true,
+        academicProgram: true,
+      },
+    });
+
+    expect(stored.subject.academicAuthorityId).toBe(stored.academicProgram.academicAuthorityId);
+  });
+
+  it('repairs seeded course relationships idempotently', async () => {
+    const before = await findAuthoringProgramCourse(prisma);
+
+    await repairSeededCourseRelationships(prisma);
+
+    const after = await findAuthoringProgramCourse(prisma);
+
+    expect(after.id).toBe(before.id);
+
+    expect(after.subjectId).toBe(before.subjectId);
   });
 
   it('persists a curriculum for an existing academic course', async () => {
