@@ -263,6 +263,118 @@ describe('Guardian child creation E2E', () => {
     }
   });
 
+  async function withManagementPermissions(
+    permissions: {
+      read: boolean;
+      update: boolean;
+    },
+    callback: () => Promise<void>,
+  ): Promise<void> {
+    const role = await prisma.role.findUniqueOrThrow({
+      where: {
+        code: RoleCode.PARENT,
+      },
+    });
+
+    const requested = [
+      {
+        code: IDENTITY_PERMISSION.GUARDIAN_CHILDREN_READ,
+        granted: permissions.read,
+      },
+      {
+        code: IDENTITY_PERMISSION.GUARDIAN_CHILDREN_UPDATE,
+        granted: permissions.update,
+      },
+    ];
+
+    const mappings = await Promise.all(
+      requested.map(async (item) => {
+        const permission = await prisma.permission.findUniqueOrThrow({
+          where: {
+            code: item.code,
+          },
+        });
+
+        const mapping = {
+          roleId: role.id,
+          permissionId: permission.id,
+        };
+
+        const original =
+          (await prisma.rolePermission.count({
+            where: mapping,
+          })) > 0;
+
+        return {
+          mapping,
+          original,
+          granted: item.granted,
+        };
+      }),
+    );
+
+    try {
+      await prisma.$transaction(async (tx) => {
+        for (const item of mappings) {
+          if (item.granted) {
+            await tx.rolePermission.createMany({
+              data: [item.mapping],
+              skipDuplicates: true,
+            });
+          } else {
+            await tx.rolePermission.deleteMany({
+              where: item.mapping,
+            });
+          }
+        }
+      });
+
+      await callback();
+    } finally {
+      await prisma.$transaction(async (tx) => {
+        for (const item of mappings) {
+          if (item.original) {
+            await tx.rolePermission.createMany({
+              data: [item.mapping],
+              skipDuplicates: true,
+            });
+          } else {
+            await tx.rolePermission.deleteMany({
+              where: item.mapping,
+            });
+          }
+        }
+      });
+    }
+  }
+
+  function listChildren(
+    actor: AuthenticatedTestUser,
+    query: Record<string, string | number> = {},
+  ) {
+    return request(app.getHttpServer())
+      .get(endpoint)
+      .set('Authorization', `Bearer ${actor.accessToken}`)
+      .query(query);
+  }
+
+  function getChild(actor: AuthenticatedTestUser, childUserId: string) {
+    return request(app.getHttpServer())
+      .get(`${endpoint}/${childUserId}`)
+      .set('Authorization', `Bearer ${actor.accessToken}`);
+  }
+
+  function updateChild(
+    actor: AuthenticatedTestUser,
+    childUserId: string,
+    body: Record<string, unknown>,
+  ) {
+    return request(app.getHttpServer())
+      .patch(`${endpoint}/${childUserId}`)
+      .set('Authorization', `Bearer ${actor.accessToken}`)
+      .send(body);
+  }
+
   describe('Authentication and authorization', () => {
     it('rejects unauthenticated requests', async () => {
       await request(app.getHttpServer())
@@ -484,6 +596,426 @@ describe('Guardian child creation E2E', () => {
       }).expect(400);
 
       expect(await countChildren(parent.userId)).toBe(0);
+    });
+  });
+
+  describe('Child profile management', () => {
+    const fullPermissions = {
+      read: true,
+      update: true,
+    };
+
+    describe('Listing and pagination', () => {
+      it('returns an empty list for a Parent without children', async () => {
+        await withManagementPermissions(fullPermissions, async () => {
+          const parent = await createActor(RoleCode.PARENT);
+
+          const response = await listChildren(parent).expect(200);
+
+          expect(response.body).toEqual({
+            items: [],
+            pagination: {
+              limit: 20,
+              offset: 0,
+              total: 0,
+              hasMore: false,
+            },
+          });
+
+          expect(response.headers['cache-control']).toContain('no-store');
+        });
+      });
+
+      it('lists only children owned by the authenticated Parent', async () => {
+        await withManagementPermissions(fullPermissions, async () => {
+          const first = await createActor(RoleCode.PARENT);
+          const second = await createActor(RoleCode.PARENT);
+
+          const ownChild = await createChild(first).expect(201);
+
+          const otherChild = await createChild(second).expect(201);
+
+          const response = await listChildren(first).expect(200);
+
+          expect(response.body.items).toEqual([ownChild.body]);
+
+          expect(response.body.pagination.total).toBe(1);
+
+          expect(
+            response.body.items.map((item: { userId: string }) => item.userId),
+          ).not.toContain(otherChild.body.userId);
+        });
+      });
+
+      it('supports deterministic pagination without duplicate records', async () => {
+        await withManagementPermissions(fullPermissions, async () => {
+          const parent = await createActor(RoleCode.PARENT);
+
+          const createdIds: string[] = [];
+
+          for (let index = 0; index < 3; index += 1) {
+            const child = await createChild(parent, {
+              displayName: `Child ${index + 1}`,
+            }).expect(201);
+
+            createdIds.push(child.body.userId);
+          }
+
+          const firstPage = await listChildren(parent, {
+            limit: 2,
+            offset: 0,
+          }).expect(200);
+
+          const secondPage = await listChildren(parent, {
+            limit: 2,
+            offset: 2,
+          }).expect(200);
+
+          expect(firstPage.body.pagination).toEqual({
+            limit: 2,
+            offset: 0,
+            total: 3,
+            hasMore: true,
+          });
+
+          expect(secondPage.body.pagination).toEqual({
+            limit: 2,
+            offset: 2,
+            total: 3,
+            hasMore: false,
+          });
+
+          const returnedIds = [
+            ...firstPage.body.items,
+            ...secondPage.body.items,
+          ].map((item: { userId: string }) => item.userId);
+
+          expect(new Set(returnedIds).size).toBe(3);
+
+          expect([...returnedIds].sort()).toEqual([...createdIds].sort());
+        });
+      });
+
+      it.each([
+        { limit: 0 },
+        { limit: -1 },
+        { limit: 101 },
+        { limit: 1.5 },
+        { limit: 'invalid' },
+        { offset: -1 },
+        { offset: 1.5 },
+        { offset: 100001 },
+        { offset: 'invalid' },
+      ])('rejects invalid pagination: %j', async (query) => {
+        await withManagementPermissions(fullPermissions, async () => {
+          const parent = await createActor(RoleCode.PARENT);
+
+          await listChildren(parent, query).expect(400);
+        });
+      });
+    });
+
+    describe('Child details and ownership', () => {
+      it('returns only the approved child response fields', async () => {
+        await withManagementPermissions(fullPermissions, async () => {
+          const parent = await createActor(RoleCode.PARENT);
+
+          const child = await createChild(parent).expect(201);
+
+          const response = await getChild(parent, child.body.userId).expect(
+            200,
+          );
+
+          expect(response.body).toEqual(child.body);
+
+          expect(response.headers['cache-control']).toContain('no-store');
+
+          expect(response.headers.pragma).toBe('no-cache');
+        });
+      });
+
+      it('does not reveal another Parent child', async () => {
+        await withManagementPermissions(fullPermissions, async () => {
+          const owner = await createActor(RoleCode.PARENT);
+          const stranger = await createActor(RoleCode.PARENT);
+
+          const child = await createChild(owner).expect(201);
+
+          await getChild(stranger, child.body.userId).expect(404);
+        });
+      });
+
+      it('returns not found for an unknown child UUID', async () => {
+        await withManagementPermissions(fullPermissions, async () => {
+          const parent = await createActor(RoleCode.PARENT);
+
+          await getChild(parent, randomUUID()).expect(404);
+        });
+      });
+
+      it('rejects an invalid child UUID', async () => {
+        await withManagementPermissions(fullPermissions, async () => {
+          const parent = await createActor(RoleCode.PARENT);
+
+          await getChild(parent, 'invalid-uuid').expect(400);
+        });
+      });
+    });
+
+    describe('Independent permissions', () => {
+      it('rejects list and details without read permission', async () => {
+        await withManagementPermissions(
+          { read: false, update: true },
+          async () => {
+            const parent = await createActor(RoleCode.PARENT);
+
+            const child = await createChild(parent).expect(201);
+
+            await listChildren(parent).expect(403);
+
+            await getChild(parent, child.body.userId).expect(403);
+          },
+        );
+      });
+
+      it('rejects editing when only read permission is granted', async () => {
+        await withManagementPermissions(
+          { read: true, update: false },
+          async () => {
+            const parent = await createActor(RoleCode.PARENT);
+
+            const child = await createChild(parent).expect(201);
+
+            await getChild(parent, child.body.userId).expect(200);
+
+            await updateChild(parent, child.body.userId, {
+              displayName: 'Unauthorized Change',
+            }).expect(403);
+
+            const persisted = await prisma.user.findUniqueOrThrow({
+              where: { id: child.body.userId },
+            });
+
+            expect(persisted.displayName).toBe('Test Child');
+          },
+        );
+      });
+
+      it('allows editing with update permission but without read permission', async () => {
+        await withManagementPermissions(
+          { read: false, update: true },
+          async () => {
+            const parent = await createActor(RoleCode.PARENT);
+
+            const child = await createChild(parent).expect(201);
+
+            const response = await updateChild(parent, child.body.userId, {
+              displayName: 'Updated Child',
+            }).expect(200);
+
+            expect(response.body.displayName).toBe('Updated Child');
+
+            expect(response.body.changed).toBe(true);
+
+            await getChild(parent, child.body.userId).expect(403);
+          },
+        );
+      });
+    });
+
+    describe('Child editing', () => {
+      it('updates only the child display name', async () => {
+        await withManagementPermissions(fullPermissions, async () => {
+          const parent = await createActor(RoleCode.PARENT);
+
+          const child = await createChild(parent).expect(201);
+
+          const response = await updateChild(parent, child.body.userId, {
+            displayName: '  Updated Child  ',
+          }).expect(200);
+
+          expect(response.body).toEqual({
+            ...child.body,
+            displayName: 'Updated Child',
+            changed: true,
+          });
+
+          expect(response.headers['cache-control']).toContain('no-store');
+
+          expect(response.headers.pragma).toBe('no-cache');
+
+          const persisted = await prisma.user.findUniqueOrThrow({
+            where: { id: child.body.userId },
+            include: {
+              credential: true,
+              roles: true,
+            },
+          });
+
+          expect(persisted.displayName).toBe('Updated Child');
+
+          expect(persisted.status).toBe(UserStatus.PENDING_VERIFICATION);
+
+          expect(persisted.email).toBeNull();
+          expect(persisted.credential).toBeNull();
+          expect(persisted.roles).toHaveLength(0);
+        });
+      });
+
+      it('returns changed false for an unchanged name', async () => {
+        await withManagementPermissions(fullPermissions, async () => {
+          const parent = await createActor(RoleCode.PARENT);
+
+          const child = await createChild(parent).expect(201);
+
+          const response = await updateChild(parent, child.body.userId, {
+            displayName: 'Test Child',
+          }).expect(200);
+
+          expect(response.body.changed).toBe(false);
+        });
+      });
+
+      it('prevents editing another Parent child', async () => {
+        await withManagementPermissions(fullPermissions, async () => {
+          const owner = await createActor(RoleCode.PARENT);
+          const stranger = await createActor(RoleCode.PARENT);
+
+          const child = await createChild(owner).expect(201);
+
+          await updateChild(stranger, child.body.userId, {
+            displayName: 'Unauthorized Change',
+          }).expect(404);
+
+          const persisted = await prisma.user.findUniqueOrThrow({
+            where: { id: child.body.userId },
+          });
+
+          expect(persisted.displayName).toBe('Test Child');
+        });
+      });
+
+      it.each([
+        {},
+        { displayName: null },
+        { displayName: '' },
+        { displayName: 'A' },
+        { displayName: 'A'.repeat(151) },
+        { displayName: 'Invalid\nName' },
+        { displayName: 'Child', status: UserStatus.ACTIVE },
+        { displayName: 'Child', role: RoleCode.SUPER_ADMIN },
+        { displayName: 'Child', guardianUserId: randomUUID() },
+        { displayName: 'Child', email: 'child@example.test' },
+        { displayName: 'Child', consentGranted: true },
+        { displayName: 'Child', deletedAt: null },
+      ])('rejects invalid or unauthorized update: %j', async (body) => {
+        await withManagementPermissions(fullPermissions, async () => {
+          const parent = await createActor(RoleCode.PARENT);
+
+          const child = await createChild(parent).expect(201);
+
+          await updateChild(parent, child.body.userId, body).expect(400);
+
+          const persisted = await prisma.user.findUniqueOrThrow({
+            where: { id: child.body.userId },
+          });
+
+          expect(persisted.displayName).toBe('Test Child');
+        });
+      });
+    });
+
+    describe('Relationship and lifecycle protection', () => {
+      it('excludes children whose guardian relationship has ended', async () => {
+        await withManagementPermissions(fullPermissions, async () => {
+          const parent = await createActor(RoleCode.PARENT);
+
+          const child = await createChild(parent).expect(201);
+
+          await prisma.guardianChildRelationship.update({
+            where: { id: child.body.relationshipId },
+            data: {
+              status: GuardianChildRelationshipStatus.ENDED,
+              endedAt: new Date(),
+            },
+          });
+
+          const list = await listChildren(parent).expect(200);
+
+          expect(list.body.items).toEqual([]);
+          expect(list.body.pagination.total).toBe(0);
+
+          await getChild(parent, child.body.userId).expect(404);
+
+          await updateChild(parent, child.body.userId, {
+            displayName: 'Unauthorized Change',
+          }).expect(404);
+        });
+      });
+
+      it('excludes soft-deleted children from ordinary operations', async () => {
+        await withManagementPermissions(fullPermissions, async () => {
+          const parent = await createActor(RoleCode.PARENT);
+
+          const child = await createChild(parent).expect(201);
+
+          await prisma.user.update({
+            where: { id: child.body.userId },
+            data: {
+              status: UserStatus.DEACTIVATED,
+              statusBeforeDeletion: UserStatus.PENDING_VERIFICATION,
+              deletedAt: new Date(),
+              deletedByUserId: parent.userId,
+              deletionReason: 'Guardian management E2E test fixture',
+              authVersion: { increment: 1 },
+            },
+          });
+
+          const list = await listChildren(parent).expect(200);
+
+          expect(list.body.items).toEqual([]);
+          expect(list.body.pagination.total).toBe(0);
+
+          await getChild(parent, child.body.userId).expect(404);
+
+          await updateChild(parent, child.body.userId, {
+            displayName: 'Unauthorized Change',
+          }).expect(404);
+        });
+      });
+    });
+
+    describe('Authentication', () => {
+      it('rejects unauthenticated management requests', async () => {
+        const childUserId = randomUUID();
+
+        await request(app.getHttpServer()).get(endpoint).expect(401);
+
+        await request(app.getHttpServer())
+          .get(`${endpoint}/${childUserId}`)
+          .expect(401);
+
+        await request(app.getHttpServer())
+          .patch(`${endpoint}/${childUserId}`)
+          .send({ displayName: 'Unauthorized Change' })
+          .expect(401);
+      });
+
+      it.each([RoleCode.STUDENT, RoleCode.ADMIN, RoleCode.SUPER_ADMIN])(
+        'rejects management by %s without Parent role',
+        async (role) => {
+          const actor = await createActor(role);
+          const childUserId = randomUUID();
+
+          await listChildren(actor).expect(403);
+
+          await getChild(actor, childUserId).expect(403);
+
+          await updateChild(actor, childUserId, {
+            displayName: 'Unauthorized Change',
+          }).expect(403);
+        },
+      );
     });
   });
 
