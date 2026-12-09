@@ -1,3 +1,5 @@
+import { RESOURCE_CONFIGS } from '@/lib/academic-catalog/resource-config';
+
 import Link from 'next/link';
 
 import { notFound } from 'next/navigation';
@@ -14,7 +16,7 @@ import {
 
 import { requireAdminSession } from '@/lib/server/session';
 
-const IMPLEMENTED = new Set<string>(['education-systems']);
+const IMPLEMENTED = new Set<string>(['education-systems', ...Object.keys(RESOURCE_CONFIGS)]);
 
 export default async function AcademicCatalogPage() {
   const session = await requireAdminSession();
