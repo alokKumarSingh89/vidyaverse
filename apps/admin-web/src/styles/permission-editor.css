@@ -55,46 +55,13 @@
   }
 }
 
-/* Permission verification responsive layout */
-
 @layer components {
-  .vv-dialog {
-    box-sizing: border-box;
-    position: fixed;
-    inset: 0;
-    width: min(460px, calc(100% - 32px));
-    max-width: 460px;
-    max-height: calc(100dvh - 48px);
-    margin: auto;
-    padding: 24px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border: 1px solid var(--vv-border, #e2e8f0);
-    border-radius: 16px;
-    background: var(--vv-surface, #ffffff);
-    color: var(--vv-heading, #172033);
-    box-shadow: 0 20px 60px rgb(15 23 42 / 18%);
-  }
-
-  .vv-dialog::backdrop {
-    background: rgb(15 23 42 / 45%);
-  }
-
-  .vv-dialog-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-top: 20px;
+  .admin-permission-editor {
+    padding-bottom: 16px;
   }
 
   .admin-permission-editor .vv-search {
     width: min(100%, 320px);
-  }
-
-  .admin-permission-editor {
-    padding-bottom: 16px;
   }
 
   .admin-permission-row {
@@ -102,31 +69,6 @@
   }
 
   @media (max-width: 640px) {
-    .vv-dialog {
-      inset: auto 0 0;
-      width: 100%;
-      max-width: none;
-      max-height: 90dvh;
-      margin: 0;
-      padding: 20px;
-      padding-bottom: max(20px, env(safe-area-inset-bottom));
-      border-radius: 18px 18px 0 0;
-    }
-
-    .vv-dialog-actions {
-      flex-direction: column-reverse;
-      align-items: stretch;
-    }
-
-    .vv-dialog-actions > button {
-      width: 100%;
-      min-height: 44px;
-    }
-
-    .vv-dialog input {
-      font-size: 16px;
-    }
-
     .admin-permission-editor .vv-search {
       width: 100%;
     }
