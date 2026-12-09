@@ -37,8 +37,8 @@ describe('Authorization catalog', () => {
     expect(ROLE_CATALOG).toHaveLength(8);
   });
 
-  it('contains all sixty-four permissions', () => {
-    expect(PERMISSION_CATALOG).toHaveLength(64);
+  it('contains all sixty-nine permissions', () => {
+    expect(PERMISSION_CATALOG).toHaveLength(69);
   });
 
   it('preserves existing student permissions', () => {

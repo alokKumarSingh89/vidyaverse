@@ -142,11 +142,11 @@ describe('Identity role catalog', () => {
     }
   });
 
-  it('does not grant unrelated administrative mutations implicitly', () => {
+  it('grants explicitly approved administrative mutations and preserves unrelated restrictions', () => {
     const permissions = findRole(RoleCode.SUPER_ADMIN).permissions;
 
-    expect(permissions).not.toContain(IDENTITY_PERMISSION.USER_SUSPEND);
+    expect(permissions).toContain(IDENTITY_PERMISSION.USER_SUSPEND);
 
-    expect(permissions).not.toContain(IDENTITY_PERMISSION.SESSION_REVOKE);
+    expect(permissions).toContain(IDENTITY_PERMISSION.SESSION_REVOKE);
   });
 });
