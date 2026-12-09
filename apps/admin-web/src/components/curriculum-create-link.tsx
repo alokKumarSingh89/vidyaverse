@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Plus } from 'lucide-react';
 
 import { ADMIN_PERMISSION, hasPermission } from '@/lib/auth/permissions';
 
@@ -27,10 +28,9 @@ export async function CurriculumCreateLink({ href, label, operation, status }: P
   }
 
   return (
-    <div className="flex justify-end">
-      <Link href={href} className="admin-button">
-        {label}
-      </Link>
-    </div>
+    <Link href={href} className="vv-button">
+      <Plus size={17} aria-hidden="true" />
+      {label}
+    </Link>
   );
 }

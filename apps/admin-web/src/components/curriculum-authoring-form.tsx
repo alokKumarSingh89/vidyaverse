@@ -4,6 +4,8 @@ import Link from 'next/link';
 
 import { useActionState } from 'react';
 
+import { AlertCircle, LoaderCircle, Plus } from 'lucide-react';
+
 import {
   CONCEPT_TYPES,
   DIFFICULTIES,
@@ -33,6 +35,24 @@ const LABELS: Record<AuthoringKind, string> = {
   objective: 'learning objective',
 };
 
+function FieldLabel({ label, required }: { readonly label: string; readonly required: boolean }) {
+  return (
+    <span className="vv-label">
+      {label}
+
+      {required ? (
+        <span aria-hidden="true" className="ml-1 text-red-700">
+          *
+        </span>
+      ) : (
+        <span aria-hidden="true" className="ml-1 text-xs font-normal text-muted">
+          (optional)
+        </span>
+      )}
+    </span>
+  );
+}
+
 function Field({
   name,
   label,
@@ -42,6 +62,8 @@ function Field({
   maxLength,
   min,
   max,
+  placeholder,
+  help,
 }: {
   readonly name: string;
   readonly label: string;
@@ -51,13 +73,20 @@ function Field({
   readonly maxLength?: number;
   readonly min?: number;
   readonly max?: number;
+  readonly placeholder?: string;
+  readonly help?: string;
 }) {
   return (
-    <label className="block space-y-2">
-      <span className="text-sm font-medium text-heading">{label}</span>
+    <div className="vv-field min-w-0">
+      <label htmlFor={name}>
+        <FieldLabel label={label} required={required} />
+      </label>
 
       <input
-        className="admin-input w-full"
+        id={name}
+        aria-label={label}
+        aria-describedby={help ? `${name}-help` : undefined}
+        className="vv-input"
         name={name}
         type={type}
         required={required}
@@ -65,8 +94,15 @@ function Field({
         maxLength={maxLength}
         min={min}
         max={max}
+        placeholder={placeholder}
       />
-    </label>
+
+      {help && (
+        <p id={`${name}-help`} className="vv-help-text">
+          {help}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -82,10 +118,19 @@ function SelectField({
   readonly required?: boolean;
 }) {
   return (
-    <label className="block space-y-2">
-      <span className="text-sm font-medium text-heading">{label}</span>
+    <div className="vv-field min-w-0">
+      <label htmlFor={name}>
+        <FieldLabel label={label} required={required} />
+      </label>
 
-      <select name={name} required={required} defaultValue="" className="admin-input w-full">
+      <select
+        id={name}
+        aria-label={label}
+        name={name}
+        required={required}
+        defaultValue=""
+        className="vv-select"
+      >
         <option value="">{required ? 'Select an option' : 'None'}</option>
 
         {options.map((option) => (
@@ -94,7 +139,7 @@ function SelectField({
           </option>
         ))}
       </select>
-    </label>
+    </div>
   );
 }
 
@@ -110,39 +155,75 @@ export function CurriculumAuthoringForm({ kind, action, cancelHref, units = [] }
 
   const isContent = kind === 'unit' || kind === 'concept' || kind === 'objective';
 
+  const missingUnits = kind === 'concept' && units.length === 0;
+
   return (
-    <form action={formAction} className="admin-panel max-w-3xl space-y-6 p-6">
+    <form
+      action={formAction}
+      aria-busy={pending}
+      className="vv-panel vv-form-wide min-w-0 space-y-5 p-4 sm:p-6"
+    >
+      <header className="border-b border-line pb-4">
+        <h2 className="text-base font-semibold text-heading">
+          {kind === 'curriculum' ? 'Curriculum information' : 'Content information'}
+        </h2>
+
+        <p className="mt-1 text-sm text-muted">Fields marked with * are required.</p>
+      </header>
+
       {state.error && (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
-        >
-          {state.error}
-        </p>
+        <div role="alert" className="vv-alert vv-alert-danger flex items-start gap-2">
+          <AlertCircle size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
+
+          <p className="wrap-anywhere text-sm">{state.error}</p>
+        </div>
       )}
 
       {state.success && (
-        <p role="status" className="text-sm">
+        <p role="status" className="vv-alert vv-alert-success text-sm">
           {state.success}
         </p>
       )}
 
-      <fieldset disabled={pending} className="space-y-5">
+      {missingUnits && (
+        <div className="vv-alert vv-alert-warning text-sm">
+          Create a learning unit before adding a learning concept.
+        </div>
+      )}
+
+      <fieldset disabled={pending} className="min-w-0 space-y-5">
+        <legend className="sr-only">Create {LABELS[kind]}</legend>
+
         {kind === 'curriculum' && (
-          <Field name="programCourseId" label="Program course ID" maxLength={36} />
+          <Field
+            name="programCourseId"
+            label="Program course ID"
+            maxLength={36}
+            placeholder="Enter program course UUID"
+            help="The academic program course associated with this curriculum."
+          />
         )}
 
         <Field
           name={kind === 'curriculum' ? 'name' : 'title'}
           label={kind === 'curriculum' ? 'Curriculum name' : 'Title'}
           maxLength={200}
+          placeholder={`Enter ${LABELS[kind]} ${kind === 'curriculum' ? 'name' : 'title'}`}
         />
 
-        {kind !== 'version' && <Field name="code" label="Code" maxLength={80} />}
+        {kind !== 'version' && (
+          <Field name="code" label="Code" maxLength={80} placeholder="Enter a unique code" />
+        )}
 
         {kind === 'version' && (
           <>
-            <Field name="defaultLocale" label="Default locale" defaultValue="en" maxLength={35} />
+            <Field
+              name="defaultLocale"
+              label="Default locale"
+              defaultValue="en"
+              maxLength={35}
+              help="Language code for the default learning content, for example en or hi."
+            />
 
             <Field name="changeSummary" label="Change summary" required={false} maxLength={5000} />
           </>
@@ -165,9 +246,15 @@ export function CurriculumAuthoringForm({ kind, action, cancelHref, units = [] }
           <>
             <SelectField name="curriculumUnitId" label="Learning unit" options={units} />
 
-            <SelectField name="type" label="Concept type" options={enumOptions(CONCEPT_TYPES)} />
+            <div className="grid gap-5 sm:grid-cols-2">
+              <SelectField name="type" label="Concept type" options={enumOptions(CONCEPT_TYPES)} />
 
-            <SelectField name="difficulty" label="Difficulty" options={enumOptions(DIFFICULTIES)} />
+              <SelectField
+                name="difficulty"
+                label="Difficulty"
+                options={enumOptions(DIFFICULTIES)}
+              />
+            </div>
           </>
         )}
 
@@ -176,40 +263,69 @@ export function CurriculumAuthoringForm({ kind, action, cancelHref, units = [] }
         )}
 
         {isContent && (
-          <Field
-            name="sortOrder"
-            label="Sort order"
-            type="number"
-            defaultValue={1}
-            min={0}
-            max={100000}
-          />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field
+              name="sortOrder"
+              label="Sort order"
+              type="number"
+              defaultValue={1}
+              min={0}
+              max={100000}
+              help="Controls the display order."
+            />
+
+            {(kind === 'unit' || kind === 'concept') && (
+              <Field
+                name="estimatedMinutes"
+                label="Estimated learning minutes"
+                type="number"
+                required={false}
+                min={1}
+                max={10000}
+              />
+            )}
+          </div>
         )}
 
-        {(kind === 'unit' || kind === 'concept') && (
-          <Field
-            name="estimatedMinutes"
-            label="Estimated learning minutes"
-            type="number"
-            required={false}
-            min={1}
-            max={10000}
+        <div className="vv-field">
+          <label htmlFor="description">
+            <FieldLabel label="Description" required={false} />
+          </label>
+
+          <textarea
+            id="description"
+            aria-label="Description"
+            name="description"
+            rows={5}
+            maxLength={5000}
+            placeholder="Describe the learning content..."
+            className="vv-textarea"
           />
-        )}
-
-        <label className="block space-y-2">
-          <span className="text-sm font-medium text-heading">Description</span>
-
-          <textarea name="description" rows={5} maxLength={5000} className="admin-input w-full" />
-        </label>
+        </div>
       </fieldset>
 
-      <div className="flex flex-wrap justify-end gap-3 border-t border-line pt-5">
-        <Link href={cancelHref} className="admin-secondary-button">
-          Cancel
-        </Link>
+      <div className="flex flex-col-reverse gap-2 border-t border-line pt-5 sm:flex-row sm:justify-end">
+        {pending ? (
+          <span aria-disabled="true" className="vv-button-secondary opacity-50">
+            Cancel
+          </span>
+        ) : (
+          <Link href={cancelHref} className="vv-button-secondary">
+            Cancel
+          </Link>
+        )}
 
-        <button type="submit" disabled={pending} className="admin-button disabled:opacity-50">
+        <button type="submit" disabled={pending || missingUnits} className="vv-button">
+          {pending ? (
+            <LoaderCircle
+              size={17}
+              aria-hidden="true"
+              className="animate-spin motion-reduce:animate-none"
+            />
+          ) : (
+            <Plus size={17} aria-hidden="true" />
+          )}
+
           {pending ? 'Creating...' : `Create ${LABELS[kind]}`}
         </button>
       </div>

@@ -1,3 +1,6 @@
+import { AdminPageHeader } from '@/components/admin-page-header';
+import { curriculumBreadcrumbs } from '@/components/curriculum-breadcrumbs';
+
 import { notFound } from 'next/navigation';
 
 import { ADMIN_PERMISSION, hasPermission } from '@/lib/auth/permissions';
@@ -20,12 +23,14 @@ export default async function NewCurriculumPage() {
   });
 
   return (
-    <div className="space-y-7">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold text-heading">Create curriculum</h1>
-
-        <p className="text-sm text-muted">Define a curriculum for an academic program course.</p>
-      </header>
+    <div className="vv-page min-w-0">
+      <AdminPageHeader
+        title="Create curriculum"
+        description="Define a curriculum for an academic program course."
+        breadcrumbs={curriculumBreadcrumbs({
+          current: 'Create curriculum',
+        })}
+      />
 
       <CurriculumAuthoringForm kind="curriculum" action={action} cancelHref="/curricula" />
     </div>
