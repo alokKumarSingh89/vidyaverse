@@ -479,6 +479,493 @@ describe('Real administrative account lifecycle E2E', () => {
     });
   });
 
+  describe('Administrative deletion and restoration', () => {
+    function deleteAccount(actor: AuthenticatedTestUser, targetUserId: string) {
+      return request(app.getHttpServer())
+        .delete(`${baseUrl}/${targetUserId}`)
+        .set('Authorization', authorization(actor))
+        .send({ reason });
+    }
+
+    function restoreAccount(
+      actor: AuthenticatedTestUser,
+      targetUserId: string,
+    ) {
+      return request(app.getHttpServer())
+        .post(`${baseUrl}/${targetUserId}/restore`)
+        .set('Authorization', authorization(actor))
+        .send({ reason });
+    }
+
+    async function withoutPermission(
+      roleCode: RoleCode,
+      permissionCode: string,
+      callback: () => Promise<void>,
+    ): Promise<void> {
+      assertEnvironment();
+
+      const role = await prisma.role.findUniqueOrThrow({
+        where: { code: roleCode },
+      });
+
+      const permission = await prisma.permission.findUniqueOrThrow({
+        where: { code: permissionCode },
+      });
+
+      const mapping = {
+        roleId: role.id,
+        permissionId: permission.id,
+      };
+
+      const removed = await prisma.rolePermission.deleteMany({
+        where: mapping,
+      });
+
+      try {
+        await callback();
+      } finally {
+        if (removed.count > 0) {
+          await prisma.rolePermission.createMany({
+            data: [mapping],
+            skipDuplicates: true,
+          });
+        }
+      }
+    }
+
+    it('soft deletes an active account and revokes its session', async () => {
+      const actor = await createUser(RoleCode.SUPER_ADMIN);
+      const target = await createUser(RoleCode.STUDENT);
+
+      const before = await readAccount(target.userId);
+
+      const response = await deleteAccount(actor, target.userId).expect(200);
+
+      expect(response.body).toMatchObject({
+        success: true,
+        userId: target.userId,
+        status: UserStatus.DEACTIVATED,
+        changed: true,
+      });
+
+      const account = await readAccount(target.userId);
+
+      expect(account.deletedAt).not.toBeNull();
+      expect(account.deletedByUserId).toBe(actor.userId);
+      expect(account.deletionReason).toBe(reason);
+      expect(account.statusBeforeDeletion).toBe(UserStatus.ACTIVE);
+      expect(account.authVersion).toBe(before.authVersion + 1);
+      expect(account.email).toBe(before.email);
+
+      const session = await readSession(target.sessionId);
+
+      expect(session.status).toBe(SessionStatus.REVOKED);
+      expect(session.revokedAt).not.toBeNull();
+      expect(session.revocationReason).toBe(
+        SessionRevocationReason.ACCOUNT_DELETED,
+      );
+    });
+
+    it('excludes deleted accounts from ordinary user queries', async () => {
+      const actor = await createUser(RoleCode.SUPER_ADMIN);
+      const target = await createUser(RoleCode.STUDENT);
+      const account = await readAccount(target.userId);
+
+      await deleteAccount(actor, target.userId).expect(200);
+
+      const response = await request(app.getHttpServer())
+        .get(baseUrl)
+        .set('Authorization', authorization(actor))
+        .query({ search: account.email, limit: 20, offset: 0 })
+        .expect(200);
+
+      expect(response.body.items).toEqual([]);
+      expect(response.body.pagination.total).toBe(0);
+
+      await request(app.getHttpServer())
+        .get(`${baseUrl}/${target.userId}`)
+        .set('Authorization', authorization(actor))
+        .expect(404);
+    });
+
+    it('lists deleted users with deletion metadata', async () => {
+      const actor = await createUser(RoleCode.SUPER_ADMIN);
+      const target = await createUser(RoleCode.STUDENT);
+      const account = await readAccount(target.userId);
+
+      await deleteAccount(actor, target.userId).expect(200);
+
+      const response = await request(app.getHttpServer())
+        .get(`${baseUrl}/deleted`)
+        .set('Authorization', authorization(actor))
+        .query({ search: account.email, limit: 20, offset: 0 })
+        .expect(200);
+
+      expect(response.body.pagination.total).toBe(1);
+
+      expect(response.body.items).toHaveLength(1);
+
+      expect(response.body.items[0]).toMatchObject({
+        id: target.userId,
+        status: UserStatus.DEACTIVATED,
+        deletedByUserId: actor.userId,
+        deletionReason: reason,
+        statusBeforeDeletion: UserStatus.ACTIVE,
+      });
+
+      expect(response.body.items[0].deletedAt).toBeTruthy();
+      expect(response.body.items[0]).not.toHaveProperty('credential');
+      expect(response.body.items[0]).not.toHaveProperty('passwordHash');
+    });
+
+    it('restores an eligible account without reviving its old session', async () => {
+      const actor = await createUser(RoleCode.SUPER_ADMIN);
+      const target = await createUser(RoleCode.STUDENT);
+
+      await deleteAccount(actor, target.userId).expect(200);
+
+      const deleted = await readAccount(target.userId);
+
+      await restoreAccount(actor, target.userId).expect(200);
+
+      const restored = await readAccount(target.userId);
+
+      expect(restored.status).toBe(UserStatus.ACTIVE);
+      expect(restored.deletedAt).toBeNull();
+      expect(restored.deletedByUserId).toBeNull();
+      expect(restored.deletionReason).toBeNull();
+      expect(restored.statusBeforeDeletion).toBeNull();
+      expect(restored.authVersion).toBe(deleted.authVersion + 1);
+
+      expect((await readSession(target.sessionId)).status).toBe(
+        SessionStatus.REVOKED,
+      );
+
+      await request(app.getHttpServer())
+        .get(authorizationEndpoint)
+        .set('Authorization', authorization(target))
+        .expect(401);
+    });
+
+    async function createPasswordAccount() {
+      const user = await createUser(RoleCode.STUDENT);
+
+      const account = await readAccount(user.userId);
+
+      if (!account.email) {
+        throw new Error('Expected an email-enabled test account');
+      }
+
+      const password = 'Deletion-Test-Password-2026!';
+
+      const passwordService = app.get(PasswordService);
+
+      await prisma.credential.update({
+        where: { userId: user.userId },
+        data: {
+          passwordHash: await passwordService.hash(password),
+        },
+      });
+
+      const input = {
+        email: account.email,
+        password,
+        clientId: randomUUID(),
+        clientType: ClientType.WEB,
+      };
+
+      const login = app.get(LoginService);
+
+      const result = await login.login(input);
+
+      return { user, input, result };
+    }
+
+    it('rejects authentication while an account is deleted', async () => {
+      const actor = await createUser(RoleCode.SUPER_ADMIN);
+      const fixture = await createPasswordAccount();
+
+      await deleteAccount(actor, fixture.user.userId).expect(200);
+
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/login')
+        .send(fixture.input)
+        .expect(401);
+
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/refresh')
+        .send({
+          refreshToken: fixture.result.refreshToken,
+        })
+        .expect(401);
+    });
+
+    it('rejects old refresh tokens after restoration', async () => {
+      const actor = await createUser(RoleCode.SUPER_ADMIN);
+      const fixture = await createPasswordAccount();
+
+      await deleteAccount(actor, fixture.user.userId).expect(200);
+      await restoreAccount(actor, fixture.user.userId).expect(200);
+
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/refresh')
+        .send({
+          refreshToken: fixture.result.refreshToken,
+        })
+        .expect(401);
+    });
+
+    it('allows fresh authentication after eligible restoration', async () => {
+      const actor = await createUser(RoleCode.SUPER_ADMIN);
+      const fixture = await createPasswordAccount();
+
+      await deleteAccount(actor, fixture.user.userId).expect(200);
+      await restoreAccount(actor, fixture.user.userId).expect(200);
+
+      const login = app.get(LoginService);
+
+      const fresh = await login.login({
+        ...fixture.input,
+        clientId: randomUUID(),
+      });
+
+      expect(fresh.accessToken).toBeTruthy();
+      expect(fresh.refreshToken).toBeTruthy();
+
+      expect(fresh.refreshToken).not.toBe(fixture.result.refreshToken);
+
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/refresh')
+        .send({
+          refreshToken: fresh.refreshToken,
+        })
+        .expect(200);
+    });
+
+    it('preserves suspended status during restoration', async () => {
+      const actor = await createUser(RoleCode.SUPER_ADMIN);
+      const target = await createUser(RoleCode.STUDENT);
+
+      await suspend(actor, target.userId).expect(200);
+      await deleteAccount(actor, target.userId).expect(200);
+
+      const response = await restoreAccount(actor, target.userId).expect(200);
+
+      expect(response.body.status).toBe(UserStatus.SUSPENDED);
+
+      expect((await readAccount(target.userId)).status).toBe(
+        UserStatus.SUSPENDED,
+      );
+    });
+
+    it('preserves pending verification during restoration', async () => {
+      const actor = await createUser(RoleCode.SUPER_ADMIN);
+      const target = await createUser(RoleCode.STUDENT);
+
+      await prisma.user.update({
+        where: { id: target.userId },
+        data: {
+          status: UserStatus.PENDING_VERIFICATION,
+          emailVerifiedAt: null,
+        },
+      });
+
+      await deleteAccount(actor, target.userId).expect(200);
+
+      const response = await restoreAccount(actor, target.userId).expect(200);
+
+      expect(response.body).toMatchObject({
+        status: UserStatus.PENDING_VERIFICATION,
+        verificationRequired: true,
+      });
+
+      expect((await readAccount(target.userId)).emailVerifiedAt).toBeNull();
+    });
+
+    it('preserves deletion metadata during repeated deletion', async () => {
+      const actor = await createUser(RoleCode.SUPER_ADMIN);
+      const target = await createUser(RoleCode.STUDENT);
+
+      await deleteAccount(actor, target.userId).expect(200);
+
+      const before = await readAccount(target.userId);
+
+      const response = await deleteAccount(actor, target.userId).expect(200);
+
+      const after = await readAccount(target.userId);
+
+      expect(response.body.changed).toBe(false);
+      expect(after.deletedAt).toEqual(before.deletedAt);
+      expect(after.statusBeforeDeletion).toBe(before.statusBeforeDeletion);
+      expect(after.authVersion).toBe(before.authVersion);
+    });
+
+    it('does not increment auth version on repeated restoration', async () => {
+      const actor = await createUser(RoleCode.SUPER_ADMIN);
+      const target = await createUser(RoleCode.STUDENT);
+
+      await deleteAccount(actor, target.userId).expect(200);
+      await restoreAccount(actor, target.userId).expect(200);
+
+      const before = await readAccount(target.userId);
+
+      const response = await restoreAccount(actor, target.userId).expect(200);
+
+      expect(response.body.changed).toBe(false);
+
+      expect((await readAccount(target.userId)).authVersion).toBe(
+        before.authVersion,
+      );
+    });
+
+    it('records deletion and restoration audit history', async () => {
+      const actor = await createUser(RoleCode.SUPER_ADMIN);
+      const target = await createUser(RoleCode.STUDENT);
+
+      await deleteAccount(actor, target.userId).expect(200);
+      await restoreAccount(actor, target.userId).expect(200);
+
+      const events = await readAudit(actor.userId, target.userId);
+
+      expect(events).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            action: AccountLifecycleAction.ACCOUNT_DELETED,
+            previousStatus: UserStatus.ACTIVE,
+            resultingStatus: UserStatus.DEACTIVATED,
+            changed: true,
+          }),
+          expect.objectContaining({
+            action: AccountLifecycleAction.ACCOUNT_RESTORED,
+            previousStatus: UserStatus.DEACTIVATED,
+            resultingStatus: UserStatus.ACTIVE,
+            changed: true,
+          }),
+        ]),
+      );
+    });
+
+    it('rejects administrative self-deletion', async () => {
+      const actor = await createUser(RoleCode.SUPER_ADMIN);
+
+      await deleteAccount(actor, actor.userId).expect(403);
+
+      expect((await readAccount(actor.userId)).deletedAt).toBeNull();
+    });
+
+    it('protects Super Admin accounts from ordinary Admin deletion', async () => {
+      const actor = await createUser(RoleCode.ADMIN);
+      const target = await createUser(RoleCode.SUPER_ADMIN);
+
+      const role = await prisma.role.findUniqueOrThrow({
+        where: { code: RoleCode.ADMIN },
+      });
+
+      const permission = await prisma.permission.findUniqueOrThrow({
+        where: { code: IDENTITY_PERMISSION.USER_DELETE },
+      });
+
+      const mapping = {
+        roleId: role.id,
+        permissionId: permission.id,
+      };
+
+      const added = await prisma.rolePermission.createMany({
+        data: [mapping],
+        skipDuplicates: true,
+      });
+
+      try {
+        await deleteAccount(actor, target.userId).expect(403);
+
+        expect((await readAccount(target.userId)).deletedAt).toBeNull();
+      } finally {
+        if (added.count > 0) {
+          await prisma.rolePermission.deleteMany({
+            where: mapping,
+          });
+        }
+      }
+    });
+
+    it('requires independent deletion permission', async () => {
+      const actor = await createUser(RoleCode.ADMIN);
+      const target = await createUser(RoleCode.STUDENT);
+
+      await withoutPermission(
+        RoleCode.ADMIN,
+        IDENTITY_PERMISSION.USER_DELETE,
+        async () => {
+          await deleteAccount(actor, target.userId).expect(403);
+        },
+      );
+
+      expect((await readAccount(target.userId)).deletedAt).toBeNull();
+    });
+
+    it('requires independent restoration permission', async () => {
+      const superAdmin = await createUser(RoleCode.SUPER_ADMIN);
+      const actor = await createUser(RoleCode.ADMIN);
+      const target = await createUser(RoleCode.STUDENT);
+
+      await deleteAccount(superAdmin, target.userId).expect(200);
+
+      await withoutPermission(
+        RoleCode.ADMIN,
+        IDENTITY_PERMISSION.USER_RESTORE,
+        async () => {
+          await restoreAccount(actor, target.userId).expect(403);
+        },
+      );
+
+      expect((await readAccount(target.userId)).deletedAt).not.toBeNull();
+    });
+
+    it('requires independent deleted-user listing permission', async () => {
+      const actor = await createUser(RoleCode.ADMIN);
+
+      await withoutPermission(
+        RoleCode.ADMIN,
+        IDENTITY_PERMISSION.USER_DELETED_LIST,
+        async () => {
+          await request(app.getHttpServer())
+            .get(baseUrl)
+            .set('Authorization', authorization(actor))
+            .expect(200);
+
+          await request(app.getHttpServer())
+            .get(`${baseUrl}/deleted`)
+            .set('Authorization', authorization(actor))
+            .expect(403);
+        },
+      );
+    });
+
+    it('preserves the email reservation of a deleted account', async () => {
+      const actor = await createUser(RoleCode.SUPER_ADMIN);
+      const target = await createUser(RoleCode.STUDENT);
+
+      const account = await readAccount(target.userId);
+
+      await deleteAccount(actor, target.userId).expect(200);
+
+      await request(app.getHttpServer())
+        .post(baseUrl)
+        .set('Authorization', authorization(actor))
+        .send({
+          email: account.email,
+          displayName: 'Duplicate account',
+        })
+        .expect(409);
+
+      expect(
+        await prisma.user.count({
+          where: { email: account.email },
+        }),
+      ).toBe(1);
+    });
+  });
+
   describe('Concurrent login and account lifecycle', () => {
     const password = 'Lifecycle-regression-password-2026';
 
