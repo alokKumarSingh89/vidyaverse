@@ -32,6 +32,9 @@ import { OutboxModule } from '../outbox/outbox.module.js';
 import { AdminUserInvitationService } from './services/admin-user-invitation.service.js';
 import { AdminUserInvitationController } from './controllers/admin-user-invitation.controller.js';
 
+import { AdminUserUpdateService } from './services/admin-user-update.service.js';
+import { AdminUserUpdateController } from './controllers/admin-user-update.controller.js';
+
 @Module({
   imports: [
     DatabaseModule,
@@ -42,6 +45,7 @@ import { AdminUserInvitationController } from './controllers/admin-user-invitati
   ],
 
   controllers: [
+    AdminUserUpdateController,
     AdminUserInvitationController,
     AdminUsersController,
     AdminAccountLifecycleController,
@@ -51,6 +55,7 @@ import { AdminUserInvitationController } from './controllers/admin-user-invitati
   ],
 
   providers: [
+    AdminUserUpdateService,
     AdminUserInvitationService,
     UserAdministrationRepository,
     AdminUserActivityRepository,
