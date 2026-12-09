@@ -19,15 +19,18 @@ export class AdminUserDeletionRepository {
       actorUserId: string;
       reason: string;
       deletedAt: Date;
+      previousStatus: UserStatus;
     },
   ): Promise<boolean> {
     const result = await transaction.user.updateMany({
       where: {
         id: input.userId,
         deletedAt: null,
+        status: input.previousStatus,
       },
       data: {
         status: UserStatus.DEACTIVATED,
+        statusBeforeDeletion: input.previousStatus,
         deletedAt: input.deletedAt,
         deletedByUserId: input.actorUserId,
         deletionReason: input.reason,

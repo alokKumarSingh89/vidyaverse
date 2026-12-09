@@ -45,9 +45,10 @@ model User {
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
-  deletedByUserId String?   @map("deleted_by_user_id") @db.Uuid
-  deletionReason  String?   @map("deletion_reason") @db.VarChar(500)
+  deletedAt            DateTime?   @map("deleted_at") @db.Timestamptz(3)
+  deletedByUserId      String?     @map("deleted_by_user_id") @db.Uuid
+  deletionReason       String?     @map("deletion_reason") @db.VarChar(500)
+  statusBeforeDeletion UserStatus? @map("status_before_deletion")
 
   credential          Credential?
   roles               UserRole[]
@@ -360,6 +361,7 @@ model SuperAdminBootstrapState {
 }
 
 enum AccountLifecycleAction {
+  ACCOUNT_RESTORED
   ACCOUNT_DELETED
   ACCOUNT_UPDATED
   ACCOUNT_INVITED

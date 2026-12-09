@@ -50,6 +50,7 @@ describe('AdminUserDeletionRepository', () => {
     actorUserId,
     reason: 'Account closure',
     deletedAt: now,
+    previousStatus: UserStatus.ACTIVE,
   };
 
   beforeEach(() => {
@@ -71,9 +72,11 @@ describe('AdminUserDeletionRepository', () => {
       where: {
         id: userId,
         deletedAt: null,
+        status: UserStatus.ACTIVE,
       },
       data: {
         status: UserStatus.DEACTIVATED,
+        statusBeforeDeletion: UserStatus.ACTIVE,
         deletedAt: now,
         deletedByUserId: actorUserId,
         deletionReason: input.reason,
@@ -86,6 +89,34 @@ describe('AdminUserDeletionRepository', () => {
     expect(transaction.user.delete).not.toHaveBeenCalled();
 
     expect(transaction.user.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    UserStatus.ACTIVE,
+    UserStatus.SUSPENDED,
+    UserStatus.PENDING_VERIFICATION,
+    UserStatus.DEACTIVATED,
+  ])('preserves the previous account status: %s', async (status) => {
+    await expect(
+      repository.markDeleted(tx, {
+        ...input,
+        previousStatus: status,
+      }),
+    ).resolves.toBe(true);
+
+    expect(transaction.user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: userId,
+          deletedAt: null,
+          status,
+        }),
+        data: expect.objectContaining({
+          status: UserStatus.DEACTIVATED,
+          statusBeforeDeletion: status,
+        }),
+      }),
+    );
   });
 
   it('reports an unsuccessful conditional update', async () => {

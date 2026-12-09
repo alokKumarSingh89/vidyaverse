@@ -171,6 +171,7 @@ export class AdminUserDeletionService {
               actorUserId: actor.userId,
               reason,
               deletedAt,
+              previousStatus: target.status,
             });
 
             if (!updated) {

@@ -146,6 +146,7 @@ describe('AdminUserDeletionService', () => {
       actorUserId: actor.userId,
       reason: input.reason,
       deletedAt: expect.any(Date),
+      previousStatus: UserStatus.ACTIVE,
     });
   });
 
