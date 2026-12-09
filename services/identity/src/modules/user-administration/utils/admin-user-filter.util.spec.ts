@@ -51,7 +51,13 @@ describe('Admin user filter', () => {
                     some: {
                       permission: {
                         code: {
-                          notIn: ['learning.access'],
+                          notIn: [
+                            'guardian.children.manage',
+                            'guardian.children.read',
+                            'learning.access',
+                            'profile.read.self',
+                            'profile.update.self',
+                          ],
                         },
                       },
                     },

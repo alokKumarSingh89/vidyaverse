@@ -56,7 +56,7 @@ import type { RoleManagementContext } from '../types/role-management-transaction
 
 import { acquireRoleManagementLock } from '../utils/authorization-lock.util.js';
 
-import { canDelegatePermissions } from '../utils/effective-permission-policy.util.js';
+import { canManagePermissionBoundary } from '../utils/effective-permission-policy.util.js';
 
 import {
   canManageRole,
@@ -184,7 +184,10 @@ export class RoleManagementService {
       );
 
       if (
-        !canDelegatePermissions(context.actorAuthorization, rolePermissions)
+        !canManagePermissionBoundary(
+          context.actorAuthorization,
+          rolePermissions,
+        )
       ) {
         throw new ForbiddenException(ROLE_MANAGEMENT_ERROR.FORBIDDEN);
       }
@@ -336,7 +339,7 @@ export class RoleManagementService {
         context.actorAuthorization.roles,
         context.targetAuthorization.roles,
       ) ||
-      !canDelegatePermissions(
+      !canManagePermissionBoundary(
         context.actorAuthorization,
         context.targetAuthorization.permissions,
       )

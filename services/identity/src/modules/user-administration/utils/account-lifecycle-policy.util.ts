@@ -1,4 +1,4 @@
-import { canDelegatePermissions } from '../../authorization/utils/effective-permission-policy.util.js';
+import { canManagePermissionBoundary } from '../../authorization/utils/effective-permission-policy.util.js';
 
 import type { EffectiveAuthorization } from '../../authorization/utils/effective-permission-policy.util.js';
 
@@ -67,7 +67,7 @@ export function assertAccountLifecyclePermissionBoundary(
   actor: EffectiveAuthorization,
   target: EffectiveAuthorization,
 ): void {
-  if (!canDelegatePermissions(actor, target.permissions)) {
+  if (!canManagePermissionBoundary(actor, target.permissions)) {
     throw new ForbiddenException(USER_ADMINISTRATION_ERROR.FORBIDDEN);
   }
 }

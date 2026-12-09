@@ -4,6 +4,8 @@ import { RoleCode } from '../../../generated/prisma/enums.js';
 
 import type { Prisma } from '../../../generated/prisma/client.js';
 
+import { getManageablePermissionCodes } from '../../authorization/utils/effective-permission-policy.util.js';
+
 import { USER_ADMINISTRATION_ERROR } from '../constants/user-administration.constants.js';
 
 export function buildAdminUserVisibilityFilter(
@@ -22,7 +24,7 @@ export function buildAdminUserVisibilityFilter(
     throw new ForbiddenException(USER_ADMINISTRATION_ERROR.FORBIDDEN);
   }
 
-  const allowedPermissions = [...new Set(actorPermissions)].sort();
+  const allowedPermissions = getManageablePermissionCodes(actorPermissions);
 
   return {
     roles: {

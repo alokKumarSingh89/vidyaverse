@@ -396,7 +396,7 @@ describe('AdminSessionManagementService', () => {
     function mockProtectedTarget() {
       roleRepository.resolveAuthorization.mockResolvedValue({
         roles: [RoleCode.CONTENT_MANAGER],
-        permissions: [IDENTITY_PERMISSION.GUARDIAN_CHILDREN_MANAGE],
+        permissions: [IDENTITY_PERMISSION.CURRICULUM_PUBLISH],
       });
     }
 
@@ -472,7 +472,7 @@ describe('AdminSessionManagementService', () => {
         roles: [RoleCode.STUDENT, RoleCode.CONTENT_MANAGER],
         permissions: [
           IDENTITY_PERMISSION.LEARNING_ACCESS,
-          IDENTITY_PERMISSION.GUARDIAN_CHILDREN_MANAGE,
+          IDENTITY_PERMISSION.CURRICULUM_PUBLISH,
         ],
       });
 

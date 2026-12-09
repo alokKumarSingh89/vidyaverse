@@ -18,7 +18,7 @@ import { IDENTITY_PERMISSION } from '../../authorization/constants/permission.co
 
 import { acquireRoleManagementLock } from '../../authorization/utils/authorization-lock.util.js';
 
-import { canDelegatePermissions } from '../../authorization/utils/effective-permission-policy.util.js';
+import { canManagePermissionBoundary } from '../../authorization/utils/effective-permission-policy.util.js';
 
 import {
   normalizeResourceIdentifier,
@@ -113,7 +113,10 @@ export class AdminSessionManagementService {
       );
 
       if (
-        !canDelegatePermissions(actorAuthorization, authorization.permissions)
+        !canManagePermissionBoundary(
+          actorAuthorization,
+          authorization.permissions,
+        )
       ) {
         throw new ForbiddenException(USER_ADMINISTRATION_ERROR.FORBIDDEN);
       }
@@ -181,7 +184,10 @@ export class AdminSessionManagementService {
       );
 
       if (
-        !canDelegatePermissions(actorAuthorization, authorization.permissions)
+        !canManagePermissionBoundary(
+          actorAuthorization,
+          authorization.permissions,
+        )
       ) {
         throw new ForbiddenException(USER_ADMINISTRATION_ERROR.FORBIDDEN);
       }
