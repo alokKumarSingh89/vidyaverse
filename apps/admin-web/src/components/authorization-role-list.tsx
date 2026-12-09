@@ -18,35 +18,33 @@ interface Props {
   readonly roles: readonly RoleCatalogItem[];
 }
 
-function getRoleIcon(code: string) {
+function RoleIcon({ code }: { readonly code: string }) {
   switch (code) {
     case 'SUPER_ADMIN':
-      return ShieldCheck;
+      return <ShieldCheck size={20} />;
 
     case 'STUDENT':
-      return GraduationCap;
+      return <GraduationCap size={20} />;
 
     case 'PARENT':
-      return Users;
+      return <Users size={20} />;
 
     case 'CONTENT_MANAGER':
-      return BookOpen;
+      return <BookOpen size={20} />;
 
     case 'CONTENT_REVIEWER':
     case 'EXAM_MANAGER':
-      return ClipboardCheck;
+      return <ClipboardCheck size={20} />;
 
     case 'SUPPORT_AGENT':
-      return Headphones;
+      return <Headphones size={20} />;
 
     default:
-      return Shield;
+      return <Shield size={20} />;
   }
 }
 
 function RoleCard({ role }: { readonly role: RoleCatalogItem }) {
-  const Icon = getRoleIcon(role.code);
-
   const protectedRole = role.code === 'SUPER_ADMIN';
 
   return (
@@ -62,7 +60,7 @@ function RoleCard({ role }: { readonly role: RoleCatalogItem }) {
             aria-hidden="true"
             className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"
           >
-            <Icon size={20} />
+            <RoleIcon code={role.code} />
           </span>
 
           <div className="min-w-0 flex-1">
