@@ -59,7 +59,7 @@ export function PermissionSelector({
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="vv-search relative">
+        <div className="relative w-full min-w-0 sm:max-w-xs">
           <Search
             size={16}
             aria-hidden="true"
@@ -80,7 +80,7 @@ export function PermissionSelector({
         <div
           role="group"
           aria-label="Filter permissions"
-          className="flex max-w-full flex-wrap gap-1 rounded-lg bg-surface-muted p-1"
+          className="grid w-full min-w-0 grid-cols-2 gap-1 rounded-lg bg-surface-muted p-1 sm:flex sm:w-auto sm:flex-wrap"
         >
           {filters.map((item) => (
             <button
@@ -90,7 +90,7 @@ export function PermissionSelector({
               disabled={disabled}
               onClick={() => setFilter(item.value)}
               className={[
-                'min-h-9 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                'min-h-11 rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-9',
                 filter === item.value
                   ? 'bg-surface text-primary shadow-card'
                   : 'text-muted hover:text-heading',
@@ -121,7 +121,7 @@ export function PermissionSelector({
         </div>
       )}
 
-      <div className="admin-permission-grid">
+      <div className="grid min-w-0 grid-cols-1 gap-4">
         {groups.map((group) => {
           const expanded =
             !collapsed.includes(group.key) || Boolean(search.trim()) || filter !== 'all';
@@ -158,28 +158,43 @@ export function PermissionSelector({
               </button>
 
               {expanded && (
-                <div className="divide-y divide-line px-3">
+                <div className="grid min-w-0 grid-cols-1 gap-2 p-3 xl:grid-cols-2">
                   {group.items.map((permission) => {
                     const checked = selectedSet.has(permission.code);
 
                     const changed = checked !== originalSet.has(permission.code);
 
                     return (
-                      <label key={permission.code} className="admin-permission-row">
+                      <label
+                        key={permission.code}
+                        className={[
+                          'grid min-h-16 min-w-0 grid-cols-[minmax(0,1fr)_24px] items-center gap-x-4 gap-y-2 rounded-xl border p-4 transition-colors duration-150 motion-reduce:transition-none',
+                          disabled
+                            ? 'cursor-not-allowed opacity-70'
+                            : 'cursor-pointer hover:border-primary/60 hover:bg-primary-soft/20',
+                          checked
+                            ? 'border-primary/30 bg-primary-soft/50'
+                            : 'border-line bg-surface',
+                        ].join(' ')}
+                      >
                         <input
                           type="checkbox"
-                          className="vv-checkbox mt-0.5"
+                          className="col-start-2 row-start-1 size-6 cursor-pointer appearance-none rounded-[7px] border-[1.5px] border-control-border bg-surface transition-colors duration-150 checked:border-primary checked:bg-primary checked:bg-[url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2024%2024%22%20fill=%22none%22%20stroke=%22white%22%20stroke-width=%223%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22m6%2012%204%204%208-8%22/%3E%3C/svg%3E')] checked:bg-size-[18px] checked:bg-center checked:bg-no-repeat focus:not-focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-not-allowed motion-reduce:transition-none forced-colors:appearance-auto"
                           checked={checked}
                           disabled={disabled}
-                          onChange={() => onToggle(permission.code)}
+                          onChange={() => {
+                            if (disabled) return;
+
+                            onToggle(permission.code);
+                          }}
                         />
 
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-medium text-heading">
+                        <span className="col-start-1 row-start-1 min-w-0">
+                          <span className="block text-sm font-medium leading-relaxed text-heading">
                             {permission.name}
                           </span>
 
-                          <span className="block text-xs break-all text-muted">
+                          <span className="mt-1 block text-xs wrap-anywhere text-muted">
                             {permission.code}
                           </span>
 
@@ -193,7 +208,7 @@ export function PermissionSelector({
                         {changed && (
                           <span
                             className={[
-                              'shrink-0 rounded-md px-2 py-1 text-[11px] font-medium',
+                              'col-start-1 w-fit rounded-md px-2 py-1 text-[11px] font-medium',
                               checked
                                 ? 'bg-success-soft text-success'
                                 : 'bg-danger-soft text-danger',
