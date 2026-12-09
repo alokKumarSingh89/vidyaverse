@@ -46,7 +46,7 @@ export function AuthorizationPermissionList({ permissions, assigned = false }: P
             </div>
 
             <span className="shrink-0 text-xs font-medium text-muted tabular-nums">
-              {group.items.length} permissions
+              {group.items.length} {group.items.length === 1 ? 'permission' : 'permissions'}
             </span>
           </header>
 

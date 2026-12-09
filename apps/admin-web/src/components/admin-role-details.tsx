@@ -84,8 +84,8 @@ export function AdminRoleDetails({ role, editAction }: Props) {
             {role.description?.trim() || 'No description available.'}
           </p>
 
-          <div className="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-4 border-t border-line pt-4">
-            <dl className="grid min-w-0 flex-1 grid-cols-2 gap-4">
+          <div className="mt-4 flex min-w-0 flex-col gap-4 border-t border-line pt-4 xl:flex-row xl:items-center xl:justify-between">
+            <dl className="grid w-full min-w-0 grid-cols-2 gap-4 xl:flex-1">
               <div className="min-w-0">
                 <dt className="text-xs font-medium text-muted">Assigned permissions</dt>
 
@@ -100,13 +100,17 @@ export function AdminRoleDetails({ role, editAction }: Props) {
               <div className="min-w-0 border-l border-line pl-4">
                 <dt className="text-xs font-medium text-muted">Role type</dt>
 
-                <dd className="mt-2 text-sm font-medium wrap-anywhere text-heading">
+                <dd className="mt-2 text-sm font-medium break-normal text-heading">
                   {protectedRole ? 'Protected system role' : 'System role'}
                 </dd>
               </div>
             </dl>
 
-            {!protectedRole && editAction}
+            {!protectedRole && editAction && (
+              <div className="w-full min-w-0 [&_a]:min-h-11 [&_a]:w-full xl:w-auto xl:shrink-0 xl:[&_a]:min-h-10 xl:[&_a]:w-auto">
+                {editAction}
+              </div>
+            )}
           </div>
         </div>
       </section>
