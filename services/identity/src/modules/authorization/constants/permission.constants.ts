@@ -9,6 +9,14 @@ export const IDENTITY_PERMISSION = {
 
   GUARDIAN_CHILDREN_MANAGE: 'guardian.children.manage',
 
+  GUARDIAN_CHILDREN_CREATE: 'guardian.children.create',
+
+  GUARDIAN_CHILDREN_UPDATE: 'guardian.children.update',
+
+  GUARDIAN_CHILDREN_DELETE: 'guardian.children.delete',
+
+  GUARDIAN_CHILDREN_RESTORE: 'guardian.children.restore',
+
   USER_READ: 'identity.user.read',
 
   USER_LIST: 'identity.user.list',

@@ -31,6 +31,22 @@ export const IDENTITY_PERMISSION_CATALOG = [
     name: 'Manage authorized child profiles',
   },
   {
+    code: IDENTITY_PERMISSION.GUARDIAN_CHILDREN_CREATE,
+    name: 'Create authorized child profiles',
+  },
+  {
+    code: IDENTITY_PERMISSION.GUARDIAN_CHILDREN_UPDATE,
+    name: 'Update authorized child profiles',
+  },
+  {
+    code: IDENTITY_PERMISSION.GUARDIAN_CHILDREN_DELETE,
+    name: 'Delete authorized child profiles',
+  },
+  {
+    code: IDENTITY_PERMISSION.GUARDIAN_CHILDREN_RESTORE,
+    name: 'Restore authorized child profiles',
+  },
+  {
     code: IDENTITY_PERMISSION.USER_READ,
     name: 'Read user account',
   },
