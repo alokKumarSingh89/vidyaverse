@@ -4,13 +4,11 @@ export interface RolePermissionChange {
   readonly permissions: readonly string[];
 }
 
-export interface RolePermissionChallengeInput
-  extends RolePermissionChange {
+export interface RolePermissionChallengeInput extends RolePermissionChange {
   readonly password: string;
 }
 
-export interface RolePermissionVerificationInput
-  extends RolePermissionChange {
+export interface RolePermissionVerificationInput extends RolePermissionChange {
   readonly challengeId: string;
   readonly otp: string;
 }

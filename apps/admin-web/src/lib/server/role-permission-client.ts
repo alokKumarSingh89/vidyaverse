@@ -3,10 +3,7 @@ import 'server-only';
 import { isRecord } from '@/lib/auth/validation';
 import { isUuid } from '@/lib/auth/step-up.validation';
 
-import {
-  parsePermissionCodes,
-  permissionDifference,
-} from '@/lib/auth/role-permission.validation';
+import { parsePermissionCodes, permissionDifference } from '@/lib/auth/role-permission.validation';
 
 import type {
   RolePermissionChallenge,
@@ -15,11 +12,7 @@ import type {
   RolePermissionResult,
 } from '@/lib/auth/role-permission.types';
 
-import {
-  readServiceJson,
-  serviceRequest,
-  ServiceError,
-} from './service-client';
+import { readServiceJson, serviceRequest, ServiceError } from './service-client';
 
 function validExpiry(value: unknown): value is string {
   return (
@@ -30,21 +23,11 @@ function validExpiry(value: unknown): value is string {
 }
 
 function validCount(value: unknown): value is number {
-  return (
-    typeof value === 'number' &&
-    Number.isSafeInteger(value) &&
-    value >= 0
-  );
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
-function equalCodes(
-  first: readonly string[],
-  second: readonly string[],
-): boolean {
-  return (
-    first.length === second.length &&
-    first.every((code, index) => code === second[index])
-  );
+function equalCodes(first: readonly string[], second: readonly string[]): boolean {
+  return first.length === second.length && first.every((code, index) => code === second[index]);
 }
 
 export async function createPermissionChallenge(
@@ -63,11 +46,7 @@ export async function createPermissionChallenge(
 
   const value = await readServiceJson(response, 8192);
 
-  if (
-    !isRecord(value) ||
-    !isUuid(value.challengeId) ||
-    !validExpiry(value.expiresAt)
-  ) {
+  if (!isRecord(value) || !isUuid(value.challengeId) || !validExpiry(value.expiresAt)) {
     throw new ServiceError(503);
   }
 
@@ -83,7 +62,7 @@ export async function verifyAndUpdatePermissions(
 ): Promise<RolePermissionResult> {
   const verification = await serviceRequest(
     'identity',
-    \`/api/v1/admin/step-up/challenges/\${input.challengeId}/verify\`,
+    `/api/v1/admin/step-up/challenges/${input.challengeId}/verify`,
     {
       method: 'POST',
       token,
@@ -106,7 +85,7 @@ export async function verifyAndUpdatePermissions(
 
   const response = await serviceRequest(
     'identity',
-    \`/api/v1/admin/roles/\${input.roleCode}/permissions\`,
+    `/api/v1/admin/roles/${input.roleCode}/permissions`,
     {
       method: 'PUT',
       token,
@@ -134,10 +113,7 @@ export async function verifyAndUpdatePermissions(
   const added = parsePermissionCodes(result.added);
   const removed = parsePermissionCodes(result.removed);
 
-  const expected = permissionDifference(
-    input.expectedPermissions,
-    input.permissions,
-  );
+  const expected = permissionDifference(input.expectedPermissions, input.permissions);
 
   if (
     !permissions ||
@@ -146,10 +122,7 @@ export async function verifyAndUpdatePermissions(
     !equalCodes(permissions, [...input.permissions].sort()) ||
     !equalCodes(added, expected.added) ||
     !equalCodes(removed, expected.removed) ||
-    result.changed !== (
-      expected.added.length > 0 ||
-      expected.removed.length > 0
-    )
+    result.changed !== (expected.added.length > 0 || expected.removed.length > 0)
   ) {
     throw new ServiceError(503);
   }

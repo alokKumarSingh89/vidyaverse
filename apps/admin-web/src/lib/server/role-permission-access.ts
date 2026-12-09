@@ -1,25 +1,15 @@
 import 'server-only';
 
-import {
-  ADMIN_PERMISSION,
-  canAccessAdmin,
-  hasPermission,
-} from '@/lib/auth/permissions';
+import { ADMIN_PERMISSION, canAccessAdmin, hasPermission } from '@/lib/auth/permissions';
 
 import { isRecord } from '@/lib/auth/validation';
 
 import { getAccessToken } from './session';
 import { getAuthenticationContext } from './identity-client';
 
-import {
-  readServiceJson,
-  serviceRequest,
-  ServiceError,
-} from './service-client';
+import { readServiceJson, serviceRequest, ServiceError } from './service-client';
 
-export async function canManageRolePermissions(
-  token: string,
-): Promise<boolean> {
+export async function canManageRolePermissions(token: string): Promise<boolean> {
   try {
     const response = await serviceRequest(
       'identity',
@@ -33,10 +23,7 @@ export async function canManageRolePermissions(
 
     return isRecord(value) && value.allowed === true;
   } catch (error) {
-    if (
-      error instanceof ServiceError &&
-      [401, 403].includes(error.status)
-    ) {
+    if (error instanceof ServiceError && [401, 403].includes(error.status)) {
       return false;
     }
 
@@ -55,14 +42,8 @@ export async function authorizePermissionManagement(): Promise<string> {
 
   if (
     !canAccessAdmin(principal.permissions) ||
-    !hasPermission(
-      principal.permissions,
-      ADMIN_PERMISSION.ROLE_READ,
-    ) ||
-    !hasPermission(
-      principal.permissions,
-      ADMIN_PERMISSION.PERMISSION_READ,
-    ) ||
+    !hasPermission(principal.permissions, ADMIN_PERMISSION.ROLE_READ) ||
+    !hasPermission(principal.permissions, ADMIN_PERMISSION.PERMISSION_READ) ||
     !(await canManageRolePermissions(token))
   ) {
     throw new ServiceError(403);

@@ -18,23 +18,16 @@ const EDITABLE_ROLES = new Set([
 ]);
 
 export function isEditableRole(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    EDITABLE_ROLES.has(value)
-  );
+  return typeof value === 'string' && EDITABLE_ROLES.has(value);
 }
 
-export function parsePermissionCodes(
-  value: unknown,
-): string[] | null {
+export function parsePermissionCodes(value: unknown): string[] | null {
   if (
     !Array.isArray(value) ||
     value.length > 500 ||
     !value.every(
       (code: unknown): code is string =>
-        typeof code === 'string' &&
-        code.length <= 150 &&
-        /^[a-z][a-z0-9._:-]*$/.test(code),
+        typeof code === 'string' && code.length <= 150 && /^[a-z][a-z0-9._:-]*$/.test(code),
     )
   ) {
     return null;
@@ -49,18 +42,14 @@ export function parsePermissionCodes(
   return [...unique].sort();
 }
 
-export function parsePermissionChange(
-  value: unknown,
-): RolePermissionChange | null {
+export function parsePermissionChange(value: unknown): RolePermissionChange | null {
   if (!isRecord(value) || !isEditableRole(value.roleCode)) {
     return null;
   }
 
-  const expectedPermissions =
-    parsePermissionCodes(value.expectedPermissions);
+  const expectedPermissions = parsePermissionCodes(value.expectedPermissions);
 
-  const permissions =
-    parsePermissionCodes(value.permissions);
+  const permissions = parsePermissionCodes(value.permissions);
 
   if (!expectedPermissions || !permissions) {
     return null;
@@ -73,9 +62,7 @@ export function parsePermissionChange(
   };
 }
 
-export function parsePermissionChallenge(
-  value: unknown,
-): RolePermissionChallengeInput | null {
+export function parsePermissionChallenge(value: unknown): RolePermissionChallengeInput | null {
   if (!isRecord(value)) return null;
 
   const change = parsePermissionChange(value);
@@ -120,10 +107,7 @@ export function parsePermissionVerification(
   };
 }
 
-export function permissionDifference(
-  previous: readonly string[],
-  requested: readonly string[],
-) {
+export function permissionDifference(previous: readonly string[], requested: readonly string[]) {
   const before = new Set(previous);
   const after = new Set(requested);
 

@@ -3,11 +3,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 
-import {
-  CheckCircle2,
-  ShieldCheck,
-  Search,
-} from 'lucide-react';
+import { CheckCircle2, ShieldCheck, Search } from 'lucide-react';
 
 import type {
   EditablePermission,
@@ -15,9 +11,7 @@ import type {
   RolePermissionResult,
 } from '@/lib/auth/role-permission.types';
 
-import {
-  permissionDifference,
-} from '@/lib/auth/role-permission.validation';
+import { permissionDifference } from '@/lib/auth/role-permission.validation';
 
 import { isRecord } from '@/lib/auth/validation';
 import { isUuid } from '@/lib/auth/step-up.validation';
@@ -63,9 +57,7 @@ export function RolePermissionEditor({
 }: Props) {
   const router = useRouter();
 
-  const [selected, setSelected] = useState(
-    () => [...grantedPermissions].sort(),
-  );
+  const [selected, setSelected] = useState(() => [...grantedPermissions].sort());
 
   const [search, setSearch] = useState('');
   const [stage, setStage] = useState<Stage>('edit');
@@ -75,39 +67,29 @@ export function RolePermissionEditor({
   const [expiresAt, setExpiresAt] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const [result, setResult] =
-    useState<RolePermissionResult | null>(null);
+  const [result, setResult] = useState<RolePermissionResult | null>(null);
 
   const inFlight = useRef(false);
   const snapshot = useRef<RolePermissionChange | null>(null);
 
-  const difference = permissionDifference(
-    grantedPermissions,
-    selected,
-  );
+  const difference = permissionDifference(grantedPermissions, selected);
 
-  const changed =
-    difference.added.length + difference.removed.length > 0;
+  const changed = difference.added.length + difference.removed.length > 0;
 
   const groups = new Map<string, EditablePermission[]>();
 
   for (const permission of permissions) {
     const query = search.trim().toLowerCase();
 
-    const matches = [
-      permission.code,
-      permission.name,
-      permission.description ?? '',
-    ].some((value) => value.toLowerCase().includes(query));
+    const matches = [permission.code, permission.name, permission.description ?? ''].some((value) =>
+      value.toLowerCase().includes(query),
+    );
 
     if (!matches) continue;
 
     const group = permission.code.split('.')[0] ?? 'other';
 
-    groups.set(group, [
-      ...(groups.get(group) ?? []),
-      permission,
-    ]);
+    groups.set(group, [...(groups.get(group) ?? []), permission]);
   }
 
   function toggle(code: string) {
@@ -149,13 +131,10 @@ export function RolePermissionEditor({
     setError('');
 
     try {
-      const response = await post(
-        '/api/admin/role-permissions/challenge',
-        {
-          ...snapshot.current,
-          password,
-        },
-      );
+      const response = await post('/api/admin/role-permissions/challenge', {
+        ...snapshot.current,
+        password,
+      });
 
       if (
         !isRecord(response) ||
@@ -170,11 +149,7 @@ export function RolePermissionEditor({
       setExpiresAt(response.expiresAt);
       setStage('otp');
     } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : 'Verification could not be started.',
-      );
+      setError(failure instanceof Error ? failure.message : 'Verification could not be started.');
     } finally {
       setPassword('');
       setPending(false);
@@ -187,6 +162,7 @@ export function RolePermissionEditor({
 
     if (inFlight.current || !snapshot.current) return;
 
+    // eslint-disable-next-line react-hooks/purity
     if (Date.parse(expiresAt) <= Date.now()) {
       setError('Verification expired. Start a new verification.');
       return;
@@ -197,14 +173,11 @@ export function RolePermissionEditor({
     setError('');
 
     try {
-      const response = await post(
-        '/api/admin/role-permissions/complete',
-        {
-          ...snapshot.current,
-          challengeId,
-          otp,
-        },
-      );
+      const response = await post('/api/admin/role-permissions/complete', {
+        ...snapshot.current,
+        challengeId,
+        otp,
+      });
 
       if (
         !isRecord(response) ||
@@ -228,11 +201,7 @@ export function RolePermissionEditor({
 
       setStage('success');
     } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : 'The update could not be confirmed.',
-      );
+      setError(failure instanceof Error ? failure.message : 'The update could not be confirmed.');
     } finally {
       setOtp('');
       setPending(false);
@@ -243,27 +212,17 @@ export function RolePermissionEditor({
   return (
     <section className="space-y-6">
       <header className="flex items-center gap-4">
-        <ShieldCheck
-          className="size-9 text-primary"
-          aria-hidden="true"
-        />
+        <ShieldCheck className="size-9 text-primary" aria-hidden="true" />
 
         <div>
-          <h1 className="text-2xl font-semibold text-heading">
-            Edit {roleName} permissions
-          </h1>
+          <h1 className="text-2xl font-semibold text-heading">Edit {roleName} permissions</h1>
 
-          <p className="text-sm text-muted">
-            {roleCode} · Role-based access control
-          </p>
+          <p className="text-sm text-muted">{roleCode} · Role-based access control</p>
         </div>
       </header>
 
       {error && (
-        <div
-          role="alert"
-          className="admin-panel border-red-300 p-4 text-sm"
-        >
+        <div role="alert" className="admin-panel border-red-300 p-4 text-sm">
           {error}
         </div>
       )}
@@ -278,9 +237,7 @@ export function RolePermissionEditor({
             ].map(([label, count]) => (
               <div key={label} className="admin-panel p-4">
                 <p className="text-sm text-muted">{label}</p>
-                <p className="text-2xl font-semibold text-heading">
-                  {count}
-                </p>
+                <p className="text-2xl font-semibold text-heading">{count}</p>
               </div>
             ))}
           </div>
@@ -298,9 +255,7 @@ export function RolePermissionEditor({
           </label>
 
           {groups.size === 0 && (
-            <div className="admin-panel p-6 text-muted">
-              No matching permissions.
-            </div>
+            <div className="admin-panel p-6 text-muted">No matching permissions.</div>
           )}
 
           {[...groups.entries()].map(([group, items]) => (
@@ -323,13 +278,9 @@ export function RolePermissionEditor({
                     />
 
                     <span className="min-w-0">
-                      <span className="block font-medium text-heading">
-                        {permission.name}
-                      </span>
+                      <span className="block font-medium text-heading">{permission.name}</span>
 
-                      <span className="block break-all text-xs text-muted">
-                        {permission.code}
-                      </span>
+                      <span className="block break-all text-xs text-muted">{permission.code}</span>
 
                       {permission.description && (
                         <span className="mt-1 block text-sm text-muted">
@@ -367,18 +318,12 @@ export function RolePermissionEditor({
 
       {stage === 'review' && (
         <div className="admin-panel space-y-5 p-6">
-          <h2 className="text-lg font-semibold text-heading">
-            Review permission changes
-          </h2>
+          <h2 className="text-lg font-semibold text-heading">Review permission changes</h2>
 
           <div>
-            <h3 className="font-medium text-heading">
-              Permissions to grant
-            </h3>
+            <h3 className="font-medium text-heading">Permissions to grant</h3>
 
-            {difference.added.length === 0 && (
-              <p className="text-sm text-muted">None</p>
-            )}
+            {difference.added.length === 0 && <p className="text-sm text-muted">None</p>}
 
             {difference.added.map((code) => (
               <p key={code} className="break-all text-sm">
@@ -388,13 +333,9 @@ export function RolePermissionEditor({
           </div>
 
           <div>
-            <h3 className="font-medium text-heading">
-              Permissions to revoke
-            </h3>
+            <h3 className="font-medium text-heading">Permissions to revoke</h3>
 
-            {difference.removed.length === 0 && (
-              <p className="text-sm text-muted">None</p>
-            )}
+            {difference.removed.length === 0 && <p className="text-sm text-muted">None</p>}
 
             {difference.removed.map((code) => (
               <p key={code} className="break-all text-sm">
@@ -404,24 +345,15 @@ export function RolePermissionEditor({
           </div>
 
           <p className="text-sm text-muted">
-            Affected users will have their sessions revoked
-            and may need to sign in again.
+            Affected users will have their sessions revoked and may need to sign in again.
           </p>
 
           <div className="flex flex-wrap justify-end gap-3">
-            <button
-              type="button"
-              className="admin-secondary-button"
-              onClick={restart}
-            >
+            <button type="button" className="admin-secondary-button" onClick={restart}>
               Back
             </button>
 
-            <button
-              type="button"
-              className="admin-button"
-              onClick={() => setStage('password')}
-            >
+            <button type="button" className="admin-button" onClick={() => setStage('password')}>
               Verify identity
             </button>
           </div>
@@ -429,18 +361,11 @@ export function RolePermissionEditor({
       )}
 
       {stage === 'password' && (
-        <form
-          onSubmit={createChallenge}
-          className="admin-panel space-y-5 p-6"
-        >
-          <h2 className="text-lg font-semibold text-heading">
-            Confirm your password
-          </h2>
+        <form onSubmit={createChallenge} className="admin-panel space-y-5 p-6">
+          <h2 className="text-lg font-semibold text-heading">Confirm your password</h2>
 
           <label className="block space-y-2">
-            <span className="text-sm font-medium text-heading">
-              Current password
-            </span>
+            <span className="text-sm font-medium text-heading">Current password</span>
 
             <input
               type="password"
@@ -464,11 +389,7 @@ export function RolePermissionEditor({
               Cancel
             </button>
 
-            <button
-              type="submit"
-              className="admin-button"
-              disabled={pending || !password}
-            >
+            <button type="submit" className="admin-button" disabled={pending || !password}>
               {pending ? 'Verifying...' : 'Send verification code'}
             </button>
           </div>
@@ -476,22 +397,15 @@ export function RolePermissionEditor({
       )}
 
       {stage === 'otp' && (
-        <form
-          onSubmit={complete}
-          className="admin-panel space-y-5 p-6"
-        >
-          <h2 className="text-lg font-semibold text-heading">
-            Email verification
-          </h2>
+        <form onSubmit={complete} className="admin-panel space-y-5 p-6">
+          <h2 className="text-lg font-semibold text-heading">Email verification</h2>
 
           <p className="text-sm text-muted">
             Enter the six-digit code sent to your registered email.
           </p>
 
           <label className="block space-y-2">
-            <span className="text-sm font-medium text-heading">
-              Verification code
-            </span>
+            <span className="text-sm font-medium text-heading">Verification code</span>
 
             <input
               type="text"
@@ -503,9 +417,7 @@ export function RolePermissionEditor({
               required
               value={otp}
               disabled={pending}
-              onChange={(event) =>
-                setOtp(event.target.value.replace(/[^0-9]/g, ''))
-              }
+              onChange={(event) => setOtp(event.target.value.replace(/[^0-9]/g, ''))}
             />
           </label>
 
@@ -519,11 +431,7 @@ export function RolePermissionEditor({
               Start again
             </button>
 
-            <button
-              type="submit"
-              className="admin-button"
-              disabled={pending || otp.length !== 6}
-            >
+            <button type="submit" className="admin-button" disabled={pending || otp.length !== 6}>
               {pending ? 'Saving...' : 'Verify and save permissions'}
             </button>
           </div>
@@ -531,32 +439,20 @@ export function RolePermissionEditor({
       )}
 
       {stage === 'success' && result && (
-        <div
-          role="status"
-          className="admin-panel space-y-5 p-6"
-        >
-          <CheckCircle2
-            className="size-10 text-primary"
-            aria-hidden="true"
-          />
+        <div role="status" className="admin-panel space-y-5 p-6">
+          <CheckCircle2 className="size-10 text-primary" aria-hidden="true" />
 
-          <h2 className="text-xl font-semibold text-heading">
-            Permissions updated
-          </h2>
+          <h2 className="text-xl font-semibold text-heading">Permissions updated</h2>
 
           <p className="text-sm text-muted">
-            {result.affectedUsers} affected users.
-            {' '}
-            {result.revokedSessions} sessions revoked.
+            {result.affectedUsers} affected users. {result.revokedSessions} sessions revoked.
           </p>
 
           <button
             type="button"
             className="admin-button"
             onClick={() => {
-              router.push(
-                \`/access-management/roles/\${roleCode}\`,
-              );
+              router.push(`/access-management/roles/${roleCode}`);
               router.refresh();
             }}
           >

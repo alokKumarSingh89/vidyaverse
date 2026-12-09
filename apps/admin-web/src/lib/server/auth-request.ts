@@ -28,10 +28,7 @@ export function validateAuthRequest(request: Request): Response | null {
   return null;
 }
 
-export async function readAuthBody(
-  request: Request,
-  maxBytes = 8192,
-): Promise<unknown> {
+export async function readAuthBody(request: Request, maxBytes = 8192): Promise<unknown> {
   if (!request.body) {
     throw new Error('Missing body');
   }

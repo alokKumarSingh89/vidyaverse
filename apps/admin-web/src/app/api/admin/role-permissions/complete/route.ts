@@ -1,20 +1,10 @@
-import {
-  authJson,
-  readAuthBody,
-  validateAuthRequest,
-} from '@/lib/server/auth-request';
+import { authJson, readAuthBody, validateAuthRequest } from '@/lib/server/auth-request';
 
-import {
-  parsePermissionVerification,
-} from '@/lib/auth/role-permission.validation';
+import { parsePermissionVerification } from '@/lib/auth/role-permission.validation';
 
-import {
-  authorizePermissionManagement,
-} from '@/lib/server/role-permission-access';
+import { authorizePermissionManagement } from '@/lib/server/role-permission-access';
 
-import {
-  verifyAndUpdatePermissions,
-} from '@/lib/server/role-permission-client';
+import { verifyAndUpdatePermissions } from '@/lib/server/role-permission-client';
 
 import { stepUpError } from '@/lib/server/step-up-request';
 
@@ -23,15 +13,10 @@ export async function POST(request: Request) {
 
   if (rejected) return rejected;
 
-  const input = parsePermissionVerification(
-    await readAuthBody(request, 262144).catch(() => null),
-  );
+  const input = parsePermissionVerification(await readAuthBody(request, 262144).catch(() => null));
 
   if (!input) {
-    return authJson(
-      { message: 'Invalid permission verification request.' },
-      400,
-    );
+    return authJson({ message: 'Invalid permission verification request.' }, 400);
   }
 
   try {

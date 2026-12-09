@@ -48,7 +48,7 @@ describe('Role permission validation', () => {
 
   it('rejects excessive permission counts', () => {
     expect(
-      parsePermissionCodes(Array.from({ length: 501 }, (_, index) => `test.\${index}`)),
+      parsePermissionCodes(Array.from({ length: 501 }, (_, index) => `test.${index}`)),
     ).toBeNull();
   });
 

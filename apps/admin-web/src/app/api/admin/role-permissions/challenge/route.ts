@@ -1,20 +1,10 @@
-import {
-  authJson,
-  readAuthBody,
-  validateAuthRequest,
-} from '@/lib/server/auth-request';
+import { authJson, readAuthBody, validateAuthRequest } from '@/lib/server/auth-request';
 
-import {
-  parsePermissionChallenge,
-} from '@/lib/auth/role-permission.validation';
+import { parsePermissionChallenge } from '@/lib/auth/role-permission.validation';
 
-import {
-  authorizePermissionManagement,
-} from '@/lib/server/role-permission-access';
+import { authorizePermissionManagement } from '@/lib/server/role-permission-access';
 
-import {
-  createPermissionChallenge,
-} from '@/lib/server/role-permission-client';
+import { createPermissionChallenge } from '@/lib/server/role-permission-client';
 
 import { stepUpError } from '@/lib/server/step-up-request';
 
@@ -23,15 +13,10 @@ export async function POST(request: Request) {
 
   if (rejected) return rejected;
 
-  const input = parsePermissionChallenge(
-    await readAuthBody(request, 262144).catch(() => null),
-  );
+  const input = parsePermissionChallenge(await readAuthBody(request, 262144).catch(() => null));
 
   if (!input) {
-    return authJson(
-      { message: 'Invalid permission change request.' },
-      400,
-    );
+    return authJson({ message: 'Invalid permission change request.' }, 400);
   }
 
   try {
