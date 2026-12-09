@@ -2,6 +2,7 @@
 @import '@vidyaverse/ui/theme.css';
 @import '../styles/workspace.css';
 @import '../styles/otp.css';
+@import '../styles/permission-editor.css';
 
 @theme inline {
   --font-sans: var(--font-inter), Arial, sans-serif;
