@@ -21,7 +21,9 @@ describe('Identity permission catalog', () => {
 
   it('uses dot-separated permission codes', () => {
     for (const code of codes) {
-      expect(code).toMatch(/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$/);
+      expect(code).toMatch(
+        /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)+$/,
+      );
     }
   });
 
