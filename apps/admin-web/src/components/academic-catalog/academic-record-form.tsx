@@ -68,7 +68,10 @@ function DynamicField({ field, value, options, editing, onChange }: FieldProps) 
             <input
               id={id}
               className="vv-input bg-slate-100 pl-10 text-slate-600"
-              value={options.find((option) => option.value === value)?.label ?? value}
+              value={
+                options.find((option) => option.value === value)?.label ??
+                (value || 'Not specified')
+              }
               readOnly
               aria-describedby={`${id}-help`}
             />
@@ -100,7 +103,13 @@ function DynamicField({ field, value, options, editing, onChange }: FieldProps) 
           required={field.required}
           onChange={(event) => onChange(event.target.value)}
         >
-          <option value="">Select {field.label.toLowerCase()}</option>
+          <option value="">
+            {field.required
+              ? `Select ${field.label.toLowerCase()}`
+              : field.name === 'academicSpecializationId'
+                ? 'No specialization'
+                : 'Not specified'}
+          </option>
 
           {options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -119,7 +128,7 @@ function DynamicField({ field, value, options, editing, onChange }: FieldProps) 
           maxLength={field.maxLength}
           min={field.min}
           max={field.max}
-          step={field.kind === 'number' ? 1 : undefined}
+          step={field.kind === 'number' ? 10 ** -(field.decimalPlaces ?? 0) : undefined}
           onChange={(event) =>
             onChange(field.name === 'code' ? event.target.value.toUpperCase() : event.target.value)
           }

@@ -97,16 +97,23 @@ export function parseCatalogRecord(
 
     if (field.kind === 'number') {
       const number = Number(value);
+      const places = field.decimalPlaces ?? 0;
+
+      const pattern = places === 0 ? /^[0-9]+$/ : new RegExp(`^[0-9]+(?:\\.[0-9]{1,${places}})?$`);
 
       if (
-        !/^[0-9]+$/.test(value) ||
-        !Number.isSafeInteger(number) ||
+        !pattern.test(value) ||
+        !Number.isFinite(number) ||
+        (places === 0 && !Number.isSafeInteger(number)) ||
         (field.min !== undefined && number < field.min) ||
         (field.max !== undefined && number > field.max)
       ) {
         return {
           success: false,
-          error: `${field.label} must be a valid integer.`,
+          error:
+            places === 0
+              ? `${field.label} must be a valid integer.`
+              : `${field.label} must be a valid number with up to ${places} decimal places.`,
         };
       }
 

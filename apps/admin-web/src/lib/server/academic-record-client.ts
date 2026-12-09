@@ -47,7 +47,9 @@ function isCount(value: unknown): value is number {
 function endpoint(resource: ManagedResource): string {
   const config = getResourceConfig(resource);
 
-  return `/api/v1/academic-catalog/${config.resource}`;
+  const suffix = resource === 'program-courses' ? '/manage' : '';
+
+  return `/api/v1/academic-catalog/${config.resource}${suffix}`;
 }
 
 export function parseAcademicRecord(resource: ManagedResource, value: unknown): AcademicRecord {
@@ -76,7 +78,14 @@ export function parseAcademicRecord(resource: ManagedResource, value: unknown): 
 
     if (field.kind === 'number') {
       if (
-        !isCount(item) ||
+        typeof item !== 'number' ||
+        !Number.isFinite(item) ||
+        item < 0 ||
+        (field.decimalPlaces === undefined
+          ? !Number.isSafeInteger(item)
+          : Math.abs(
+              item * 10 ** field.decimalPlaces - Math.round(item * 10 ** field.decimalPlaces),
+            ) > 1e-8) ||
         (field.min !== undefined && item < field.min) ||
         (field.max !== undefined && item > field.max)
       ) {
@@ -122,6 +131,10 @@ export function parseAcademicRecord(resource: ManagedResource, value: unknown): 
 
   for (const field of config.fields) {
     if (field.kind !== 'relation') continue;
+
+    if (!field.required && values[field.name] === null) {
+      continue;
+    }
 
     const relationKey = field.name.replace(/Id$/, '');
     const relation = value[relationKey];
@@ -288,6 +301,11 @@ export async function loadRelationOptions(
 
     if (initial && field.immutable) {
       const id = initial.values[field.name];
+
+      if (id === null && !field.required) {
+        result[field.name] = [];
+        continue;
+      }
 
       if (typeof id !== 'string') {
         throw new ServiceError(503);

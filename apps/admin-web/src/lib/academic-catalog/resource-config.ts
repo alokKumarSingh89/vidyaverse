@@ -15,6 +15,7 @@ export interface CatalogField {
   readonly maxLength?: number;
   readonly min?: number;
   readonly max?: number;
+  readonly decimalPlaces?: number;
   readonly immutable?: boolean;
   readonly options?: readonly FieldOption[];
   readonly relation?: CatalogResource;
@@ -264,6 +265,88 @@ export const RESOURCE_CONFIGS = {
       SORT_ORDER_FIELD,
     ],
     dependencies: [{ field: 'programCourseCount', label: 'Program courses' }],
+  },
+
+  'academic-specializations': {
+    resource: 'academic-specializations',
+    singular: 'Academic specialization',
+    plural: 'Academic specializations',
+    description: 'Manage streams and specializations within academic programs.',
+    fields: [
+      parentField('academicProgramId', 'Academic program', 'academic-programs'),
+      ...COMMON_FIELDS,
+    ],
+    dependencies: [{ field: 'programCourseCount', label: 'Program courses' }],
+  },
+  subjects: {
+    resource: 'subjects',
+    singular: 'Subject',
+    plural: 'Subjects',
+    description: 'Manage reusable academic subject definitions.',
+    fields: [
+      parentField('academicAuthorityId', 'Academic authority', 'academic-authorities'),
+      ...COMMON_FIELDS,
+    ],
+    dependencies: [
+      { field: 'programCourseCount', label: 'Program courses' },
+      { field: 'translationCount', label: 'Translations' },
+    ],
+  },
+  'program-courses': {
+    resource: 'program-courses',
+    singular: 'Program course',
+    plural: 'Program courses',
+    description: 'Assign subjects to academic terms and specializations.',
+    fields: [
+      parentField('academicTermId', 'Academic term', 'academic-terms'),
+      parentField('subjectId', 'Subject', 'subjects'),
+      {
+        ...parentField('academicSpecializationId', 'Specialization', 'academic-specializations'),
+        required: false,
+      },
+      ...COMMON_FIELDS.filter((field) => field.name === 'code' || field.name === 'status'),
+      {
+        name: 'requirementType',
+        label: 'Requirement type',
+        kind: 'select',
+        required: true,
+        options: enumOptions([
+          'CORE',
+          'ELECTIVE',
+          'OPTIONAL',
+          'LABORATORY',
+          'PROJECT',
+          'INTERNSHIP',
+          'THESIS',
+          'DISSERTATION',
+        ]),
+        defaultValue: 'CORE',
+      },
+      {
+        name: 'credits',
+        label: 'Credits',
+        kind: 'number',
+        min: 0,
+        max: 9999.99,
+        decimalPlaces: 2,
+      },
+      {
+        name: 'theoryHours',
+        label: 'Theory hours',
+        kind: 'number',
+        min: 0,
+        max: 10000,
+      },
+      {
+        name: 'practicalHours',
+        label: 'Practical hours',
+        kind: 'number',
+        min: 0,
+        max: 10000,
+      },
+      SORT_ORDER_FIELD,
+    ],
+    dependencies: [{ field: 'curriculumCount', label: 'Curricula' }],
   },
 } as const satisfies Partial<Record<CatalogResource, ResourceConfig>>;
 
