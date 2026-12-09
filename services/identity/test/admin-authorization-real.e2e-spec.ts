@@ -180,7 +180,17 @@ describe('Real administrative authorization E2E', () => {
       return;
     }
 
+    assertTestEnvironment();
+
     await prisma.$transaction([
+      prisma.outboxEvent.deleteMany({
+        where: {
+          aggregateId: {
+            in: ids,
+          },
+        },
+      }),
+
       prisma.stepUpChallenge.deleteMany({
         where: {
           OR: [{ actorUserId: { in: ids } }, { targetUserId: { in: ids } }],
