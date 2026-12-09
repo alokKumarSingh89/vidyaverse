@@ -1,0 +1,101 @@
+@layer components {
+  .vv-panel {
+    min-width: 0;
+    border: 1px solid var(--vv-border);
+    border-radius: var(--vv-radius-lg);
+    background: var(--vv-surface);
+    box-shadow: var(--vv-shadow-card);
+  }
+
+  .vv-card {
+    min-width: 0;
+    padding: var(--vv-space-4);
+    border: 1px solid var(--vv-border);
+    border-radius: var(--vv-radius-lg);
+    background: var(--vv-surface);
+    box-shadow: var(--vv-shadow-card);
+  }
+
+  .vv-card-muted {
+    padding: var(--vv-space-4);
+    border-radius: var(--vv-radius-lg);
+    background: var(--vv-surface-muted);
+  }
+
+  .vv-divider {
+    width: 100%;
+    border: 0;
+    border-top: 1px solid var(--vv-border);
+  }
+
+  .vv-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--vv-space-3);
+    padding: var(--vv-space-3) var(--vv-space-4);
+    border-radius: var(--vv-radius-md);
+    font-size: var(--vv-font-sm);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  .vv-alert svg {
+    flex-shrink: 0;
+  }
+
+  .vv-alert-success {
+    background: var(--vv-success-soft);
+    color: var(--vv-success);
+  }
+
+  .vv-alert-warning {
+    background: var(--vv-warning-soft);
+    color: var(--vv-warning);
+  }
+
+  .vv-alert-danger {
+    background: var(--vv-danger-soft);
+    color: var(--vv-danger);
+  }
+
+  .vv-alert-info {
+    background: var(--vv-primary-soft);
+    color: var(--vv-primary);
+  }
+
+  .vv-dialog {
+    position: fixed;
+    inset: 0;
+    width: calc(100% - 32px);
+    max-width: var(--vv-dialog-width);
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    overflow-y: auto;
+    padding: var(--vv-space-6);
+    border: 1px solid var(--vv-border);
+    border-radius: var(--vv-radius-xl);
+    background: var(--vv-surface);
+    color: var(--vv-text);
+    box-shadow: var(--vv-shadow-dialog);
+    overscroll-behavior: contain;
+  }
+
+  .vv-dialog::backdrop {
+    background: rgb(23 32 51 / 48%);
+    backdrop-filter: blur(3px);
+  }
+
+  .vv-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--vv-space-2);
+    margin-top: var(--vv-space-6);
+  }
+
+  @media (min-width: 768px) {
+    .vv-card {
+      padding: var(--vv-space-6);
+    }
+  }
+}
