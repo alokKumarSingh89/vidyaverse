@@ -6,36 +6,44 @@ import { ArrowLeft, ChevronLeft, ChevronRight, BookOpen } from 'lucide-react';
 
 import type { CurriculumPage } from '@/lib/auth/curriculum.types';
 
+import { AdminPageHeader } from './admin-page-header';
+import type { AdminBreadcrumb } from './admin-breadcrumbs';
+
 export function ExplorerPanel({
   title,
   description,
   back,
+  backLabel = 'Back to curriculum',
+  breadcrumbs,
+  actions,
   children,
 }: {
-  title: string;
-  description?: string;
-  back: string;
-  children: ReactNode;
+  readonly title: string;
+  readonly description?: string;
+  readonly back: string;
+  readonly backLabel?: string;
+  readonly breadcrumbs?: readonly AdminBreadcrumb[];
+  readonly actions?: ReactNode;
+  readonly children: ReactNode;
 }) {
   return (
-    <div className="space-y-6">
-      <Link
-        href={back}
-        className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
-      >
-        <ArrowLeft size={16} />
-        Back to curriculum
-      </Link>
+    <div className="vv-page min-w-0">
+      <AdminPageHeader
+        title={title}
+        description={description}
+        breadcrumbs={breadcrumbs}
+        actions={
+          <>
+            <Link href={back} className="vv-button-secondary">
+              <ArrowLeft size={16} aria-hidden="true" />
+              {backLabel}
+            </Link>
+            {actions}
+          </>
+        }
+      />
 
-      <header>
-        <h1 className="text-3xl font-bold text-heading">{title}</h1>
-
-        {description && <p className="mt-2 text-sm text-muted">{description}</p>}
-      </header>
-
-      <section className="space-y-5 rounded-2xl border border-line bg-surface p-6">
-        {children}
-      </section>
+      <div className="min-w-0 space-y-5">{children}</div>
     </div>
   );
 }
@@ -45,9 +53,9 @@ export function ExplorerPagination({
   href,
   unitId,
 }: {
-  pagination: CurriculumPage['pagination'];
-  href: string;
-  unitId?: string;
+  readonly pagination: CurriculumPage['pagination'];
+  readonly href: string;
+  readonly unitId?: string;
 }) {
   function pageLink(page: number) {
     const query = new URLSearchParams({
@@ -64,7 +72,7 @@ export function ExplorerPagination({
   return (
     <nav
       aria-label="Pagination"
-      className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-5"
+      className="vv-panel flex flex-wrap items-center justify-between gap-3 p-4"
     >
       <p className="text-sm text-muted">
         Page {pagination.page} of {Math.max(1, pagination.totalPages)}
@@ -72,24 +80,18 @@ export function ExplorerPagination({
         {pagination.total} records
       </p>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         {pagination.hasPrevious && pagination.page > 1 && (
-          <Link
-            href={pageLink(pagination.page - 1)}
-            className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-sm font-medium text-heading"
-          >
-            <ChevronLeft size={16} />
+          <Link href={pageLink(pagination.page - 1)} className="vv-button-secondary">
+            <ChevronLeft size={16} aria-hidden="true" />
             Previous
           </Link>
         )}
 
         {pagination.hasNext && pagination.page < 1000 && (
-          <Link
-            href={pageLink(pagination.page + 1)}
-            className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-sm font-medium text-heading"
-          >
+          <Link href={pageLink(pagination.page + 1)} className="vv-button-secondary">
             Next
-            <ChevronRight size={16} />
+            <ChevronRight size={16} aria-hidden="true" />
           </Link>
         )}
       </div>
@@ -97,28 +99,46 @@ export function ExplorerPagination({
   );
 }
 
-export function ExplorerRows({ children, empty }: { children: ReactNode; empty: boolean }) {
+export function ExplorerRows({
+  children,
+  empty,
+  emptyTitle = 'No records found.',
+  emptyDescription = 'There are no records matching this request.',
+}: {
+  readonly children: ReactNode;
+  readonly empty: boolean;
+  readonly emptyTitle?: string;
+  readonly emptyDescription?: string;
+}) {
   if (empty) {
     return (
-      <div className="py-12 text-center">
-        <BookOpen size={36} className="mx-auto text-muted" />
+      <div className="vv-panel px-4 py-10 text-center">
+        <span className="mx-auto flex size-12 items-center justify-center rounded-xl bg-primary-soft text-primary">
+          <BookOpen size={22} aria-hidden="true" />
+        </span>
 
-        <h2 className="mt-4 font-semibold text-heading">No records found.</h2>
+        <h2 className="mt-4 text-base font-semibold text-heading">{emptyTitle}</h2>
 
-        <p className="mt-2 text-sm text-muted">There are no records matching this request.</p>
+        <p className="mx-auto mt-2 max-w-md text-sm text-muted">{emptyDescription}</p>
       </div>
     );
   }
 
-  return <ul className="divide-y divide-line">{children}</ul>;
+  return <ul className="vv-panel min-w-0 divide-y divide-line">{children}</ul>;
 }
 
-export function ExplorerStat({ label, value }: { label: string; value: string | number }) {
+export function ExplorerStat({
+  label,
+  value,
+}: {
+  readonly label: string;
+  readonly value: ReactNode;
+}) {
   return (
-    <div className="rounded-xl border border-line bg-canvas p-4">
+    <div className="vv-panel min-w-0 p-4">
       <p className="text-sm text-muted">{label}</p>
 
-      <p className="mt-2 text-2xl font-semibold text-heading">{value}</p>
+      <div className="mt-2 wrap-anywhere text-xl font-semibold text-heading">{value}</div>
     </div>
   );
 }
