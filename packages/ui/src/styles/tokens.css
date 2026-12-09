@@ -1,34 +1,121 @@
 :root {
+  color-scheme: light;
+
   /* Brand */
-  --vv-primary: #4f46e5;
-  --vv-primary-hover: #4338ca;
+  --vv-primary: #4338ca;
+  --vv-primary-hover: #3730a3;
   --vv-primary-soft: #eef2ff;
 
-  /* Neutral surfaces */
+  --vv-secondary: #0f766e;
+  --vv-secondary-hover: #115e59;
+  --vv-secondary-soft: #f0fdfa;
+
+  --vv-accent: #f59e0b;
+  --vv-accent-soft: #fffbeb;
+
+  /* Surfaces */
   --vv-canvas: #f8fafc;
   --vv-surface: #ffffff;
   --vv-surface-muted: #f1f5f9;
 
   /* Typography */
-  --vv-heading: #0f172a;
+  --vv-heading: #172033;
   --vv-text: #334155;
   --vv-muted: #64748b;
 
   /* Borders */
   --vv-border: #e2e8f0;
   --vv-border-strong: #cbd5e1;
+  --vv-control-border: #64748b;
 
-  /* Semantic */
+  /* Semantic colors */
   --vv-success: #0f766e;
   --vv-success-soft: #f0fdfa;
 
   --vv-warning: #b45309;
   --vv-warning-soft: #fffbeb;
 
-  --vv-danger: #dc2626;
+  --vv-danger: #b91c1c;
   --vv-danger-soft: #fef2f2;
+
+  /* Spacing */
+  --vv-space-1: 4px;
+  --vv-space-2: 8px;
+  --vv-space-3: 12px;
+  --vv-space-4: 16px;
+  --vv-space-5: 20px;
+  --vv-space-6: 24px;
+  --vv-space-8: 32px;
+  --vv-space-10: 40px;
+  --vv-space-12: 48px;
+  --vv-space-16: 64px;
+
+  /* Radius */
+  --vv-radius-sm: 6px;
+  --vv-radius-md: 8px;
+  --vv-radius-lg: 12px;
+  --vv-radius-xl: 16px;
+  --vv-radius-full: 9999px;
+
+  /* Layout */
+  --vv-content-width: 1200px;
+  --vv-reading-width: 720px;
+  --vv-form-width: 480px;
+  --vv-wide-form-width: 640px;
+  --vv-dialog-width: 440px;
+  --vv-sidebar-width: 224px;
+  --vv-sidebar-collapsed-width: 72px;
+  --vv-header-height: 64px;
+  --vv-search-width: 320px;
+  --vv-page-gutter: 16px;
+
+  /* Controls */
+  --vv-control-height: 40px;
+  --vv-touch-height: 44px;
+
+  /* Typography scale */
+  --vv-font-xs: 0.75rem;
+  --vv-font-sm: 0.875rem;
+  --vv-font-base: 1rem;
+  --vv-font-lg: 1.125rem;
+  --vv-font-xl: 1.25rem;
+  --vv-font-2xl: 1.5rem;
+  --vv-font-3xl: 1.875rem;
 
   /* Elevation */
   --vv-shadow-card: 0 2px 8px rgb(15 23 42 / 4%);
   --vv-shadow-panel: 0 12px 32px rgb(15 23 42 / 8%);
+  --vv-shadow-dialog: 0 24px 64px rgb(15 23 42 / 16%);
+
+  /* Motion */
+  --vv-duration-fast: 160ms;
+  --vv-duration-normal: 200ms;
+  --vv-duration-slow: 220ms;
+  --vv-ease-standard: cubic-bezier(0.2, 0.65, 0.3, 1);
+
+  /* Layering */
+  --vv-z-sticky: 20;
+  --vv-z-header: 30;
+  --vv-z-dropdown: 40;
+  --vv-z-overlay: 50;
+  --vv-z-dialog: 60;
+  --vv-z-toast: 70;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --vv-page-gutter: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --vv-page-gutter: 32px;
+  }
+}
+
+@media (pointer: coarse) {
+  :root {
+    --vv-control-height: var(--vv-touch-height);
+  }
 }
