@@ -78,6 +78,39 @@ const COMMON_FIELDS: readonly CatalogField[] = [
   },
 ];
 
+function enumOptions(values: readonly string[]): readonly FieldOption[] {
+  return values.map((value) => ({
+    value,
+    label: value
+      .toLowerCase()
+      .replaceAll('_', ' ')
+      .replace(/^./, (letter) => letter.toUpperCase()),
+  }));
+}
+
+function parentField(name: string, label: string, relation: CatalogResource): CatalogField {
+  return {
+    name,
+    label,
+    relation,
+    kind: 'relation',
+    required: true,
+    immutable: true,
+  };
+}
+
+const NAMED_FIELDS = COMMON_FIELDS.filter((field) => field.name !== 'description');
+
+const SORT_ORDER_FIELD: CatalogField = {
+  name: 'sortOrder',
+  label: 'Sort order',
+  kind: 'number',
+  required: true,
+  min: 0,
+  max: 10000,
+  defaultValue: '0',
+};
+
 export const RESOURCE_CONFIGS = {
   'education-stages': {
     resource: 'education-stages',
@@ -138,6 +171,99 @@ export const RESOURCE_CONFIGS = {
       { field: 'programCount', label: 'Academic programs' },
       { field: 'subjectCount', label: 'Subjects' },
     ],
+  },
+
+  'academic-programs': {
+    resource: 'academic-programs',
+    singular: 'Academic program',
+    plural: 'Academic programs',
+    description: 'Manage school programs, degrees and qualifications.',
+    fields: [
+      parentField('academicAuthorityId', 'Academic authority', 'academic-authorities'),
+      parentField('educationStageId', 'Education stage', 'education-stages'),
+      ...COMMON_FIELDS,
+      {
+        name: 'type',
+        label: 'Program type',
+        kind: 'select',
+        required: true,
+        options: enumOptions([
+          'EARLY_CHILDHOOD',
+          'SCHOOL',
+          'CERTIFICATE',
+          'DIPLOMA',
+          'BACHELOR',
+          'INTEGRATED_DEGREE',
+          'POSTGRADUATE_DIPLOMA',
+          'MASTER',
+          'PROFESSIONAL',
+        ]),
+        defaultValue: 'SCHOOL',
+      },
+      {
+        name: 'deliveryMode',
+        label: 'Delivery mode',
+        kind: 'select',
+        required: true,
+        options: enumOptions(['FULL_TIME', 'PART_TIME', 'DISTANCE', 'ONLINE', 'HYBRID']),
+        defaultValue: 'FULL_TIME',
+      },
+      {
+        name: 'durationMonths',
+        label: 'Duration (months)',
+        kind: 'number',
+        min: 1,
+        max: 240,
+      },
+    ],
+    dependencies: [
+      { field: 'levelCount', label: 'Levels' },
+      { field: 'specializationCount', label: 'Specializations' },
+      { field: 'translationCount', label: 'Translations' },
+    ],
+  },
+  'academic-levels': {
+    resource: 'academic-levels',
+    singular: 'Academic level',
+    plural: 'Academic levels',
+    description: 'Manage classes, academic years and qualification levels.',
+    fields: [
+      parentField('academicProgramId', 'Academic program', 'academic-programs'),
+      ...NAMED_FIELDS,
+      {
+        name: 'type',
+        label: 'Level type',
+        kind: 'select',
+        required: true,
+        options: enumOptions(['KINDERGARTEN', 'GRADE', 'YEAR', 'LEVEL', 'FOUNDATION']),
+        defaultValue: 'GRADE',
+      },
+      SORT_ORDER_FIELD,
+    ],
+    dependencies: [
+      { field: 'termCount', label: 'Terms' },
+      { field: 'translationCount', label: 'Translations' },
+    ],
+  },
+  'academic-terms': {
+    resource: 'academic-terms',
+    singular: 'Academic term',
+    plural: 'Academic terms',
+    description: 'Manage annual terms, semesters and academic periods.',
+    fields: [
+      parentField('academicLevelId', 'Academic level', 'academic-levels'),
+      ...NAMED_FIELDS,
+      {
+        name: 'type',
+        label: 'Term type',
+        kind: 'select',
+        required: true,
+        options: enumOptions(['ANNUAL', 'SEMESTER', 'TRIMESTER', 'QUARTER', 'MODULE', 'FLEXIBLE']),
+        defaultValue: 'ANNUAL',
+      },
+      SORT_ORDER_FIELD,
+    ],
+    dependencies: [{ field: 'programCourseCount', label: 'Program courses' }],
   },
 } as const satisfies Partial<Record<CatalogResource, ResourceConfig>>;
 
