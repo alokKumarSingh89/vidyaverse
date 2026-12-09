@@ -252,8 +252,12 @@ describe('UserAdministrationRepository', () => {
                           permission: {
                             code: {
                               notIn: [
+                                'guardian.children.create',
+                                'guardian.children.delete',
                                 'guardian.children.manage',
                                 'guardian.children.read',
+                                'guardian.children.restore',
+                                'guardian.children.update',
                                 'learning.access',
                                 'profile.read.self',
                                 'profile.update.self',
