@@ -1,3 +1,5 @@
+import 'reflect-metadata';
+
 import { describe, expect, it } from 'vitest';
 
 import { ProgramCourseQueryDto } from '../dto/program-course-query.dto.js';

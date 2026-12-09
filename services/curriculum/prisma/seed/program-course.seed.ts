@@ -10,15 +10,6 @@ export async function seedProgramCourses(prisma: PrismaClient): Promise<void> {
       },
     });
 
-    const subjectAuthority = await tx.academicAuthority.findUniqueOrThrow({
-      where: {
-        educationSystemId_code: {
-          educationSystemId: system.id,
-          code: 'VIDYAVERSE',
-        },
-      },
-    });
-
     for (const definition of PROGRAM_COURSE_CATALOG) {
       const authority = await tx.academicAuthority.findUniqueOrThrow({
         where: {
@@ -59,11 +50,31 @@ export async function seedProgramCourses(prisma: PrismaClient): Promise<void> {
       const subject = await tx.subject.findUniqueOrThrow({
         where: {
           academicAuthorityId_code: {
-            academicAuthorityId: subjectAuthority.id,
+            academicAuthorityId: authority.id,
             code: definition.subjectCode,
           },
         },
       });
+
+      const existing = await tx.programCourse.findUnique({
+        where: {
+          academicTermId_code: {
+            academicTermId: term.id,
+            code: definition.subjectCode,
+          },
+        },
+        select: {
+          id: true,
+          subjectId: true,
+        },
+      });
+
+      if (existing && existing.subjectId !== subject.id) {
+        throw new Error(
+          `Seeded course ${existing.id} has an unexpected subject. ` +
+            'Academic relationship repair is required.',
+        );
+      }
 
       await tx.programCourse.upsert({
         where: {

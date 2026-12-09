@@ -1,3 +1,5 @@
+import { repairSeededCourseRelationships } from './helpers/repair-seeded-course-relationships.js';
+
 import { randomUUID } from 'node:crypto';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -28,6 +30,7 @@ describe('Academic program PostgreSQL integration', () => {
     await seedAcademicCatalog(prisma);
     await seedAcademicPrograms(prisma);
     await seedSubjects(prisma);
+    await repairSeededCourseRelationships(prisma);
     await seedProgramCourses(prisma);
   }
 

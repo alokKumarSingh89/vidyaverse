@@ -4,9 +4,11 @@ import Link from 'next/link';
 
 import { usePathname } from 'next/navigation';
 
-import { BookOpen, KeyRound, LayoutDashboard, ShieldCheck, Users } from 'lucide-react';
+import { BookOpen, KeyRound, LayoutDashboard, Library, ShieldCheck, Users } from 'lucide-react';
 
 import { ADMIN_PERMISSION, hasPermission } from '@/lib/auth/permissions';
+
+import { canAccessAcademicCatalog } from '@/lib/auth/academic-catalog';
 
 const groups = [
   {
@@ -23,6 +25,12 @@ const groups = [
         label: 'Curriculum',
         icon: BookOpen,
         permission: ADMIN_PERMISSION.CURRICULUM_READ,
+      },
+      {
+        href: '/academic-catalog',
+        label: 'Academic catalog',
+        icon: Library,
+        permission: '',
       },
     ],
   },
@@ -70,7 +78,11 @@ export function AdminNavigation({
       className={['space-y-5', collapsed ? 'admin-navigation-collapsed' : ''].join(' ')}
     >
       {groups.map((group) => {
-        const items = group.items.filter((item) => hasPermission(permissions, item.permission));
+        const items = group.items.filter((item) =>
+          item.href === '/academic-catalog'
+            ? canAccessAcademicCatalog(permissions)
+            : hasPermission(permissions, item.permission),
+        );
 
         if (items.length === 0) {
           return null;

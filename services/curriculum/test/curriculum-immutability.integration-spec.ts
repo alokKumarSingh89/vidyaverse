@@ -1,3 +1,5 @@
+import { repairSeededCourseRelationships } from './helpers/repair-seeded-course-relationships.js';
+
 import { seedAcademicCatalog } from '../prisma/seed/academic-catalog.seed.js';
 import { seedAcademicPrograms } from '../prisma/seed/academic-program.seed.js';
 import { seedSubjects } from '../prisma/seed/subject.seed.js';
@@ -31,6 +33,7 @@ describe('Curriculum database immutability', () => {
     await seedAcademicCatalog(prisma);
     await seedAcademicPrograms(prisma);
     await seedSubjects(prisma);
+    await repairSeededCourseRelationships(prisma);
     await seedProgramCourses(prisma);
     await seedCurriculum(prisma);
 
