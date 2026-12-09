@@ -1298,6 +1298,167 @@ describe('Real administrative account lifecycle E2E', () => {
     });
   });
 
+  describe('Independent administrative activity permissions', () => {
+    async function withoutAdminPermission(
+      code: string,
+      callback: () => Promise<void>,
+    ): Promise<void> {
+      assertEnvironment();
+
+      const role = await prisma.role.findUniqueOrThrow({
+        where: { code: RoleCode.ADMIN },
+        select: { id: true },
+      });
+
+      const permission = await prisma.permission.findUniqueOrThrow({
+        where: { code },
+        select: { id: true },
+      });
+
+      const mapping = {
+        roleId: role.id,
+        permissionId: permission.id,
+      };
+
+      const removed = await prisma.rolePermission.deleteMany({
+        where: mapping,
+      });
+
+      try {
+        expect(removed.count).toBe(1);
+
+        await callback();
+      } finally {
+        if (removed.count === 1) {
+          await prisma.rolePermission.createMany({
+            data: [mapping],
+            skipDuplicates: true,
+          });
+        }
+      }
+    }
+
+    it('returns account details without exposing restricted activity', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const student = await createUser(RoleCode.STUDENT);
+
+      await withoutAdminPermission(
+        IDENTITY_PERMISSION.SESSION_READ,
+        async () => {
+          const response = await request(app.getHttpServer())
+            .get(`${baseUrl}/${student.userId}`)
+            .set('Authorization', authorization(admin))
+            .expect(200);
+
+          expect(response.body).toMatchObject({
+            id: student.userId,
+            sessions: null,
+            devices: null,
+          });
+
+          expect(response.body).not.toHaveProperty('credential');
+          expect(response.body).not.toHaveProperty('passwordHash');
+        },
+      );
+    });
+
+    it('returns activity summaries when both permissions exist', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const student = await createUser(RoleCode.STUDENT);
+
+      const response = await request(app.getHttpServer())
+        .get(`${baseUrl}/${student.userId}`)
+        .set('Authorization', authorization(admin))
+        .expect(200);
+
+      expect(response.body.sessions).not.toBeNull();
+      expect(response.body.devices).not.toBeNull();
+
+      expect(response.body.sessions).toMatchObject({
+        active: 1,
+      });
+    });
+
+    it('does not allow session reading through session revoke permission', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const student = await createUser(RoleCode.STUDENT);
+
+      await withoutAdminPermission(
+        IDENTITY_PERMISSION.SESSION_READ,
+        async () => {
+          await request(app.getHttpServer())
+            .get(`${baseUrl}/${student.userId}/sessions`)
+            .set('Authorization', authorization(admin))
+            .expect(403);
+        },
+      );
+    });
+
+    it('does not allow session permission to replace user read permission', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const student = await createUser(RoleCode.STUDENT);
+
+      await withoutAdminPermission(IDENTITY_PERMISSION.USER_READ, async () => {
+        await request(app.getHttpServer())
+          .get(`${baseUrl}/${student.userId}`)
+          .set('Authorization', authorization(admin))
+          .expect(403);
+      });
+    });
+
+    it('observes permission removal using the same access token', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const student = await createUser(RoleCode.STUDENT);
+
+      const endpoint = `${baseUrl}/${student.userId}`;
+
+      const before = await request(app.getHttpServer())
+        .get(endpoint)
+        .set('Authorization', authorization(admin))
+        .expect(200);
+
+      expect(before.body.sessions).not.toBeNull();
+
+      await withoutAdminPermission(
+        IDENTITY_PERMISSION.SESSION_READ,
+        async () => {
+          const restricted = await request(app.getHttpServer())
+            .get(endpoint)
+            .set('Authorization', authorization(admin))
+            .expect(200);
+
+          expect(restricted.body.sessions).toBeNull();
+          expect(restricted.body.devices).toBeNull();
+        },
+      );
+
+      const restored = await request(app.getHttpServer())
+        .get(endpoint)
+        .set('Authorization', authorization(admin))
+        .expect(200);
+
+      expect(restored.body.sessions).not.toBeNull();
+    });
+
+    it('allows an administrator to view an ordinary parent', async () => {
+      const admin = await createUser(RoleCode.ADMIN);
+
+      const parent = await createUser(RoleCode.PARENT);
+
+      const response = await request(app.getHttpServer())
+        .get(`${baseUrl}/${parent.userId}`)
+        .set('Authorization', authorization(admin))
+        .expect(200);
+
+      expect(response.body.id).toBe(parent.userId);
+    });
+  });
+
   describe('Administrative user details', () => {
     it('returns suspended account details', async () => {
       const admin = await createUser(RoleCode.ADMIN);

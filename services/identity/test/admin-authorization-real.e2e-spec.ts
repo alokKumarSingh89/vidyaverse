@@ -254,6 +254,93 @@ describe('Real administrative authorization E2E', () => {
     }
   });
 
+  describe('Authorization seed safety', () => {
+    it('preserves delegated permissions and explicit removals during reseeding', async () => {
+      assertTestEnvironment();
+
+      const role = await prisma.role.findUniqueOrThrow({
+        where: { code: RoleCode.ADMIN },
+        select: { id: true },
+      });
+
+      const delegated = await prisma.permission.findUniqueOrThrow({
+        where: {
+          code: IDENTITY_PERMISSION.CURRICULUM_PUBLISH,
+        },
+        select: { id: true },
+      });
+
+      const defaultPermission = await prisma.permission.findUniqueOrThrow({
+        where: {
+          code: IDENTITY_PERMISSION.CURRICULUM_READ,
+        },
+        select: { id: true },
+      });
+
+      const delegatedMapping = {
+        roleId: role.id,
+        permissionId: delegated.id,
+      };
+
+      const defaultMapping = {
+        roleId: role.id,
+        permissionId: defaultPermission.id,
+      };
+
+      const added = await prisma.rolePermission.createMany({
+        data: [delegatedMapping],
+        skipDuplicates: true,
+      });
+
+      let removedCount = 0;
+
+      try {
+        const removed = await prisma.rolePermission.deleteMany({
+          where: defaultMapping,
+        });
+
+        removedCount = removed.count;
+
+        const before = await prisma.rolePermission.findMany({
+          where: { roleId: role.id },
+          select: { permissionId: true },
+          orderBy: { permissionId: 'asc' },
+        });
+
+        await seedAuthorization(prisma);
+
+        const after = await prisma.rolePermission.findMany({
+          where: { roleId: role.id },
+          select: { permissionId: true },
+          orderBy: { permissionId: 'asc' },
+        });
+
+        expect(after).toEqual(before);
+
+        expect(after).toContainEqual({
+          permissionId: delegated.id,
+        });
+
+        expect(after).not.toContainEqual({
+          permissionId: defaultPermission.id,
+        });
+      } finally {
+        if (added.count === 1) {
+          await prisma.rolePermission.deleteMany({
+            where: delegatedMapping,
+          });
+        }
+
+        if (removedCount === 1) {
+          await prisma.rolePermission.createMany({
+            data: [defaultMapping],
+            skipDuplicates: true,
+          });
+        }
+      }
+    });
+  });
+
   describe('Authentication', () => {
     it('rejects missing JWT', async () => {
       await request(app.getHttpServer())
