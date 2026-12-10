@@ -134,15 +134,6 @@ export function LearningMethodology({ locale }: Readonly<{ locale: Locale }>) {
 
               <h3>{localize(experience.title, locale)}</h3>
             </div>
-
-            <button
-              type="button"
-              className="vv-exploration-reset"
-              onClick={() => updateState(defaultState)}
-            >
-              <RotateCcw size={15} aria-hidden="true" />
-              {hi ? 'रीसेट करें' : 'Reset model'}
-            </button>
           </div>
 
           <div className="vv-exploration-stage">
@@ -150,65 +141,76 @@ export function LearningMethodology({ locale }: Readonly<{ locale: Locale }>) {
               mode={mode}
               locale={locale}
               fallback={
-                <ExplorationCanvas
-                  mode={mode}
-                  angle={state.angle}
-                  zoom={state.zoom}
-                  labels={state.labels}
-                  locale={locale}
-                />
+                <div className="vv-svg-fallback">
+                  <ExplorationCanvas
+                    mode={mode}
+                    angle={state.angle}
+                    zoom={state.zoom}
+                    labels={state.labels}
+                    locale={locale}
+                  />
+                  <div className="vv-svg-fallback-reset">
+                    <button
+                      type="button"
+                      className="vv-exploration-reset"
+                      onClick={() => updateState(defaultState)}
+                    >
+                      <RotateCcw size={15} aria-hidden="true" />
+                      {hi ? 'रीसेट करें' : 'Reset model'}
+                    </button>
+                  </div>
+                  <div className="vv-exploration-controls">
+                    <label>
+                      <span>
+                        {hi ? 'घूर्णन' : 'Model rotation'}
+                        <strong>{state.angle}°</strong>
+                      </span>
+
+                      <input
+                        type="range"
+                        min={0}
+                        max={360}
+                        step={1}
+                        value={state.angle}
+                        aria-label={hi ? 'घूर्णन' : 'Model rotation'}
+                        onChange={(event) => updateState({ angle: Number(event.target.value) })}
+                      />
+                    </label>
+
+                    <label>
+                      <span>
+                        {hi ? 'ज़ूम' : 'Model zoom'}
+                        <strong>{state.zoom}%</strong>
+                      </span>
+
+                      <input
+                        type="range"
+                        min={60}
+                        max={140}
+                        step={5}
+                        value={state.zoom}
+                        aria-label={hi ? 'ज़ूम' : 'Model zoom'}
+                        onChange={(event) => updateState({ zoom: Number(event.target.value) })}
+                      />
+                    </label>
+                  </div>
+
+                  <div className="vv-exploration-footer">
+                    <label className="vv-exploration-label-toggle">
+                      <input
+                        type="checkbox"
+                        checked={state.labels}
+                        onChange={(event) => updateState({ labels: event.target.checked })}
+                      />
+
+                      {hi ? 'वस्तुओं के नाम' : 'Object labels'}
+                    </label>
+
+                    <span>{hi ? 'सरल शैक्षिक मॉडल' : 'Simplified educational model'}</span>
+                  </div>
+                </div>
               }
             />
-          </div>
-
-          <div className="vv-exploration-controls">
-            <label>
-              <span>
-                {hi ? 'घूर्णन' : 'Model rotation'}
-                <strong>{state.angle}°</strong>
-              </span>
-
-              <input
-                type="range"
-                min={0}
-                max={360}
-                step={1}
-                value={state.angle}
-                aria-label={hi ? 'घूर्णन' : 'Model rotation'}
-                onChange={(event) => updateState({ angle: Number(event.target.value) })}
-              />
-            </label>
-
-            <label>
-              <span>
-                {hi ? 'ज़ूम' : 'Model zoom'}
-                <strong>{state.zoom}%</strong>
-              </span>
-
-              <input
-                type="range"
-                min={60}
-                max={140}
-                step={5}
-                value={state.zoom}
-                aria-label={hi ? 'ज़ूम' : 'Model zoom'}
-                onChange={(event) => updateState({ zoom: Number(event.target.value) })}
-              />
-            </label>
-          </div>
-
-          <div className="vv-exploration-footer">
-            <label className="vv-exploration-label-toggle">
-              <input
-                type="checkbox"
-                checked={state.labels}
-                onChange={(event) => updateState({ labels: event.target.checked })}
-              />
-
-              {hi ? 'वस्तुओं के नाम' : 'Object labels'}
-            </label>
-
-            <span>{hi ? 'सरल शैक्षिक मॉडल' : 'Simplified educational model'}</span>
           </div>
         </div>
       </div>

@@ -2469,3 +2469,33 @@
 }
 
 /* END: WebGL workspace */
+
+/* BEGIN: Exclusive exploration controls */
+
+.vv-public .vv-svg-fallback {
+  width: 100%;
+  min-width: 0;
+}
+
+.vv-public .vv-svg-fallback-reset {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 16px;
+}
+
+.vv-public .vv-webgl-workspace:has(.vv-svg-fallback) > .vv-webgl-controls,
+.vv-public .vv-webgl-workspace:has(.vv-svg-fallback) > .vv-webgl-hint {
+  display: none;
+}
+
+.vv-public .vv-svg-fallback .vv-exploration-controls {
+  position: relative;
+  z-index: 1;
+}
+
+.vv-public .vv-svg-fallback .vv-exploration-footer {
+  position: relative;
+  z-index: 1;
+}
+
+/* END: Exclusive exploration controls */
