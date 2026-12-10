@@ -1,0 +1,72 @@
+:root {
+  --vv-marketing-width: 1280px;
+  --vv-marketing-section-space: clamp(48px, 7vw, 96px);
+  --vv-marketing-gap: clamp(16px, 3vw, 32px);
+  --vv-marketing-radius: 24px;
+  --vv-marketing-card-radius: 20px;
+  --vv-marketing-control-height: 48px;
+  --vv-marketing-hero-size: clamp(2.25rem, 4.8vw, 4rem);
+  --vv-marketing-heading-size: clamp(1.75rem, 3.2vw, 2.75rem);
+  --vv-marketing-shadow: 0 12px 40px rgb(23 32 51 / 6%);
+  --vv-marketing-tint: #f5f7ff;
+}
+
+@layer components {
+  .vv-marketing-container {
+    width: 100%;
+    min-width: 0;
+    max-width: calc(
+      var(--vv-marketing-width) + var(--vv-page-gutter) * 2
+    );
+    margin-inline: auto;
+    padding-inline: var(--vv-page-gutter);
+  }
+
+  .vv-marketing-section {
+    padding-block: var(--vv-marketing-section-space);
+  }
+
+  .vv-display-heading {
+    color: var(--vv-heading);
+    font-size: var(--vv-marketing-hero-size);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.045em;
+    text-wrap: balance;
+  }
+
+  .vv-display-section-heading {
+    color: var(--vv-heading);
+    font-size: var(--vv-marketing-heading-size);
+    font-weight: 650;
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+
+  .vv-marketing-card {
+    min-width: 0;
+    padding: clamp(16px, 3vw, 28px);
+    border: 1px solid var(--vv-border);
+    border-radius: var(--vv-marketing-card-radius);
+    background: var(--vv-surface);
+    box-shadow: var(--vv-marketing-shadow);
+  }
+
+  .vv-marketing-action {
+    min-height: var(--vv-marketing-control-height);
+    padding-inline: 24px;
+    border-radius: var(--vv-radius-lg);
+    font-size: var(--vv-font-base);
+  }
+
+  .vv-marketing-grid {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, 280px), 1fr)
+    );
+    gap: var(--vv-marketing-gap);
+  }
+}
