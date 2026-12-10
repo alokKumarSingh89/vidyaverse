@@ -2324,3 +2324,80 @@
 }
 
 /* END: Learning methodology */
+/* BEGIN: Public motion foundation */
+
+.vv-animated-gradient {
+  color: #4338ca;
+  background: linear-gradient(100deg, #4338ca, #0f766e, #6366f1, #4338ca);
+  background-size: 300% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.vv-motion-hover {
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    border-color 220ms ease;
+}
+
+@media (hover: hover) {
+  .vv-motion-hover:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 30px rgb(23 32 51 / 8%);
+  }
+}
+
+.vv-motion-image {
+  transition: transform 500ms ease;
+}
+
+@media (hover: hover) {
+  .vv-motion-hover:hover .vv-motion-image {
+    transform: scale(1.035);
+  }
+}
+
+.vv-motion-indicator {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #0f766e;
+}
+
+.vv-motion-running .vv-animated-gradient {
+  animation: vv-gradient-shift 6s linear infinite;
+}
+
+.vv-motion-running .vv-motion-indicator {
+  animation: vv-indicator-pulse 2.5s ease-in-out infinite;
+}
+
+@keyframes vv-gradient-shift {
+  to {
+    background-position: 300% 0;
+  }
+}
+
+@keyframes vv-indicator-pulse {
+  50% {
+    box-shadow: 0 0 0 6px rgb(15 118 110 / 12%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vv-public .vv-animated-gradient,
+  .vv-public .vv-motion-indicator {
+    animation: none !important;
+  }
+
+  .vv-public .vv-motion-hover,
+  .vv-public .vv-motion-image {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* END: Public motion foundation */
