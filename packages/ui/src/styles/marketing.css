@@ -69,4 +69,55 @@
     );
     gap: var(--vv-marketing-gap);
   }
+}\n
+@layer components {
+  .vv-carousel-track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(85%, 320px);
+    gap: 16px;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 4px;
+    padding: 4px 4px 16px;
+  }
+
+  .vv-carousel-item {
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+
+  .vv-tab-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-bottom: 1px solid var(--vv-border);
+  }
+
+  .vv-tab {
+    min-height: var(--vv-touch-height);
+    padding: 10px 16px;
+    color: var(--vv-muted);
+    border-bottom: 2px solid transparent;
+    font-weight: 600;
+  }
+
+  .vv-tab[aria-selected='true'] {
+    color: var(--vv-primary);
+    border-bottom-color: var(--vv-primary);
+  }
+
+  @media (min-width: 768px) {
+    .vv-carousel-track {
+      grid-auto-columns: calc((100% - 32px) / 3);
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .vv-carousel-track {
+      grid-auto-columns: calc((100% - 48px) / 4);
+    }
+  }
 }
