@@ -43,7 +43,12 @@ describe('AdminUserDeletionService', () => {
     deletedAt: null,
   };
 
+  const findChildProfile = vi.fn();
+
   const transaction = {
+    childProfile: {
+      findUnique: findChildProfile,
+    },
     $executeRaw: vi.fn(),
     user: {
       findUnique: vi.fn(),
@@ -85,6 +90,9 @@ describe('AdminUserDeletionService', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+
+    findChildProfile.mockResolvedValue(null);
+
 
     prisma.$transaction.mockImplementation(
       async (callback: (tx: typeof transaction) => Promise<unknown>) =>
@@ -342,5 +350,33 @@ describe('AdminUserDeletionService', () => {
     await expect(service.delete(input)).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );
+  });
+
+  describe('Guardian-managed child protection', () => {
+    it('rejects a child target before administrative delete', async () => {
+      findChildProfile.mockResolvedValue({
+        userId: targetUserId,
+      });
+
+      await expect(
+        service.delete(input),
+      ).rejects.toThrow(
+        'Child accounts require a dedicated administration workflow',
+      );
+
+      expect(repository.markDeleted).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when child protection lookup fails', async () => {
+      findChildProfile.mockRejectedValue(
+        new Error('Child profile lookup failed'),
+      );
+
+      await expect(
+        service.delete(input),
+      ).rejects.toThrow();
+
+      expect(repository.markDeleted).not.toHaveBeenCalled();
+    });
   });
 });

@@ -4,6 +4,8 @@ import { canManagePermissionBoundary } from '../../authorization/utils/effective
 
 import { acquireRoleManagementLock } from '../../authorization/utils/authorization-lock.util.js';
 
+import { assertOrdinaryAdministrativeTarget } from '../../authorization/utils/child-account-protection.util.js';
+
 import {
   canManageRole,
   canManageTarget,
@@ -216,6 +218,13 @@ export class StepUpChallengeService {
           )
         ) {
           throw new ForbiddenException(STEP_UP_ERROR.INVALID_AUTHORIZATION);
+        }
+
+        if (input.operation === StepUpOperation.ASSIGN_ROLE) {
+          await assertOrdinaryAdministrativeTarget(
+            transaction,
+            input.targetUserId,
+          );
         }
 
         const requestedRole = await this.roles.findRole(

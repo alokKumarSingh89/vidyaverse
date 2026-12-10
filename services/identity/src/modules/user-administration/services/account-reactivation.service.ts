@@ -17,6 +17,8 @@ import { IDENTITY_PERMISSION } from '../../authorization/constants/permission.co
 
 import { acquireRoleManagementLock } from '../../authorization/utils/authorization-lock.util.js';
 
+import { assertOrdinaryAdministrativeTarget } from '../../authorization/utils/child-account-protection.util.js';
+
 import {
   normalizeResourceIdentifier,
   normalizeRoleManagementActor,
@@ -132,6 +134,11 @@ export class AccountReactivationService {
           assertAccountLifecyclePermissionBoundary(
             currentActorAuthorization,
             targetAuthorization,
+          );
+
+          await assertOrdinaryAdministrativeTarget(
+            transaction,
+            targetUserId,
           );
 
           const changed = resolveReactivationTransition(target.status);

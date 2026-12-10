@@ -103,7 +103,12 @@ describe('RoleManagementService', () => {
     roleCode: RoleCode.CONTENT_MANAGER,
   };
 
+  const findChildProfile = vi.fn();
+
   const transaction = {
+    childProfile: {
+      findUnique: findChildProfile,
+    },
     $executeRaw: vi.fn(),
   } as unknown as Prisma.TransactionClient;
 
@@ -162,6 +167,9 @@ describe('RoleManagementService', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+
+    findChildProfile.mockResolvedValue(null);
+
 
     vi.mocked(getStepUpSecret).mockReturnValue(Buffer.alloc(32, 1));
 
@@ -926,6 +934,38 @@ describe('RoleManagementService', () => {
       await expect(service.assignRole(input)).rejects.toThrow(
         ForbiddenException,
       );
+
+      expect(repository.assignRole).not.toHaveBeenCalled();
+
+      expect(consumeStepUpAuthorization).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Guardian-managed child role protection', () => {
+    it('rejects administrative role assignment to a child', async () => {
+      findChildProfile.mockResolvedValue({
+        userId: targetUserId,
+      });
+
+      await expect(
+        service.assignRole(input),
+      ).rejects.toThrow(
+        'Child accounts require a dedicated administration workflow',
+      );
+
+      expect(repository.assignRole).not.toHaveBeenCalled();
+
+      expect(consumeStepUpAuthorization).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when child profile lookup fails', async () => {
+      findChildProfile.mockRejectedValue(
+        new Error('Child profile lookup failed'),
+      );
+
+      await expect(
+        service.assignRole(input),
+      ).rejects.toThrow();
 
       expect(repository.assignRole).not.toHaveBeenCalled();
 
