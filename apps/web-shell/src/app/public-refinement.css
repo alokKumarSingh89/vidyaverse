@@ -214,3 +214,82 @@
     min-height: var(--vv-touch-height);
   }
 }
+
+
+/* Interactive workspace refinement */
+
+.vv-public :is(
+  .vv-ai-workspace,
+  .vv-immersive-shell,
+  .vv-studio-sidebar
+) {
+  border-color: var(--vv-border);
+  border-radius: var(--vv-public-panel-radius);
+  box-shadow: var(--vv-shadow-card);
+}
+
+.vv-public :is(
+  .vv-ai-topbar,
+  .vv-immersive-topbar
+) {
+  min-height: var(--vv-public-toolbar-height);
+  padding: 10px var(--vv-public-panel-padding);
+}
+
+.vv-public :is(
+  .vv-ai-brand-icon,
+  .vv-immersive-brand-icon
+) {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--vv-radius-md);
+}
+
+.vv-public .vv-studio-layout {
+  gap: var(--vv-public-grid-gap);
+}
+
+.vv-public .vv-studio-sidebar {
+  padding: var(--vv-public-panel-padding);
+  gap: 14px;
+}
+
+.vv-public .vv-studio-experiences > button {
+  min-height: 60px;
+  padding: 8px;
+  gap: 8px;
+}
+
+.vv-public .vv-studio-insight h3 {
+  font-size: var(--vv-public-card-title-size);
+}
+
+.vv-public .vv-studio-insight p {
+  font-size: var(--vv-public-description-size);
+  line-height: var(--vv-public-body-leading);
+}
+
+.vv-public :is(
+  .vv-ai-sidebar,
+  .vv-ai-panel-content,
+  .vv-immersive-sidebar
+) {
+  min-width: 0;
+  padding: var(--vv-public-panel-padding);
+}
+
+.vv-public :is(
+  .vv-ai-workspace-footer,
+  .vv-immersive-footer
+) {
+  padding: 10px var(--vv-public-panel-padding);
+  gap: 8px;
+}
+
+.vv-public :is(
+  .vv-ai-layout,
+  .vv-immersive-layout,
+  .vv-studio-layout
+) > * {
+  min-width: 0;
+}
