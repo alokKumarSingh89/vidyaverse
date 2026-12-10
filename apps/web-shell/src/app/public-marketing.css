@@ -119,3 +119,11 @@
 .vv-public .vv-premium-header a[href='/register']:hover {
   background: #3730a3;
 }
+
+.vv-public .vv-educational-artwork {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 320 / 190;
+  border-radius: 20px;
+}
