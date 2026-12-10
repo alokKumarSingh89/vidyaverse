@@ -473,7 +473,8 @@ model ChildProfile {
 
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 
-  guardianRelationships GuardianChildRelationship[]
+  guardianRelationships   GuardianChildRelationship[]
+  adultAccountTransitions AdultAccountTransition[]
 
   @@map("child_profiles")
 }
@@ -574,4 +575,35 @@ model GuardianChildAuditEvent {
   @@index([relationshipId, createdAt])
   @@index([actorUserId, createdAt])
   @@map("guardian_child_audit_events")
+}
+
+enum AdultAccountTransitionStatus {
+  REQUESTED
+  REJECTED
+  CANCELLED
+  COMPLETED
+}
+
+model AdultAccountTransition {
+  id String @id @default(uuid()) @db.Uuid
+
+  childUserId String @map("child_user_id") @db.Uuid
+
+  status AdultAccountTransitionStatus @default(REQUESTED)
+
+  requestedByUserId String @map("requested_by_user_id") @db.Uuid
+
+  requestedAt DateTime @default(now()) @map("requested_at") @db.Timestamptz(3)
+
+  resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(3)
+
+  resolvedByUserId String? @map("resolved_by_user_id") @db.Uuid
+
+  resolutionReason String? @map("resolution_reason") @db.VarChar(500)
+
+  child ChildProfile @relation(fields: [childUserId], references: [userId], onDelete: Restrict)
+
+  @@index([childUserId, requestedAt])
+  @@index([status, requestedAt])
+  @@map("adult_account_transitions")
 }
