@@ -2400,7 +2400,9 @@
   }
 }
 
-/* END: Public motion foundation */\n\n/* BEGIN: WebGL workspace */
+/* END: Public motion foundation */
+
+/* BEGIN: WebGL workspace */
 
 .vv-webgl-workspace {
   min-width: 0;
@@ -2466,4 +2468,4 @@
   font-size: 11px;
 }
 
-/* END: WebGL workspace */\n
+/* END: WebGL workspace */
