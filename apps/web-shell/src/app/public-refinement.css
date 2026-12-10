@@ -836,3 +836,90 @@
 }
 
 /* END: Consistent public section spacing */
+
+
+/* BEGIN: Full-width public footer */
+
+.vv-public > footer.vv-final-footer {
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+
+  display: block;
+  align-self: stretch;
+
+  width: 100%;
+  max-width: none;
+
+  margin: 0;
+  padding: 0;
+
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid #e2e8f0;
+
+  background: #ffffff;
+  box-shadow: none;
+}
+
+/*
+ * Extend the footer background to the viewport edges,
+ * even if an ancestor constrains the content width.
+ * No 100vw layout width, avoiding scrollbar overflow.
+ */
+
+.vv-public > footer.vv-final-footer::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+
+  background: #ffffff;
+  box-shadow: 0 0 0 100vmax #ffffff;
+
+  clip-path: inset(-1px -100vmax 0);
+
+  border-top: 1px solid #e2e8f0;
+
+  pointer-events: none;
+}
+
+/* Keep the navigation aligned with the main content. */
+
+.vv-public > footer.vv-final-footer
+  > .vv-marketing-container {
+  box-sizing: border-box;
+
+  width: 100%;
+  max-width: var(--vv-public-content-width, 1200px);
+
+  margin-inline: auto;
+  padding-inline: clamp(16px, 3vw, 32px);
+}
+
+/* Compact professional footer density. */
+
+.vv-public .vv-final-footer-grid {
+  padding-block: 32px 24px;
+}
+
+.vv-public .vv-final-footer-bottom {
+  min-height: 60px;
+  padding-block: 12px;
+}
+
+.vv-public .vv-final-footer-pilot {
+  margin-bottom: 18px;
+}
+
+@media (max-width: 767px) {
+  .vv-public .vv-final-footer-grid {
+    padding-block: 24px 20px;
+  }
+
+  .vv-public .vv-final-footer-bottom {
+    padding-block: 14px;
+  }
+}
+
+/* END: Full-width public footer */
