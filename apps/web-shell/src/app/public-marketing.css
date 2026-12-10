@@ -2400,4 +2400,70 @@
   }
 }
 
-/* END: Public motion foundation */
+/* END: Public motion foundation */\n\n/* BEGIN: WebGL workspace */
+
+.vv-webgl-workspace {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #101b30;
+  color: #f8fafc;
+}
+
+.vv-webgl-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(260px, 32vw, 420px);
+  overflow: hidden;
+}
+
+.vv-webgl-stage canvas {
+  display: block;
+  touch-action: none;
+}
+
+.vv-webgl-loading {
+  display: grid;
+  min-height: 260px;
+  height: 100%;
+  place-items: center;
+  color: #cbd5e1;
+  font-size: 13px;
+}
+
+.vv-webgl-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-top: 1px solid #334155;
+}
+
+.vv-webgl-controls button,
+.vv-webgl-controls select {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  background: #1e293b;
+  color: #f8fafc;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.vv-webgl-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+.vv-webgl-hint {
+  padding: 0 12px 12px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+/* END: WebGL workspace */\n
