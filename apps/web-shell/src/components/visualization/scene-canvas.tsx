@@ -55,6 +55,12 @@ function ContextMonitor({
   useEffect(() => {
     function handleLoss(event: Event) {
       event.preventDefault();
+
+      console.error(
+        '[VidyaVerse Studio] WebGL context lost.',
+        event,
+      );
+
       onUnavailable?.();
     }
 

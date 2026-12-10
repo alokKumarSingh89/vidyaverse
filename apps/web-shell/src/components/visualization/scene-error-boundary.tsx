@@ -1,7 +1,7 @@
 'use client';
 
 import { Component } from 'react';
-import type { ReactNode } from 'react';
+import type { ErrorInfo, ReactNode } from 'react';
 
 interface SceneErrorBoundaryProps {
   children: ReactNode;
@@ -22,6 +22,17 @@ export class SceneErrorBoundary extends Component<
 
   static getDerivedStateFromError(): SceneErrorBoundaryState {
     return { failed: true };
+  }
+
+  componentDidCatch(
+    error: Error,
+    info: ErrorInfo,
+  ): void {
+    console.error(
+      '[VidyaVerse Studio] Scene rendering failed.',
+      error,
+      info.componentStack,
+    );
   }
 
   render() {

@@ -239,7 +239,7 @@ export function ExplorationWorkspace({
         <>
           <div className="vv-studio-stage">
             <ExplorationScene
-              key={mode + '-' + revision}
+              key={revision}
               mode={mode}
               playing={animationPlaying}
               speed={speed}
