@@ -1,0 +1,1052 @@
+.vv-learning-dashboard-section {
+  min-width: 0;
+  scroll-margin-top: 92px;
+  --vv-dashboard-primary: #4338ca;
+  --vv-dashboard-heading: #172033;
+  --vv-dashboard-muted: #64748b;
+  --vv-dashboard-border: #e2e8f0;
+}
+
+.vv-learning-dashboard-heading {
+  margin-bottom: 22px;
+}
+
+.vv-learning-dashboard-eyebrow {
+  margin: 0 0 9px;
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .055em;
+}
+
+.vv-learning-dashboard-heading h2 {
+  margin: 0;
+  color: #172033;
+  font-size: clamp(1.5rem, 2.4vw, 1.875rem);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -.025em;
+}
+
+.vv-learning-dashboard-heading > p:last-child {
+  max-width: 780px;
+  margin: 10px 0 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.vv-learning-dashboard-shell {
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid #dce3ed;
+  border-radius: 16px;
+  background: #f8fafc;
+  box-shadow: 0 8px 30px rgb(15 23 42 / 5%);
+}
+
+.vv-learning-dashboard-topbar {
+  display: flex;
+  min-height: 70px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 22px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.vv-learning-dashboard-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.vv-learning-dashboard-brand-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 11px;
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.vv-learning-dashboard-brand > div {
+  display: grid;
+  gap: 3px;
+}
+
+.vv-learning-dashboard-brand strong {
+  color: #172033;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.vv-learning-dashboard-brand small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.vv-learning-dashboard-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.vv-learning-dashboard-demo-label {
+  padding: 5px 9px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.vv-learning-dashboard-top-actions button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.vv-learning-dashboard-switcher {
+  display: flex;
+  gap: 6px;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin: 20px auto 0;
+  padding: 5px;
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+  background: #edf1f7;
+}
+
+.vv-learning-dashboard-switcher > button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 20px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.vv-learning-dashboard-switcher
+  > button[aria-pressed="true"] {
+  border-color: #e2e8f0;
+  background: #ffffff;
+  color: #4338ca;
+  box-shadow: 0 2px 5px rgb(15 23 42 / 6%);
+}
+
+.vv-learning-dashboard-view {
+  min-width: 0;
+  padding: 20px;
+}
+
+.vv-dashboard-content {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.vv-dashboard-welcome {
+  position: relative;
+  display: flex;
+  min-height: 164px;
+  overflow: hidden;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 24px;
+  border: 1px solid #e0e7ff;
+  border-radius: 13px;
+}
+
+.vv-dashboard-welcome-student {
+  background: linear-gradient(
+    115deg,
+    #eef2ff,
+    #f5f3ff
+  );
+}
+
+.vv-dashboard-welcome-parent {
+  border-color: #ccfbf1;
+  background: linear-gradient(
+    115deg,
+    #f0fdfa,
+    #ecfeff
+  );
+}
+
+.vv-dashboard-welcome > div:first-child {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.vv-dashboard-welcome small {
+  color: #4338ca;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .045em;
+}
+
+.vv-dashboard-welcome-parent small {
+  color: #0f766e;
+}
+
+.vv-dashboard-welcome h3 {
+  margin: 7px 0 0;
+  color: #172033;
+  font-size: clamp(1.3rem, 2.5vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.vv-dashboard-welcome p {
+  max-width: 520px;
+  margin: 8px 0 0;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.vv-dashboard-streak,
+.vv-dashboard-profile-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  color: #b45309;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.vv-dashboard-profile-label {
+  color: #0f766e;
+}
+
+.vv-dashboard-welcome-art {
+  width: clamp(100px, 20vw, 190px);
+  flex-shrink: 0;
+}
+
+.vv-dashboard-profile-avatar {
+  display: grid;
+  width: 94px;
+  height: 94px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 6px solid #ccfbf1;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #0f766e;
+  font-size: 38px;
+  font-weight: 650;
+}
+
+.vv-dashboard-metrics {
+  display: grid;
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.vv-dashboard-metric {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  padding: 17px;
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+  background: #ffffff;
+}
+
+.vv-dashboard-metric-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 9px;
+}
+
+.vv-dashboard-metric > strong {
+  color: #172033;
+  font-size: clamp(1.3rem, 2.5vw, 1.7rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.vv-dashboard-metric-label {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.vv-dashboard-panel {
+  min-width: 0;
+  padding: 19px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.vv-dashboard-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.vv-dashboard-panel-heading h4 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: #172033;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.vv-dashboard-panel-heading p {
+  margin: 5px 0 0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.vv-dashboard-panel-heading select {
+  max-width: 135px;
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 11px;
+}
+
+.vv-dashboard-subject-buttons,
+.vv-dashboard-language-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.vv-dashboard-subject-buttons > button,
+.vv-dashboard-language-buttons > button {
+  display: inline-flex;
+  min-height: 39px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+  transition:
+    background 180ms ease,
+    border-color 180ms ease;
+}
+
+.vv-dashboard-subject-buttons
+  > button[aria-pressed="true"],
+.vv-dashboard-language-buttons
+  > button[aria-pressed="true"] {
+  border-color: #a5b4fc;
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.vv-dashboard-lesson {
+  display: grid;
+  grid-template-columns:
+    minmax(0, .85fr)
+    minmax(0, 1.6fr);
+  align-items: center;
+  gap: 22px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+}
+
+.vv-dashboard-lesson-visual {
+  display: grid;
+  min-height: 160px;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 9px;
+}
+
+.vv-dashboard-lesson-artwork {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  height: auto;
+}
+
+.vv-dashboard-lesson-content {
+  display: grid;
+  min-width: 0;
+  gap: 9px;
+}
+
+.vv-dashboard-lesson-content > small {
+  color: #0f766e;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.vv-dashboard-lesson-content h5 {
+  margin: 0;
+  color: #172033;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.vv-dashboard-lesson-content p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.vv-dashboard-progress {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.vv-dashboard-progress-track {
+  flex: 1;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e2e8f0;
+}
+
+.vv-dashboard-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+}
+
+.vv-dashboard-progress > span {
+  min-width: 32px;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.vv-dashboard-primary-button {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 10px 15px;
+  border: 1px solid #4338ca;
+  border-radius: 8px;
+  background: #4338ca;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 180ms ease;
+}
+
+.vv-dashboard-primary-button:hover {
+  background: #3730a3;
+}
+
+.vv-dashboard-primary-button:disabled {
+  border-color: #cbd5e1;
+  background: #e2e8f0;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+.vv-dashboard-activity {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid #c7d2fe;
+  border-radius: 10px;
+  background: #f8faff;
+}
+
+.vv-dashboard-activity fieldset {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.vv-dashboard-activity legend {
+  margin-bottom: 12px;
+  color: #172033;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.vv-dashboard-answer {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.vv-dashboard-answer[data-selected="true"] {
+  border-color: #a5b4fc;
+  background: #eef2ff;
+}
+
+.vv-dashboard-answer input {
+  width: 16px;
+  height: 16px;
+  accent-color: #4338ca;
+}
+
+.vv-dashboard-feedback {
+  display: grid;
+  gap: 7px;
+  padding: 13px;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.vv-dashboard-feedback[data-correct="true"] {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.vv-dashboard-feedback strong {
+  font-size: 13px;
+}
+
+.vv-dashboard-feedback p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.vv-dashboard-feedback button {
+  width: fit-content;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.vv-dashboard-achievement {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+  padding: 17px;
+  border: 1px solid #fde68a;
+  border-radius: 11px;
+  background: #fffbeb;
+}
+
+.vv-dashboard-award-icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 12px;
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.vv-dashboard-achievement > div {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 7px;
+}
+
+.vv-dashboard-achievement h4 {
+  margin: 0;
+  color: #78350f;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.vv-dashboard-achievement p {
+  margin: 0;
+  color: #92400e;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.vv-dashboard-achievement > strong {
+  color: #b45309;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+
+.vv-dashboard-parent-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+.vv-dashboard-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 230px;
+}
+
+.vv-dashboard-chart-days {
+  display: grid;
+  grid-template-columns:
+    repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.vv-dashboard-chart-days > button {
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 2px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.vv-dashboard-chart-days
+  > button[aria-pressed="true"] {
+  border-color: #a5b4fc;
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.vv-dashboard-chart-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.vv-dashboard-chart-summary strong {
+  color: #172033;
+}
+
+.vv-dashboard-subject-list {
+  display: grid;
+  gap: 17px;
+  padding-top: 6px;
+}
+
+.vv-dashboard-subject-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 11px;
+}
+
+.vv-dashboard-subject-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 9px;
+}
+
+.vv-dashboard-subject-detail {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+}
+
+.vv-dashboard-subject-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.vv-dashboard-subject-title strong {
+  color: #172033;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.vv-dashboard-subject-title small {
+  color: #64748b;
+  font-size: 10px;
+}
+
+.vv-dashboard-table-scroll {
+  overflow-x: auto;
+}
+
+.vv-dashboard-table {
+  width: 100%;
+  min-width: 440px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12px;
+}
+
+.vv-dashboard-table th {
+  padding: 11px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.vv-dashboard-table td {
+  padding: 13px 10px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #334155;
+}
+
+.vv-dashboard-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.vv-dashboard-completed {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.vv-dashboard-recommendation {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 19px;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  background: #fffbeb;
+}
+
+.vv-dashboard-recommendation-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 9px;
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.vv-dashboard-recommendation h4 {
+  margin: 0;
+  color: #78350f;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.vv-dashboard-recommendation p {
+  margin: 0;
+  color: #92400e;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.vv-dashboard-recommendation strong {
+  color: #78350f;
+  font-size: 16px;
+}
+
+.vv-dashboard-recommendation small {
+  color: #92400e;
+  font-size: 10px;
+}
+
+.vv-dashboard-explanation {
+  display: grid;
+  gap: 8px;
+  min-height: 108px;
+  padding: 13px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.vv-dashboard-explanation strong {
+  color: #172033;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.vv-dashboard-explanation p {
+  margin: 0;
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.vv-dashboard-demo-note {
+  display: block;
+  margin-top: 10px;
+  color: #64748b;
+  font-size: 10px;
+}
+
+.vv-dashboard-text-link {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  color: #4338ca;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.vv-dashboard-text-link:hover {
+  text-decoration: underline;
+}
+
+.vv-learning-dashboard-footer {
+  padding: 13px 20px;
+  border-top: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.vv-learning-dashboard-section
+  :is(button, a, select, input):focus-visible {
+  outline: 2px solid #4338ca;
+  outline-offset: 3px;
+}
+
+.vv-public[lang="hi"]
+  .vv-learning-dashboard-heading h2 {
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .vv-dashboard-parent-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vv-dashboard-chart {
+    max-height: 260px;
+  }
+}
+
+@media (max-width: 600px) {
+  .vv-learning-dashboard-topbar {
+    padding: 12px;
+  }
+
+  .vv-learning-dashboard-brand-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .vv-learning-dashboard-brand strong {
+    font-size: 13px;
+  }
+
+  .vv-learning-dashboard-top-actions {
+    gap: 6px;
+  }
+
+  .vv-learning-dashboard-top-actions button span {
+    display: none;
+  }
+
+  .vv-learning-dashboard-switcher {
+    width: calc(100% - 24px);
+    max-width: none;
+    margin-top: 12px;
+  }
+
+  .vv-learning-dashboard-switcher > button {
+    flex: 1;
+    min-width: 0;
+    padding: 8px;
+    font-size: 11px;
+  }
+
+  .vv-learning-dashboard-switcher
+    > button > svg {
+    width: 16px;
+    flex-shrink: 0;
+  }
+
+  .vv-learning-dashboard-view {
+    padding: 12px;
+  }
+
+  .vv-dashboard-content {
+    gap: 12px;
+  }
+
+  .vv-dashboard-welcome {
+    min-height: 140px;
+    gap: 8px;
+    padding: 16px;
+  }
+
+  .vv-dashboard-welcome h3 {
+    font-size: 19px;
+  }
+
+  .vv-dashboard-welcome p {
+    font-size: 12px;
+  }
+
+  .vv-dashboard-welcome-art {
+    width: 78px;
+  }
+
+  .vv-dashboard-profile-avatar {
+    width: 58px;
+    height: 58px;
+    border-width: 4px;
+    font-size: 25px;
+  }
+
+  .vv-dashboard-metrics {
+    gap: 7px;
+  }
+
+  .vv-dashboard-metric {
+    gap: 7px;
+    padding: 10px;
+  }
+
+  .vv-dashboard-metric-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .vv-dashboard-metric > strong {
+    font-size: 19px;
+  }
+
+  .vv-dashboard-metric-label {
+    font-size: 10px;
+  }
+
+  .vv-dashboard-panel {
+    padding: 13px;
+  }
+
+  .vv-dashboard-lesson {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 10px;
+  }
+
+  .vv-dashboard-lesson-visual {
+    min-height: 125px;
+  }
+
+  .vv-dashboard-lesson-artwork {
+    max-width: 190px;
+  }
+
+  .vv-dashboard-lesson-content
+    .vv-dashboard-primary-button {
+    width: 100%;
+  }
+
+  .vv-dashboard-achievement {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .vv-dashboard-award-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .vv-dashboard-activity {
+    padding: 12px;
+  }
+
+  .vv-dashboard-subject-buttons > button {
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vv-learning-dashboard-section *,
+  .vv-learning-dashboard-section *::before,
+  .vv-learning-dashboard-section *::after {
+    transition: none !important;
+  }
+}

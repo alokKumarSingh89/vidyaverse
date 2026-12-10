@@ -1,0 +1,925 @@
+/* VidyaVerse public experience refinement */
+
+.vv-public {
+  --vv-section-heading-color: var(--vv-heading);
+  --vv-section-description-color: var(--vv-muted);
+
+  font-size: var(--vv-public-description-size);
+  line-height: var(--vv-public-body-leading);
+}
+
+.vv-public .vv-marketing-container {
+  max-width: var(--vv-public-content-width);
+}
+
+.vv-public .vv-marketing-section {
+  gap: var(--vv-public-section-gap);
+  padding-block: var(--vv-public-section-space);
+}
+
+.vv-public :is(
+  .vv-discovery-labs-heading,
+  .vv-pathways-heading,
+  .vv-discover-subject-heading,
+  .vv-studio-heading,
+  .vv-ai-heading,
+  .vv-exam-heading,
+  .vv-immersive-heading,
+  .vv-learning-dashboard-heading
+) {
+  margin-bottom: var(--vv-public-section-gap);
+}
+
+.vv-public :is(
+  .vv-discovery-labs-heading,
+  .vv-pathways-heading,
+  .vv-discover-subject-heading,
+  .vv-studio-heading,
+  .vv-ai-heading,
+  .vv-exam-heading,
+  .vv-immersive-heading,
+  .vv-learning-dashboard-heading,
+  .vv-final-faq-intro
+) h2,
+.vv-public .vv-display-section-heading {
+  color: var(--vv-section-heading-color);
+  font-size: var(--vv-public-heading-size);
+  font-weight: 700;
+  line-height: var(--vv-public-heading-leading);
+  letter-spacing: -0.025em;
+}
+
+.vv-public :is(
+  .vv-discovery-labs-description,
+  .vv-pathways-description,
+  .vv-final-faq-description,
+  .vv-marketing-description
+),
+.vv-public :is(
+  .vv-discover-subject-heading,
+  .vv-studio-heading,
+  .vv-ai-heading,
+  .vv-exam-heading,
+  .vv-immersive-heading,
+  .vv-learning-dashboard-heading
+) > p:last-child {
+  color: var(--vv-section-description-color);
+  font-size: var(--vv-public-description-size);
+  line-height: var(--vv-public-body-leading);
+}
+
+.vv-public :is(
+  .vv-discovery-labs-eyebrow,
+  .vv-pathways-eyebrow,
+  .vv-discover-subject-eyebrow,
+  .vv-studio-eyebrow,
+  .vv-ai-eyebrow,
+  .vv-exam-eyebrow,
+  .vv-immersive-eyebrow,
+  .vv-learning-dashboard-eyebrow,
+  .vv-final-eyebrow
+) {
+  font-size: var(--vv-public-eyebrow-size);
+  font-weight: 700;
+  letter-spacing: 0.045em;
+}
+
+.vv-public :is(
+  .vv-pathways,
+  .vv-discover-subjects,
+  .vv-real-studio,
+  .vv-ai-section,
+  .vv-assessment-section,
+  .vv-competition-section,
+  .vv-immersive-section,
+  .vv-learning-dashboard-section,
+  .vv-final-faq,
+  .vv-discovery-labs-anchor,
+  .vv-studio-anchor
+) {
+  scroll-margin-top: var(--vv-public-anchor-offset);
+}
+
+.vv-public:lang(hi) :is(h1, h2, h3, h4) {
+  letter-spacing: normal;
+  line-height: 1.45;
+}
+
+.vv-public:lang(hi) {
+  line-height: 1.75;
+}
+
+
+/* Compact navigation and discovery */
+
+.vv-public .vv-visual-header .vv-nav-inner {
+  min-height: var(--vv-public-header-height);
+  gap: 18px;
+}
+
+.vv-public .vv-nav-desktop {
+  gap: clamp(14px, 1.8vw, 26px);
+}
+
+.vv-public .vv-nav-link {
+  font-size: 0.8125rem;
+}
+
+.vv-public .vv-learning-hero-inner {
+  padding-block: var(--vv-public-section-space);
+  gap: clamp(20px, 3vw, 40px);
+}
+
+.vv-public .vv-learning-hero-copy h1 {
+  font-size: var(--vv-public-hero-size);
+  line-height: 1.16;
+}
+
+.vv-public .vv-learning-hero-description {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+
+.vv-public .vv-learning-hero-actions {
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.vv-public .vv-learning-hero-benefits {
+  margin-top: 20px;
+  gap: 10px;
+}
+
+.vv-public .vv-learning-hero-pilot {
+  margin-top: 16px;
+}
+
+.vv-public .vv-discovery-labs-inner {
+  padding-block: var(--vv-public-section-space);
+}
+
+.vv-public :is(
+  .vv-discovery-lab-card,
+  .vv-pathways-card,
+  .vv-discover-subject-card
+) {
+  border-radius: var(--vv-public-panel-radius);
+  box-shadow: var(--vv-shadow-card);
+}
+
+.vv-public :is(
+  .vv-discovery-lab-body,
+  .vv-pathways-card-body,
+  .vv-discover-subject-body
+) {
+  padding: var(--vv-public-card-padding);
+  gap: 8px;
+}
+
+.vv-public :is(
+  .vv-discovery-lab-body,
+  .vv-pathways-card-body,
+  .vv-discover-subject-body
+) h3 {
+  font-size: var(--vv-public-card-title-size);
+  line-height: 1.45;
+  font-weight: 650;
+}
+
+.vv-public :is(
+  .vv-pathways-toolbar,
+  .vv-discover-subject-toolbar
+) {
+  gap: 12px;
+}
+
+.vv-public :is(
+  .vv-pathways-filters,
+  .vv-discover-subject-filters
+) button {
+  min-height: 36px;
+  padding-inline: 12px;
+  font-size: 0.75rem;
+}
+
+.vv-public:lang(hi) .vv-learning-hero-copy h1 {
+  line-height: 1.4;
+}
+
+@media (pointer: coarse) {
+  .vv-public :is(
+    .vv-pathways-filters,
+    .vv-discover-subject-filters
+  ) button {
+    min-height: var(--vv-touch-height);
+  }
+}
+
+
+/* Interactive workspace refinement */
+
+.vv-public :is(
+  .vv-ai-workspace,
+  .vv-immersive-shell,
+  .vv-studio-sidebar
+) {
+  border-color: var(--vv-border);
+  border-radius: var(--vv-public-panel-radius);
+  box-shadow: var(--vv-shadow-card);
+}
+
+.vv-public :is(
+  .vv-ai-topbar,
+  .vv-immersive-topbar
+) {
+  min-height: var(--vv-public-toolbar-height);
+  padding: 10px var(--vv-public-panel-padding);
+}
+
+.vv-public :is(
+  .vv-ai-brand-icon,
+  .vv-immersive-brand-icon
+) {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--vv-radius-md);
+}
+
+.vv-public .vv-studio-layout {
+  gap: var(--vv-public-grid-gap);
+}
+
+.vv-public .vv-studio-sidebar {
+  padding: var(--vv-public-panel-padding);
+  gap: 14px;
+}
+
+.vv-public .vv-studio-experiences > button {
+  min-height: 60px;
+  padding: 8px;
+  gap: 8px;
+}
+
+.vv-public .vv-studio-insight h3 {
+  font-size: var(--vv-public-card-title-size);
+}
+
+.vv-public .vv-studio-insight p {
+  font-size: var(--vv-public-description-size);
+  line-height: var(--vv-public-body-leading);
+}
+
+.vv-public :is(
+  .vv-ai-sidebar,
+  .vv-ai-panel-content,
+  .vv-immersive-sidebar
+) {
+  min-width: 0;
+  padding: var(--vv-public-panel-padding);
+}
+
+.vv-public :is(
+  .vv-ai-workspace-footer,
+  .vv-immersive-footer
+) {
+  padding: 10px var(--vv-public-panel-padding);
+  gap: 8px;
+}
+
+.vv-public :is(
+  .vv-ai-layout,
+  .vv-immersive-layout,
+  .vv-studio-layout
+) > * {
+  min-width: 0;
+}
+
+
+/* Assessment and dashboard refinement */
+
+.vv-public :is(
+  .vv-exam-shell,
+  .vv-learning-dashboard-shell
+) {
+  border-color: var(--vv-border);
+  border-radius: var(--vv-public-panel-radius);
+  box-shadow: var(--vv-shadow-card);
+}
+
+.vv-public :is(
+  .vv-exam-topbar,
+  .vv-learning-dashboard-topbar
+) {
+  min-height: var(--vv-public-toolbar-height);
+  padding: 10px var(--vv-public-panel-padding);
+}
+
+.vv-public :is(
+  .vv-exam-brand-icon,
+  .vv-learning-dashboard-brand-icon
+) {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--vv-radius-md);
+}
+
+.vv-public :is(
+  .vv-exam-brand,
+  .vv-learning-dashboard-brand
+) {
+  gap: 9px;
+}
+
+.vv-public :is(
+  .vv-exam-intro,
+  .vv-exam-results,
+  .vv-dashboard-content
+) {
+  padding: clamp(16px, 2.5vw, 28px);
+  gap: var(--vv-public-grid-gap);
+}
+
+.vv-public .vv-exam-intro-copy h3 {
+  font-size: clamp(1.25rem, 2vw, 1.625rem);
+  line-height: 1.35;
+}
+
+.vv-public :is(
+  .vv-exam-intro-copy > p,
+  .vv-exam-result-heading p,
+  .vv-competition-feature-content > p
+) {
+  font-size: var(--vv-public-description-size);
+  line-height: var(--vv-public-body-leading);
+}
+
+.vv-public :is(
+  .vv-exam-intro-stats,
+  .vv-exam-result-grid,
+  .vv-exam-result-metrics
+) {
+  gap: var(--vv-public-grid-gap);
+}
+
+.vv-public :is(
+  .vv-exam-intro-stats > div,
+  .vv-exam-result-metrics > div
+) {
+  padding: 12px;
+}
+
+.vv-public .vv-learning-dashboard-switcher {
+  gap: 8px;
+}
+
+.vv-public .vv-learning-dashboard-switcher > button {
+  min-height: var(--vv-control-height);
+  font-size: 0.8125rem;
+}
+
+.vv-public :is(
+  .vv-exam-footer,
+  .vv-learning-dashboard-footer
+) {
+  padding: 10px var(--vv-public-panel-padding);
+  gap: 8px;
+}
+
+.vv-public :is(
+  .vv-exam-layout,
+  .vv-exam-result-grid,
+  .vv-dashboard-content
+) > * {
+  min-width: 0;
+}
+
+
+/* Responsive closing sections and accessibility */
+
+.vv-public .vv-final-faq-layout {
+  gap: clamp(20px, 4vw, 48px);
+}
+
+.vv-public .vv-final-faq-icon {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 14px;
+  border-radius: var(--vv-radius-lg);
+}
+
+.vv-public .vv-final-faq-description {
+  margin-top: 10px;
+}
+
+.vv-public .vv-final-faq-item h3 > button {
+  min-height: 48px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.vv-public .vv-final-cta-content h2 {
+  font-size: clamp(1.5rem, 2.8vw, 2.125rem);
+  line-height: 1.3;
+}
+
+.vv-public .vv-final-footer-grid {
+  gap: clamp(20px, 3vw, 36px);
+}
+
+.vv-public .vv-final-footer-nav h2 {
+  font-size: 0.875rem;
+}
+
+.vv-public .vv-final-footer-nav ul {
+  gap: 10px;
+}
+
+.vv-public :is(button, a, select, input):focus-visible {
+  outline: 2px solid var(--vv-primary);
+  outline-offset: 3px;
+}
+
+.vv-public :is(
+  .vv-ai-brand,
+  .vv-exam-brand,
+  .vv-immersive-brand,
+  .vv-learning-dashboard-brand
+) {
+  min-width: 0;
+}
+
+.vv-public :is(
+  .vv-ai-brand,
+  .vv-exam-brand,
+  .vv-immersive-brand,
+  .vv-learning-dashboard-brand
+) :is(strong, small) {
+  overflow-wrap: anywhere;
+}
+
+.vv-public:lang(hi) :is(
+  .vv-nav-link,
+  .vv-final-faq-item h3 > button,
+  .vv-pathways-filters button,
+  .vv-discover-subject-filters button
+) {
+  line-height: 1.6;
+  letter-spacing: normal;
+}
+
+@media (max-width: 767px) {
+  .vv-public .vv-learning-hero-copy h1 {
+    font-size: clamp(1.875rem, 7vw, 2.25rem);
+  }
+
+  .vv-public .vv-learning-hero-description {
+    font-size: 0.875rem;
+  }
+
+  .vv-public .vv-discovery-labs-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .vv-public :is(
+    .vv-ai-topbar,
+    .vv-exam-topbar,
+    .vv-immersive-topbar,
+    .vv-learning-dashboard-topbar
+  ) {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .vv-public :is(
+    .vv-pathways-toolbar,
+    .vv-discover-subject-toolbar
+  ) {
+    flex-wrap: wrap;
+  }
+
+  .vv-public .vv-final-footer-bottom {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .vv-public .vv-final-footer-legal {
+    flex-wrap: wrap;
+  }
+}
+
+@media (pointer: coarse) {
+  .vv-public :is(
+    .vv-ai-icon-button,
+    .vv-nav-language select,
+    .vv-final-footer-language select,
+    .vv-final-footer-top,
+    .vv-final-faq-filters > button,
+    .vv-learning-dashboard-top-actions button
+  ) {
+    min-height: var(--vv-touch-height);
+  }
+
+  .vv-public :is(
+    .vv-ai-icon-button,
+    .vv-final-footer-top,
+    .vv-learning-dashboard-top-actions button
+  ) {
+    min-width: var(--vv-touch-height);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vv-public {
+    scroll-behavior: auto;
+  }
+
+  .vv-public .vv-learning-hero-gradient {
+    animation: none;
+  }
+
+  .vv-public :is(
+    .vv-discovery-lab-card,
+    .vv-pathways-card,
+    .vv-discover-subject-card
+  ) {
+    transition: none;
+  }
+}
+
+
+/* BEGIN: Stable hero demonstration */
+
+.vv-public .vv-learning-hero {
+  --vv-hero-stage-height: clamp(260px, 23vw, 320px);
+  --vv-hero-lab-height: 580px;
+}
+
+/* Keep the outer demonstration panel stable. */
+
+.vv-public .vv-learning-hero-lab {
+  box-sizing: border-box;
+  height: var(--vv-hero-lab-height);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* Reserve enough room for different translated titles. */
+
+.vv-public .vv-learning-hero-toolbar {
+  flex-shrink: 0;
+  min-height: 64px;
+}
+
+.vv-public .vv-learning-hero-toolbar > div:first-child {
+  min-width: 0;
+}
+
+.vv-public .vv-learning-hero-toolbar h2 {
+  overflow-wrap: anywhere;
+}
+
+.vv-public .vv-learning-hero-tabs {
+  flex-shrink: 0;
+}
+
+/* Use the same viewport for all WebGL demonstrations. */
+
+.vv-public .vv-learning-hero-model {
+  flex-shrink: 0;
+  height: var(--vv-hero-stage-height);
+  min-height: var(--vv-hero-stage-height);
+}
+
+.vv-public .vv-learning-hero-renderer {
+  width: 100%;
+  height: 100%;
+}
+
+/* Prevent supporting controls from being compressed. */
+
+.vv-public :is(
+  .vv-learning-hero-facts,
+  .vv-learning-hero-sliders,
+  .vv-learning-hero-hint,
+  .vv-learning-hero-model-note
+) {
+  flex-shrink: 0;
+}
+
+.vv-public .vv-learning-hero-facts {
+  margin-top: 10px;
+}
+
+.vv-public .vv-learning-hero-facts > div {
+  min-height: 52px;
+  padding: 7px 10px;
+}
+
+.vv-public .vv-learning-hero-sliders {
+  margin-top: 10px;
+}
+
+.vv-public .vv-learning-hero-hint {
+  margin-top: 8px;
+}
+
+/* Geometry occupies the available demonstration body. */
+
+.vv-public .vv-learning-hero-geometry {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+/* Preserve inactive demonstration behavior. */
+
+.vv-public .vv-learning-hero-model[hidden],
+.vv-public .vv-learning-hero-geometry[hidden] {
+  display: none;
+}
+
+/* Compact only the geometry instance inside the hero. */
+
+.vv-public .vv-learning-hero-geometry
+  > #interactive-demo {
+  padding: 14px;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.vv-public .vv-learning-hero-geometry
+  > #interactive-demo > div:first-child {
+  margin-bottom: 10px;
+}
+
+.vv-public .vv-learning-hero-geometry
+  #interactive-demo h2 {
+  margin-top: 4px;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.vv-public .vv-learning-hero-geometry
+  #interactive-demo > svg {
+  display: block;
+  width: 100%;
+  height: 170px;
+  max-height: 170px;
+}
+
+.vv-public .vv-learning-hero-geometry
+  #interactive-demo > svg + div {
+  margin-top: 12px;
+  gap: 14px;
+}
+
+.vv-public .vv-learning-hero-geometry
+  #interactive-demo input[type="range"] {
+  margin-top: 6px;
+}
+
+.vv-public .vv-learning-hero-geometry
+  #interactive-demo > [aria-live="polite"] {
+  margin-top: 10px;
+  padding: 10px 12px;
+}
+
+.vv-public .vv-learning-hero-geometry
+  #interactive-demo > [aria-live="polite"] .text-3xl {
+  font-size: 1.375rem;
+  line-height: 1.3;
+}
+
+.vv-public .vv-learning-hero-geometry
+  #interactive-demo > div:last-child {
+  margin-top: 6px;
+}
+
+/* Tablet */
+
+@media (max-width: 1000px) {
+  .vv-public .vv-learning-hero {
+    --vv-hero-stage-height: 260px;
+    --vv-hero-lab-height: 600px;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 480px) {
+  .vv-public .vv-learning-hero {
+    --vv-hero-stage-height: 240px;
+    --vv-hero-lab-height: 580px;
+  }
+
+  .vv-public .vv-learning-hero-toolbar {
+    min-height: 72px;
+  }
+
+  .vv-public .vv-learning-hero-geometry
+    #interactive-demo > svg {
+    height: 150px;
+    max-height: 150px;
+  }
+
+  .vv-public .vv-learning-hero-geometry
+    > #interactive-demo {
+    padding: 12px;
+  }
+}
+
+/* END: Stable hero demonstration */
+
+
+/* BEGIN: Consistent public section spacing */
+
+.vv-public {
+  --vv-section-spacing: 48px;
+}
+
+/*
+ * Centralize spacing between public content sections.
+ * Preserve the existing hero and laboratory transition.
+ */
+
+.vv-public #main-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/*
+ * Remove independent vertical padding from standard
+ * marketing sections. The spacing rules below own
+ * the vertical rhythm.
+ */
+
+.vv-public #main-content .vv-marketing-section {
+  margin-block: 0;
+  padding-block: 0;
+}
+
+/*
+ * Preserve the existing laboratory top spacing.
+ * Replace its bottom padding with the standard gap.
+ */
+
+.vv-public .vv-discovery-labs-inner {
+  padding-block-end: 0;
+}
+
+/*
+ * CatalogSection contains two independent visual
+ * sections: EducationLevels and SubjectDiscovery.
+ */
+
+.vv-public #main-content .vv-catalog-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-section-spacing);
+  margin-block-start: var(--vv-section-spacing);
+  padding-block: 0;
+}
+
+.vv-public #main-content .vv-catalog-section > section {
+  margin-block: 0;
+  padding-block: 0;
+}
+
+/*
+ * Apply exactly one leading gap to each remaining
+ * top-level visual section, including sections
+ * contained inside a Reveal animation wrapper.
+ */
+
+.vv-public #main-content :is(
+  .vv-real-studio,
+  .vv-ai-section,
+  .vv-assessment-section,
+  .vv-competition-section,
+  .vv-immersive-section,
+  .vv-learning-dashboard-section,
+  .vv-final-faq,
+  .vv-final-cta-section
+) {
+  margin-block-start: var(--vv-section-spacing);
+  margin-block-end: 0;
+  padding-block: 0;
+}
+
+/* Consistent separation before the footer. */
+
+.vv-public #main-content {
+  padding-block-end: var(--vv-section-spacing);
+}
+
+/* Tablet */
+
+@media (max-width: 1023px) {
+  .vv-public {
+    --vv-section-spacing: 36px;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 767px) {
+  .vv-public {
+    --vv-section-spacing: 28px;
+  }
+}
+
+/* END: Consistent public section spacing */
+
+
+/* BEGIN: Full-width public footer */
+
+.vv-public > footer.vv-final-footer {
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+
+  display: block;
+  align-self: stretch;
+
+  width: 100%;
+  max-width: none;
+
+  margin: 0;
+  padding: 0;
+
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid #e2e8f0;
+
+  background: #ffffff;
+  box-shadow: none;
+}
+
+/*
+ * Extend the footer background to the viewport edges,
+ * even if an ancestor constrains the content width.
+ * No 100vw layout width, avoiding scrollbar overflow.
+ */
+
+.vv-public > footer.vv-final-footer::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+
+  background: #ffffff;
+  box-shadow: 0 0 0 100vmax #ffffff;
+
+  clip-path: inset(-1px -100vmax 0);
+
+  border-top: 1px solid #e2e8f0;
+
+  pointer-events: none;
+}
+
+/* Keep the navigation aligned with the main content. */
+
+.vv-public > footer.vv-final-footer
+  > .vv-marketing-container {
+  box-sizing: border-box;
+
+  width: 100%;
+  max-width: var(--vv-public-content-width, 1200px);
+
+  margin-inline: auto;
+  padding-inline: clamp(16px, 3vw, 32px);
+}
+
+/* Compact professional footer density. */
+
+.vv-public .vv-final-footer-grid {
+  padding-block: 32px 24px;
+}
+
+.vv-public .vv-final-footer-bottom {
+  min-height: 60px;
+  padding-block: 12px;
+}
+
+.vv-public .vv-final-footer-pilot {
+  margin-bottom: 18px;
+}
+
+@media (max-width: 767px) {
+  .vv-public .vv-final-footer-grid {
+    padding-block: 24px 20px;
+  }
+
+  .vv-public .vv-final-footer-bottom {
+    padding-block: 14px;
+  }
+}
+
+/* END: Full-width public footer */
