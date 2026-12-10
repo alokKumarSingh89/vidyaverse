@@ -492,10 +492,84 @@ model GuardianChildRelationship {
 
   guardian User @relation("GuardianRelationships", fields: [guardianUserId], references: [id], onDelete: Restrict)
 
-  child ChildProfile @relation(fields: [childUserId], references: [userId], onDelete: Restrict)
+  child          ChildProfile              @relation(fields: [childUserId], references: [userId], onDelete: Restrict)
+  consentRecords GuardianConsentRecord[]
+  auditEvents    GuardianChildAuditEvent[]
 
   @@unique([guardianUserId, childUserId])
   @@index([guardianUserId, status])
   @@index([childUserId, status])
   @@map("guardian_child_relationships")
+}
+
+enum GuardianConsentAction {
+  DECLARED
+  WITHDRAWN
+}
+
+enum GuardianChildAuditAction {
+  CHILD_CREATED
+  CHILD_UPDATED
+  CHILD_DELETED
+  CHILD_RESTORED
+  CONSENT_DECLARED
+  CONSENT_WITHDRAWN
+}
+
+model ConsentPolicyVersion {
+  id String @id @default(uuid()) @db.Uuid
+
+  policyCode   String @map("policy_code") @db.VarChar(100)
+  version      String @db.VarChar(50)
+  documentHash String @map("document_hash") @db.VarChar(64)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  consentRecords GuardianConsentRecord[]
+
+  @@unique([policyCode, version])
+  @@map("consent_policy_versions")
+}
+
+model GuardianConsentRecord {
+  id String @id @default(uuid()) @db.Uuid
+
+  relationshipId  String @map("relationship_id") @db.Uuid
+  policyVersionId String @map("policy_version_id") @db.Uuid
+
+  action GuardianConsentAction
+
+  actorUserId    String @map("actor_user_id") @db.Uuid
+  actorSessionId String @map("actor_session_id") @db.Uuid
+
+  recordedAt DateTime @default(now()) @map("recorded_at") @db.Timestamptz(3)
+
+  relationship GuardianChildRelationship @relation(fields: [relationshipId], references: [id], onDelete: Restrict)
+
+  policyVersion ConsentPolicyVersion @relation(fields: [policyVersionId], references: [id], onDelete: Restrict)
+
+  @@index([relationshipId, policyVersionId, recordedAt])
+  @@index([policyVersionId])
+  @@map("guardian_consent_records")
+}
+
+model GuardianChildAuditEvent {
+  id String @id @default(uuid()) @db.Uuid
+
+  relationshipId String @map("relationship_id") @db.Uuid
+
+  actorUserId    String @map("actor_user_id") @db.Uuid
+  actorSessionId String @map("actor_session_id") @db.Uuid
+
+  action GuardianChildAuditAction
+
+  changed Boolean
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  relationship GuardianChildRelationship @relation(fields: [relationshipId], references: [id], onDelete: Restrict)
+
+  @@index([relationshipId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@map("guardian_child_audit_events")
 }
