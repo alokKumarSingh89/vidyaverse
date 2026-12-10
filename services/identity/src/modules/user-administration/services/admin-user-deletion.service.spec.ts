@@ -142,6 +142,7 @@ describe('AdminUserDeletionService', () => {
     await service.delete(input);
 
     expect(repository.markDeleted).toHaveBeenCalledWith(transaction, {
+      deletionSource: 'ADMINISTRATION',
       userId: targetUserId,
       actorUserId: actor.userId,
       reason: input.reason,

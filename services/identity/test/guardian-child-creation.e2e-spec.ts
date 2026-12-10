@@ -1468,88 +1468,67 @@ describe('Guardian child creation E2E', () => {
       });
     });
 
-
-    it.each([
-      AccountDeletionSource.ADMINISTRATION,
-      null,
-    ])(
+    it.each([AccountDeletionSource.ADMINISTRATION, null])(
       'rejects guardian restoration for same-actor deletion with source %s',
       async (deletionSource) => {
-        await withLifecyclePermissions(
-          allLifecyclePermissions,
-          async () => {
-            const parent = await createActor(RoleCode.PARENT);
-
-            const child = await createChild(parent).expect(201);
-
-            const deletedAt = new Date();
-
-            await prisma.user.update({
-              where: { id: child.body.userId },
-              data: {
-                status: UserStatus.DEACTIVATED,
-                deletedAt,
-                deletedByUserId: parent.userId,
-                deletionSource,
-                deletionReason: lifecycleReason,
-                statusBeforeDeletion:
-                  UserStatus.PENDING_VERIFICATION,
-              },
-            });
-
-            await restoreChild(
-              parent,
-              child.body.userId,
-            ).expect(409);
-
-            await deleteChild(
-              parent,
-              child.body.userId,
-            ).expect(409);
-
-            const persisted = await prisma.user.findUniqueOrThrow({
-              where: { id: child.body.userId },
-            });
-
-            expect(persisted.status).toBe(UserStatus.DEACTIVATED);
-            expect(persisted.deletedAt).toEqual(deletedAt);
-            expect(persisted.deletionSource).toBe(deletionSource);
-          },
-        );
-      },
-    );
-
-    it('persists guardian provenance and clears it after restoration', async () => {
-      await withLifecyclePermissions(
-        allLifecyclePermissions,
-        async () => {
+        await withLifecyclePermissions(allLifecyclePermissions, async () => {
           const parent = await createActor(RoleCode.PARENT);
 
           const child = await createChild(parent).expect(201);
 
-          await deleteChild(parent, child.body.userId).expect(200);
+          const deletedAt = new Date();
 
-          const deleted = await prisma.user.findUniqueOrThrow({
+          await prisma.user.update({
+            where: { id: child.body.userId },
+            data: {
+              status: UserStatus.DEACTIVATED,
+              deletedAt,
+              deletedByUserId: parent.userId,
+              deletionSource,
+              deletionReason: lifecycleReason,
+              statusBeforeDeletion: UserStatus.PENDING_VERIFICATION,
+            },
+          });
+
+          await restoreChild(parent, child.body.userId).expect(409);
+
+          await deleteChild(parent, child.body.userId).expect(409);
+
+          const persisted = await prisma.user.findUniqueOrThrow({
             where: { id: child.body.userId },
           });
 
-          expect(deleted.deletionSource).toBe(
-            AccountDeletionSource.GUARDIAN,
-          );
+          expect(persisted.status).toBe(UserStatus.DEACTIVATED);
+          expect(persisted.deletedAt).toEqual(deletedAt);
+          expect(persisted.deletionSource).toBe(deletionSource);
+        });
+      },
+    );
 
-          await restoreChild(parent, child.body.userId).expect(200);
+    it('persists guardian provenance and clears it after restoration', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const parent = await createActor(RoleCode.PARENT);
 
-          const restored = await prisma.user.findUniqueOrThrow({
-            where: { id: child.body.userId },
-          });
+        const child = await createChild(parent).expect(201);
 
-          expect(restored.deletionSource).toBeNull();
-          expect(restored.deletedAt).toBeNull();
-          expect(restored.authVersion).toBe(
-            deleted.authVersion + 1,
-          );
-        },
-      );
+        await deleteChild(parent, child.body.userId).expect(200);
+
+        const deleted = await prisma.user.findUniqueOrThrow({
+          where: { id: child.body.userId },
+        });
+
+        expect(deleted.deletionSource).toBe(AccountDeletionSource.GUARDIAN);
+
+        await restoreChild(parent, child.body.userId).expect(200);
+
+        const restored = await prisma.user.findUniqueOrThrow({
+          where: { id: child.body.userId },
+        });
+
+        expect(restored.deletionSource).toBeNull();
+        expect(restored.deletedAt).toBeNull();
+        expect(restored.authVersion).toBe(deleted.authVersion + 1);
+      });
     });
 
     it('blocks deletion of a child with an independent email', async () => {
