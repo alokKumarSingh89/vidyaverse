@@ -1022,6 +1022,825 @@ describe('Guardian child creation E2E', () => {
     });
   });
 
+  const lifecycleReason = 'Guardian requested child account lifecycle change';
+
+  async function withLifecyclePermissions(
+    permissions: {
+      delete: boolean;
+      restore: boolean;
+      deletedList: boolean;
+    },
+    callback: () => Promise<void>,
+  ): Promise<void> {
+    const role = await prisma.role.findUniqueOrThrow({
+      where: { code: RoleCode.PARENT },
+    });
+
+    const requested = [
+      {
+        code: IDENTITY_PERMISSION.GUARDIAN_CHILDREN_DELETE,
+        granted: permissions.delete,
+      },
+      {
+        code: IDENTITY_PERMISSION.GUARDIAN_CHILDREN_RESTORE,
+        granted: permissions.restore,
+      },
+      {
+        code: IDENTITY_PERMISSION.GUARDIAN_CHILDREN_DELETED_LIST,
+        granted: permissions.deletedList,
+      },
+    ];
+
+    const mappings = await Promise.all(
+      requested.map(async (item) => {
+        const permission = await prisma.permission.findUniqueOrThrow({
+          where: { code: item.code },
+        });
+
+        const mapping = {
+          roleId: role.id,
+          permissionId: permission.id,
+        };
+
+        return {
+          mapping,
+          granted: item.granted,
+          original:
+            (await prisma.rolePermission.count({
+              where: mapping,
+            })) > 0,
+        };
+      }),
+    );
+
+    async function applyMappings(restoreOriginal: boolean): Promise<void> {
+      await prisma.$transaction(async (tx) => {
+        for (const item of mappings) {
+          const granted = restoreOriginal ? item.original : item.granted;
+
+          if (granted) {
+            await tx.rolePermission.createMany({
+              data: [item.mapping],
+              skipDuplicates: true,
+            });
+          } else {
+            await tx.rolePermission.deleteMany({
+              where: item.mapping,
+            });
+          }
+        }
+      });
+    }
+
+    try {
+      await applyMappings(false);
+      await callback();
+    } finally {
+      await applyMappings(true);
+    }
+  }
+
+  function deleteChild(
+    actor: AuthenticatedTestUser,
+    childUserId: string,
+    body: Record<string, unknown> = {
+      reason: lifecycleReason,
+    },
+  ) {
+    return request(app.getHttpServer())
+      .delete(`${endpoint}/${childUserId}`)
+      .set('Authorization', `Bearer ${actor.accessToken}`)
+      .send(body);
+  }
+
+  function restoreChild(
+    actor: AuthenticatedTestUser,
+    childUserId: string,
+    body: Record<string, unknown> = {
+      reason: lifecycleReason,
+    },
+  ) {
+    return request(app.getHttpServer())
+      .post(`${endpoint}/${childUserId}/restore`)
+      .set('Authorization', `Bearer ${actor.accessToken}`)
+      .send(body);
+  }
+
+  function listDeletedChildren(
+    actor: AuthenticatedTestUser,
+    query: {
+      limit?: string | number;
+      offset?: string | number;
+    } = {},
+  ) {
+    return request(app.getHttpServer())
+      .get(`${endpoint}/deleted`)
+      .set('Authorization', `Bearer ${actor.accessToken}`)
+      .query(query);
+  }
+
+  describe('Guardian child lifecycle', () => {
+    const allLifecyclePermissions = {
+      delete: true,
+      restore: true,
+      deletedList: true,
+    };
+
+    it('soft deletes an owned child and preserves its relationship', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const parent = await createActor(RoleCode.PARENT);
+
+        const child = await createChild(parent).expect(201);
+
+        const before = await prisma.user.findUniqueOrThrow({
+          where: { id: child.body.userId },
+        });
+
+        const response = await deleteChild(parent, child.body.userId).expect(
+          200,
+        );
+
+        expect(response.body).toMatchObject({
+          success: true,
+          userId: child.body.userId,
+          status: UserStatus.DEACTIVATED,
+          changed: true,
+          revokedSessions: 0,
+        });
+
+        expect(response.headers['cache-control']).toContain('no-store');
+
+        const persisted = await prisma.user.findUniqueOrThrow({
+          where: { id: child.body.userId },
+          include: { childProfile: true },
+        });
+
+        expect(persisted.status).toBe(UserStatus.DEACTIVATED);
+        expect(persisted.deletedAt).toBeInstanceOf(Date);
+        expect(persisted.deletedByUserId).toBe(parent.userId);
+
+        expect(persisted.statusBeforeDeletion).toBe(
+          UserStatus.PENDING_VERIFICATION,
+        );
+
+        expect(persisted.authVersion).toBe(before.authVersion + 1);
+
+        expect(persisted.childProfile).not.toBeNull();
+
+        const relationship =
+          await prisma.guardianChildRelationship.findUniqueOrThrow({
+            where: { id: child.body.relationshipId },
+          });
+
+        expect(relationship.status).toBe(
+          GuardianChildRelationshipStatus.ACTIVE,
+        );
+
+        expect(relationship.endedAt).toBeNull();
+      });
+    });
+
+    it('handles repeated deletion without changing the original timestamp', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const parent = await createActor(RoleCode.PARENT);
+        const child = await createChild(parent).expect(201);
+
+        const first = await deleteChild(parent, child.body.userId).expect(200);
+
+        const second = await deleteChild(parent, child.body.userId).expect(200);
+
+        expect(first.body.changed).toBe(true);
+        expect(second.body.changed).toBe(false);
+        expect(second.body.revokedSessions).toBe(0);
+
+        expect(second.body.deletedAt).toBe(first.body.deletedAt);
+      });
+    });
+
+    it('restores a deleted child to pending verification', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const parent = await createActor(RoleCode.PARENT);
+        const child = await createChild(parent).expect(201);
+
+        await deleteChild(parent, child.body.userId).expect(200);
+
+        const response = await restoreChild(parent, child.body.userId).expect(
+          200,
+        );
+
+        expect(response.body).toMatchObject({
+          success: true,
+          userId: child.body.userId,
+          previousStatus: UserStatus.DEACTIVATED,
+          status: UserStatus.PENDING_VERIFICATION,
+          deletedAt: null,
+          changed: true,
+        });
+
+        const persisted = await prisma.user.findUniqueOrThrow({
+          where: { id: child.body.userId },
+          include: {
+            credential: true,
+            roles: true,
+          },
+        });
+
+        expect(persisted.deletedAt).toBeNull();
+        expect(persisted.deletedByUserId).toBeNull();
+        expect(persisted.deletionReason).toBeNull();
+        expect(persisted.statusBeforeDeletion).toBeNull();
+
+        expect(persisted.email).toBeNull();
+        expect(persisted.emailVerifiedAt).toBeNull();
+        expect(persisted.credential).toBeNull();
+        expect(persisted.roles).toHaveLength(0);
+      });
+    });
+
+    it('handles repeated restoration safely', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const parent = await createActor(RoleCode.PARENT);
+        const child = await createChild(parent).expect(201);
+
+        await deleteChild(parent, child.body.userId).expect(200);
+
+        await restoreChild(parent, child.body.userId).expect(200);
+
+        const response = await restoreChild(parent, child.body.userId).expect(
+          200,
+        );
+
+        expect(response.body.changed).toBe(false);
+
+        expect(response.body.status).toBe(UserStatus.PENDING_VERIFICATION);
+      });
+    });
+
+    it('prevents deletion by another guardian', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const owner = await createActor(RoleCode.PARENT);
+        const stranger = await createActor(RoleCode.PARENT);
+
+        const child = await createChild(owner).expect(201);
+
+        await deleteChild(stranger, child.body.userId).expect(404);
+
+        const persisted = await prisma.user.findUniqueOrThrow({
+          where: { id: child.body.userId },
+        });
+
+        expect(persisted.deletedAt).toBeNull();
+      });
+    });
+
+    it('prevents restoration by another guardian', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const owner = await createActor(RoleCode.PARENT);
+        const stranger = await createActor(RoleCode.PARENT);
+
+        const child = await createChild(owner).expect(201);
+
+        await deleteChild(owner, child.body.userId).expect(200);
+
+        await restoreChild(stranger, child.body.userId).expect(404);
+
+        const persisted = await prisma.user.findUniqueOrThrow({
+          where: { id: child.body.userId },
+        });
+
+        expect(persisted.deletedAt).not.toBeNull();
+      });
+    });
+
+    it('does not grant deletion through restoration permission', async () => {
+      await withLifecyclePermissions(
+        {
+          delete: false,
+          restore: true,
+          deletedList: true,
+        },
+        async () => {
+          const parent = await createActor(RoleCode.PARENT);
+          const child = await createChild(parent).expect(201);
+
+          await deleteChild(parent, child.body.userId).expect(403);
+        },
+      );
+    });
+
+    it('does not grant restoration through deletion permission', async () => {
+      await withLifecyclePermissions(
+        {
+          delete: true,
+          restore: false,
+          deletedList: true,
+        },
+        async () => {
+          const parent = await createActor(RoleCode.PARENT);
+          const child = await createChild(parent).expect(201);
+
+          await deleteChild(parent, child.body.userId).expect(200);
+
+          await restoreChild(parent, child.body.userId).expect(403);
+        },
+      );
+    });
+
+    it('allows deletion without ordinary read or restore permission', async () => {
+      await withManagementPermissions(
+        { read: false, update: false },
+        async () => {
+          await withLifecyclePermissions(
+            {
+              delete: true,
+              restore: false,
+              deletedList: false,
+            },
+            async () => {
+              const parent = await createActor(RoleCode.PARENT);
+              const child = await createChild(parent).expect(201);
+
+              await deleteChild(parent, child.body.userId).expect(200);
+
+              await listChildren(parent).expect(403);
+              await listDeletedChildren(parent).expect(403);
+            },
+          );
+        },
+      );
+    });
+
+    it('allows restoration without ordinary read or delete permission', async () => {
+      await withManagementPermissions(
+        { read: false, update: false },
+        async () => {
+          await withLifecyclePermissions(allLifecyclePermissions, async () => {
+            const parent = await createActor(RoleCode.PARENT);
+            const child = await createChild(parent).expect(201);
+
+            await deleteChild(parent, child.body.userId).expect(200);
+
+            await withLifecyclePermissions(
+              {
+                delete: false,
+                restore: true,
+                deletedList: false,
+              },
+              async () => {
+                await restoreChild(parent, child.body.userId).expect(200);
+
+                await listChildren(parent).expect(403);
+              },
+            );
+          });
+        },
+      );
+    });
+
+    it('blocks deletion when multiple guardians are active', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const first = await createActor(RoleCode.PARENT);
+        const second = await createActor(RoleCode.PARENT);
+
+        const child = await createChild(first).expect(201);
+
+        await prisma.guardianChildRelationship.create({
+          data: {
+            guardianUserId: second.userId,
+            childUserId: child.body.userId,
+            status: GuardianChildRelationshipStatus.ACTIVE,
+          },
+        });
+
+        await deleteChild(first, child.body.userId).expect(409);
+
+        await deleteChild(second, child.body.userId).expect(409);
+
+        const persisted = await prisma.user.findUniqueOrThrow({
+          where: { id: child.body.userId },
+        });
+
+        expect(persisted.deletedAt).toBeNull();
+      });
+    });
+
+    it('blocks restoration when multiple guardians are active', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const first = await createActor(RoleCode.PARENT);
+        const second = await createActor(RoleCode.PARENT);
+
+        const child = await createChild(first).expect(201);
+
+        await deleteChild(first, child.body.userId).expect(200);
+
+        await prisma.guardianChildRelationship.create({
+          data: {
+            guardianUserId: second.userId,
+            childUserId: child.body.userId,
+            status: GuardianChildRelationshipStatus.ACTIVE,
+          },
+        });
+
+        await restoreChild(first, child.body.userId).expect(409);
+      });
+    });
+
+    it('blocks restoration of a child deleted by an administrator', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const parent = await createActor(RoleCode.PARENT);
+        const administrator = await createActor(RoleCode.SUPER_ADMIN);
+
+        const child = await createChild(parent).expect(201);
+
+        await prisma.user.update({
+          where: { id: child.body.userId },
+          data: {
+            status: UserStatus.DEACTIVATED,
+            deletedAt: new Date(),
+            deletedByUserId: administrator.userId,
+            deletionReason: lifecycleReason,
+            statusBeforeDeletion: UserStatus.PENDING_VERIFICATION,
+          },
+        });
+
+        await restoreChild(parent, child.body.userId).expect(409);
+      });
+    });
+
+    it('blocks deletion of a child with an independent email', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const parent = await createActor(RoleCode.PARENT);
+        const child = await createChild(parent).expect(201);
+
+        await prisma.user.update({
+          where: { id: child.body.userId },
+          data: {
+            email: `${randomUUID()}@example.test`,
+          },
+        });
+
+        await deleteChild(parent, child.body.userId).expect(409);
+      });
+    });
+
+    it('blocks lifecycle operations after the guardian relationship ends', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const parent = await createActor(RoleCode.PARENT);
+        const child = await createChild(parent).expect(201);
+
+        await prisma.guardianChildRelationship.update({
+          where: { id: child.body.relationshipId },
+          data: {
+            status: GuardianChildRelationshipStatus.ENDED,
+            endedAt: new Date(),
+          },
+        });
+
+        await deleteChild(parent, child.body.userId).expect(404);
+
+        await restoreChild(parent, child.body.userId).expect(404);
+      });
+    });
+
+    it('preserves lifecycle audit history across deletion and restoration', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const parent = await createActor(RoleCode.PARENT);
+        const child = await createChild(parent).expect(201);
+
+        await deleteChild(parent, child.body.userId).expect(200);
+
+        await restoreChild(parent, child.body.userId).expect(200);
+
+        const events = await prisma.accountLifecycleAuditEvent.findMany({
+          where: {
+            actorUserId: parent.userId,
+            targetUserId: child.body.userId,
+          },
+        });
+
+        expect(events).toHaveLength(2);
+
+        expect(events).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              action: 'ACCOUNT_DELETED',
+              previousStatus: UserStatus.PENDING_VERIFICATION,
+              resultingStatus: UserStatus.DEACTIVATED,
+              changed: true,
+              reason: lifecycleReason,
+            }),
+            expect.objectContaining({
+              action: 'ACCOUNT_RESTORED',
+              previousStatus: UserStatus.DEACTIVATED,
+              resultingStatus: UserStatus.PENDING_VERIFICATION,
+              changed: true,
+              reason: lifecycleReason,
+            }),
+          ]),
+        );
+      });
+    });
+
+    it('rejects lifecycle requests without authentication', async () => {
+      const childUserId = randomUUID();
+
+      await request(app.getHttpServer())
+        .delete(`${endpoint}/${childUserId}`)
+        .send({ reason: lifecycleReason })
+        .expect(401);
+
+      await request(app.getHttpServer())
+        .post(`${endpoint}/${childUserId}/restore`)
+        .send({ reason: lifecycleReason })
+        .expect(401);
+
+      await request(app.getHttpServer()).get(`${endpoint}/deleted`).expect(401);
+    });
+
+    it('rejects invalid lifecycle UUIDs', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const parent = await createActor(RoleCode.PARENT);
+
+        await deleteChild(parent, 'invalid-uuid').expect(400);
+
+        await restoreChild(parent, 'invalid-uuid').expect(400);
+      });
+    });
+
+    it.each([
+      {},
+      { reason: null },
+      { reason: '' },
+      { reason: 'A' },
+      { reason: 'A'.repeat(501) },
+      { reason: lifecycleReason, status: UserStatus.ACTIVE },
+      { reason: lifecycleReason, deletedByUserId: randomUUID() },
+    ])('rejects invalid lifecycle payload: %j', async (body) => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const parent = await createActor(RoleCode.PARENT);
+        const child = await createChild(parent).expect(201);
+
+        await deleteChild(parent, child.body.userId, body).expect(400);
+
+        await restoreChild(parent, child.body.userId, body).expect(400);
+
+        const persisted = await prisma.user.findUniqueOrThrow({
+          where: { id: child.body.userId },
+        });
+
+        expect(persisted.deletedAt).toBeNull();
+      });
+    });
+  });
+
+  describe('Deleted child listing', () => {
+    const allLifecyclePermissions = {
+      delete: true,
+      restore: true,
+      deletedList: true,
+    };
+
+    it('returns an empty list when no deleted children exist', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const parent = await createActor(RoleCode.PARENT);
+
+        const response = await listDeletedChildren(parent).expect(200);
+
+        expect(response.body).toEqual({
+          items: [],
+          pagination: {
+            limit: 20,
+            offset: 0,
+            total: 0,
+            hasMore: false,
+          },
+        });
+      });
+    });
+
+    it('returns only owned deleted children and minimal response fields', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const owner = await createActor(RoleCode.PARENT);
+        const stranger = await createActor(RoleCode.PARENT);
+
+        const ownDeleted = await createChild(owner).expect(201);
+
+        await createChild(owner).expect(201);
+
+        const otherDeleted = await createChild(stranger).expect(201);
+
+        const deletion = await deleteChild(
+          owner,
+          ownDeleted.body.userId,
+        ).expect(200);
+
+        await deleteChild(stranger, otherDeleted.body.userId).expect(200);
+
+        const response = await listDeletedChildren(owner).expect(200);
+
+        expect(response.body.items).toEqual([
+          {
+            ...ownDeleted.body,
+            status: UserStatus.DEACTIVATED,
+            deletedAt: deletion.body.deletedAt,
+          },
+        ]);
+
+        expect(response.body.pagination.total).toBe(1);
+
+        expect(response.headers['cache-control']).toContain('no-store');
+
+        expect(response.headers.pragma).toBe('no-cache');
+      });
+    });
+
+    it('excludes children with ended guardian relationships', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const parent = await createActor(RoleCode.PARENT);
+        const child = await createChild(parent).expect(201);
+
+        await deleteChild(parent, child.body.userId).expect(200);
+
+        await prisma.guardianChildRelationship.update({
+          where: { id: child.body.relationshipId },
+          data: {
+            status: GuardianChildRelationshipStatus.ENDED,
+            endedAt: new Date(),
+          },
+        });
+
+        const response = await listDeletedChildren(parent).expect(200);
+
+        expect(response.body.items).toEqual([]);
+        expect(response.body.pagination.total).toBe(0);
+      });
+    });
+
+    it('moves children between ordinary and deleted listings', async () => {
+      await withManagementPermissions(
+        { read: true, update: false },
+        async () => {
+          await withLifecyclePermissions(allLifecyclePermissions, async () => {
+            const parent = await createActor(RoleCode.PARENT);
+            const child = await createChild(parent).expect(201);
+
+            await deleteChild(parent, child.body.userId).expect(200);
+
+            const ordinary = await listChildren(parent).expect(200);
+
+            expect(ordinary.body.items).toEqual([]);
+
+            await getChild(parent, child.body.userId).expect(404);
+
+            const deleted = await listDeletedChildren(parent).expect(200);
+
+            expect(deleted.body.pagination.total).toBe(1);
+
+            await restoreChild(parent, child.body.userId).expect(200);
+
+            const restored = await listChildren(parent).expect(200);
+
+            expect(restored.body.items).toEqual([child.body]);
+
+            const remaining = await listDeletedChildren(parent).expect(200);
+
+            expect(remaining.body.items).toEqual([]);
+            expect(remaining.body.pagination.total).toBe(0);
+          });
+        },
+      );
+    });
+
+    it('does not grant deleted listing through ordinary read permission', async () => {
+      await withManagementPermissions(
+        { read: true, update: false },
+        async () => {
+          await withLifecyclePermissions(
+            {
+              delete: true,
+              restore: true,
+              deletedList: false,
+            },
+            async () => {
+              const parent = await createActor(RoleCode.PARENT);
+
+              await listChildren(parent).expect(200);
+              await listDeletedChildren(parent).expect(403);
+            },
+          );
+        },
+      );
+    });
+
+    it('allows deleted listing without ordinary read or mutation permissions', async () => {
+      await withManagementPermissions(
+        { read: false, update: false },
+        async () => {
+          await withLifecyclePermissions(
+            {
+              delete: false,
+              restore: false,
+              deletedList: true,
+            },
+            async () => {
+              const parent = await createActor(RoleCode.PARENT);
+
+              await listDeletedChildren(parent).expect(200);
+              await listChildren(parent).expect(403);
+            },
+          );
+        },
+      );
+    });
+
+    it('paginates deleted children without duplicate records', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const parent = await createActor(RoleCode.PARENT);
+
+        const ids: string[] = [];
+
+        for (let index = 0; index < 3; index += 1) {
+          const child = await createChild(parent, {
+            displayName: `Deleted Child ${index + 1}`,
+          }).expect(201);
+
+          ids.push(child.body.userId);
+
+          await deleteChild(parent, child.body.userId).expect(200);
+        }
+
+        const first = await listDeletedChildren(parent, {
+          limit: 2,
+          offset: 0,
+        }).expect(200);
+
+        const second = await listDeletedChildren(parent, {
+          limit: 2,
+          offset: 2,
+        }).expect(200);
+
+        expect(first.body.pagination).toEqual({
+          limit: 2,
+          offset: 0,
+          total: 3,
+          hasMore: true,
+        });
+
+        expect(second.body.pagination).toEqual({
+          limit: 2,
+          offset: 2,
+          total: 3,
+          hasMore: false,
+        });
+
+        const returnedIds = [...first.body.items, ...second.body.items].map(
+          (item: { userId: string }) => item.userId,
+        );
+
+        expect(new Set(returnedIds).size).toBe(3);
+        expect(returnedIds.sort()).toEqual(ids.sort());
+      });
+    });
+
+    it.each([
+      { limit: 0 },
+      { limit: 101 },
+      { limit: 1.5 },
+      { limit: 'invalid' },
+      { offset: -1 },
+      { offset: 100001 },
+      { offset: 'invalid' },
+    ])('rejects invalid deleted-list pagination: %j', async (query) => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const parent = await createActor(RoleCode.PARENT);
+
+        await listDeletedChildren(parent, query).expect(400);
+      });
+    });
+
+    it('rejects lifecycle operations after guardian session revocation', async () => {
+      await withLifecyclePermissions(allLifecyclePermissions, async () => {
+        const parent = await createActor(RoleCode.PARENT);
+        const child = await createChild(parent).expect(201);
+
+        await prisma.session.update({
+          where: { id: parent.sessionId },
+          data: {
+            status: SessionStatus.REVOKED,
+            revokedAt: new Date(),
+            revocationReason: SessionRevocationReason.ACCOUNT_SUSPENDED,
+          },
+        });
+
+        await listDeletedChildren(parent).expect(401);
+
+        await deleteChild(parent, child.body.userId).expect(401);
+
+        await restoreChild(parent, child.body.userId).expect(401);
+      });
+    });
+  });
+
   describe('Rate limiting', () => {
     it('rejects the sixth creation request within the rate limit window', async () => {
       const parent = await createActor(RoleCode.PARENT);
