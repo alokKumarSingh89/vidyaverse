@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Atom, Cog, Orbit, RotateCcw } from 'lucide-react';
 
 import { SectionHeading } from '@/components/ui/section-heading';
+import { ExplorationWorkspace } from '@/components/visualization/exploration-workspace';
 import { localize } from '@/lib/public/catalog';
 
 import type { Locale } from '@/lib/i18n/public-messages';
@@ -145,12 +146,18 @@ export function LearningMethodology({ locale }: Readonly<{ locale: Locale }>) {
           </div>
 
           <div className="vv-exploration-stage">
-            <ExplorationCanvas
+            <ExplorationWorkspace
               mode={mode}
-              angle={state.angle}
-              zoom={state.zoom}
-              labels={state.labels}
               locale={locale}
+              fallback={
+                <ExplorationCanvas
+                  mode={mode}
+                  angle={state.angle}
+                  zoom={state.zoom}
+                  labels={state.labels}
+                  locale={locale}
+                />
+              }
             />
           </div>
 
