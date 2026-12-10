@@ -13,10 +13,8 @@ import {
   Plus,
 } from 'lucide-react';
 
-import {
-  motion,
-  useReducedMotion,
-} from 'motion/react';
+import { motion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import {
   faqCategories,
@@ -40,7 +38,7 @@ export function PublicFaq({
 
   const id = useId();
 
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   const [category, setCategory] =
     useState<FaqCategory>('all');

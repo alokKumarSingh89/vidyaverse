@@ -2,10 +2,8 @@
 
 import { useId, useState } from 'react';
 
-import {
-  motion,
-  useReducedMotion,
-} from 'motion/react';
+import { motion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import type {
   ConceptId,
@@ -24,7 +22,7 @@ function FractionVisual({
   const [total, setTotal] = useState(4);
   const [selected, setSelected] = useState(3);
 
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   const percentage = Math.round(
     (selected / total) * 100,
@@ -196,7 +194,7 @@ function WaterVisual({
   const [rotation, setRotation] = useState(0);
   const [labels, setLabels] = useState(true);
 
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   const angle = 104.5 / 2 * Math.PI / 180;
 

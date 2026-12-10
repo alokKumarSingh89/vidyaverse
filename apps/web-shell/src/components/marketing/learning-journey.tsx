@@ -19,7 +19,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-import { motion, useInView, useReducedMotion } from 'motion/react';
+import { motion, useInView } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import { LaboratoryAnimation, type LaboratoryKind } from './laboratory-animation';
 
@@ -231,7 +232,7 @@ export function LearningJourney({
 }>) {
   const hi = locale === 'hi';
 
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   const sectionRef = useRef<HTMLElement>(null);
 

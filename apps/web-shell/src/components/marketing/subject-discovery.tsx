@@ -23,11 +23,8 @@ import {
   X,
 } from 'lucide-react';
 
-import {
-  AnimatePresence,
-  motion,
-  useReducedMotion,
-} from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import {
   localize,
@@ -187,7 +184,7 @@ export function SubjectDiscovery({
 }>) {
   const hi = locale === 'hi';
   const language = hi ? 1 : 0;
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   const [category, setCategory] = useState('all');
 

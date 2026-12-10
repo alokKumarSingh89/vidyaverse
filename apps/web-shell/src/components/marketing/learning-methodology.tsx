@@ -10,7 +10,8 @@ import {
   RotateCcw,
 } from 'lucide-react';
 
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import { localize } from '@/lib/public/catalog';
 
@@ -51,7 +52,7 @@ export function LearningMethodology({
   locale,
 }: Readonly<{ locale: Locale }>) {
   const hi = locale === 'hi';
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   const [mode, setMode] =
     useState<ExplorationId>('space');

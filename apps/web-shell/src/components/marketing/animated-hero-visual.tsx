@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useReducedMotion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 import { useState } from 'react';
 
 const HeroVisual = dynamic(
@@ -17,7 +17,7 @@ const HeroVisual = dynamic(
 export function AnimatedHeroVisual({
   locale,
 }: Readonly<{ locale: 'en' | 'hi' }>) {
-  const reduced = useReducedMotion();
+  const reduced = useSafeReducedMotion();
   const [enabled, setEnabled] = useState(false);
   const [playing, setPlaying] = useState(true);
 

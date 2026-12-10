@@ -1,6 +1,7 @@
 'use client';
 
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 import type { ReactNode } from 'react';
 
 interface RevealProps {
@@ -10,7 +11,7 @@ interface RevealProps {
 }
 
 export function Reveal({ children, className, delay = 0 }: Readonly<RevealProps>) {
-  const reduced = useReducedMotion();
+  const reduced = useSafeReducedMotion();
 
   return (
     <motion.div

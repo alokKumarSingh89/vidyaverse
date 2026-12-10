@@ -11,7 +11,7 @@ import {
 
 import type { ReactNode } from 'react';
 
-import { useReducedMotion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import {
   Box,
@@ -69,7 +69,7 @@ export function ExplorationWorkspace({
   const hi = locale === 'hi';
   const language = hi ? 1 : 0;
 
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   const container = useRef<HTMLDivElement>(null);
 

@@ -21,10 +21,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-import {
-  motion,
-  useReducedMotion,
-} from 'motion/react';
+import { motion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import { GeometryPreview } from './geometry-preview';
 
@@ -234,7 +232,7 @@ export function ProductHero({
 }>) {
   const hi = locale === 'hi';
 
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   const [additionalMode, setAdditionalMode] = useState<
     'space' | 'molecule' | null

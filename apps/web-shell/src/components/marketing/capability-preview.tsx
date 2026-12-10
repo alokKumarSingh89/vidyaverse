@@ -11,10 +11,8 @@ import {
   Users,
 } from 'lucide-react';
 
-import {
-  motion,
-  useReducedMotion,
-} from 'motion/react';
+import { motion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import type {
   Locale,
@@ -42,7 +40,7 @@ export function CapabilityPreview({
 
   const id = useId();
 
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   const [role, setRole] =
     useState<DashboardRole>('student');

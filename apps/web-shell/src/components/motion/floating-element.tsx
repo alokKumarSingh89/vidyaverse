@@ -1,6 +1,7 @@
 'use client';
 
-import { motion, useInView, useReducedMotion } from 'motion/react';
+import { motion, useInView } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
@@ -20,7 +21,7 @@ export function FloatingElement({
 }: Readonly<FloatingElementProps>) {
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInView(ref);
-  const reduced = useReducedMotion();
+  const reduced = useSafeReducedMotion();
 
   const active = visible && reduced === false && !paused;
 

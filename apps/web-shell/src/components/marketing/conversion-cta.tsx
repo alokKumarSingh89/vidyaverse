@@ -10,17 +10,15 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-import {
-  motion,
-  useReducedMotion,
-} from 'motion/react';
+import { motion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import type {
   Locale,
 } from '@/lib/i18n/public-messages';
 
 function DiscoveryArtwork() {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   const id = useId();
 

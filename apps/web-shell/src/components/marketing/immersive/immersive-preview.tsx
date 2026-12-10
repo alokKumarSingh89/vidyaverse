@@ -28,11 +28,8 @@ import {
   RotateCcw,
 } from 'lucide-react';
 
-import {
-  motion,
-  useInView,
-  useReducedMotion,
-} from 'motion/react';
+import { motion, useInView } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import {
   getImmersiveStation,
@@ -126,7 +123,7 @@ export function ImmersivePreview({
   );
 
   const reducedMotion =
-    useReducedMotion() !== false;
+    useSafeReducedMotion() !== false;
 
   const [station, setStation] =
     useState<StationId>('overview');

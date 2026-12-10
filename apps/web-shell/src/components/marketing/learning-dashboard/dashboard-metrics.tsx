@@ -1,9 +1,7 @@
 'use client';
 
-import {
-  motion,
-  useReducedMotion,
-} from 'motion/react';
+import { motion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import type {
   LucideIcon,
@@ -22,7 +20,7 @@ export function DashboardMetrics({
 }: Readonly<{
   metrics: readonly DashboardMetric[];
 }>) {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   return (
     <div className="vv-dashboard-metrics">
@@ -83,7 +81,7 @@ export function DashboardProgress({
   label: string;
   color?: string;
 }>) {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   const progress = Math.max(
     0,

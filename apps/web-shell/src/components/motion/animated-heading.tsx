@@ -1,6 +1,7 @@
 'use client';
 
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 interface AnimatedHeadingProps {
   text: string;
@@ -8,7 +9,7 @@ interface AnimatedHeadingProps {
 }
 
 export function AnimatedHeading({ text, className }: Readonly<AnimatedHeadingProps>) {
-  const reduced = useReducedMotion();
+  const reduced = useSafeReducedMotion();
 
   return (
     <motion.span

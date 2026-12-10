@@ -13,11 +13,8 @@ import {
   Shapes,
   X,
 } from 'lucide-react';
-import {
-  AnimatePresence,
-  motion,
-  useReducedMotion,
-} from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import { BrandLogo } from '@/components/brand/brand-logo';
 import {
@@ -160,7 +157,7 @@ export function PublicHeader({
   const [exploreOpen, setExploreOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
-  const reduced = useReducedMotion();
+  const reduced = useSafeReducedMotion();
 
   const headerRef = useRef<HTMLElement>(null);
   const exploreButtonRef = useRef<HTMLButtonElement>(null);

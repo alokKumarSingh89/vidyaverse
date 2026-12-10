@@ -21,11 +21,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-import {
-  AnimatePresence,
-  motion,
-  useReducedMotion,
-} from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import type {
   ConceptId,
@@ -80,7 +77,7 @@ export function AiLearningPreview({
 }>) {
   const hi = locale === 'hi';
 
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   const [conceptId, setConceptId] =
     useState<ConceptId>('fractions');

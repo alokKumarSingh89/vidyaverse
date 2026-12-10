@@ -22,11 +22,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-import {
-  AnimatePresence,
-  motion,
-  useReducedMotion,
-} from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import {
   localize,
@@ -189,7 +186,7 @@ export function EducationLevels({
   const hi = locale === 'hi';
   const language = hi ? 1 : 0;
   const messages = getPublicMessages(locale);
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   const [filter, setFilter] = useState<Filter>('all');
 

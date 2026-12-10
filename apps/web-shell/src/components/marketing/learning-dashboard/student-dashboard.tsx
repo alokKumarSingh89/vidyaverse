@@ -16,11 +16,8 @@ import {
   Target,
 } from 'lucide-react';
 
-import {
-  AnimatePresence,
-  motion,
-  useReducedMotion,
-} from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import {
   demoProfile,
@@ -58,7 +55,7 @@ function LessonArtwork({
   subject: SubjectId;
   locale: DashboardLocale;
 }>) {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   return (
     <svg
@@ -234,7 +231,7 @@ export function StudentDashboard({
 }: Readonly<StudentDashboardProps>) {
   const hi = locale === 'hi';
 
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   const [subjectId, setSubjectId] =
     useState<SubjectId>('mathematics');

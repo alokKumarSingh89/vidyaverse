@@ -2,10 +2,8 @@
 
 import { useState } from 'react';
 
-import {
-  motion,
-  useReducedMotion,
-} from 'motion/react';
+import { motion } from 'motion/react';
+import { useSafeReducedMotion } from '@/hooks/use-safe-reduced-motion';
 
 import {
   weeklyActivity,
@@ -24,7 +22,7 @@ export function LearningActivityChart({
 }>) {
   const hi = locale === 'hi';
 
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSafeReducedMotion();
 
   const [period, setPeriod] =
     useState<ActivityPeriod>('current');
