@@ -56,7 +56,10 @@ import type { RoleManagementContext } from '../types/role-management-transaction
 
 import { acquireRoleManagementLock } from '../utils/authorization-lock.util.js';
 
-import { assertOrdinaryAdministrativeTarget } from '../utils/child-account-protection.util.js';
+import {
+  assertOrdinaryAdministrativeReadTarget,
+  assertOrdinaryAdministrativeTarget,
+} from '../utils/child-account-protection.util.js';
 
 import { canManagePermissionBoundary } from '../utils/effective-permission-policy.util.js';
 
@@ -106,6 +109,12 @@ export class RoleManagementService {
         actor,
         targetUserId,
         IDENTITY_PERMISSION.ROLE_READ,
+      );
+
+      await assertOrdinaryAdministrativeReadTarget(
+        transaction,
+        targetUserId,
+        ROLE_MANAGEMENT_ERROR.USER_NOT_FOUND,
       );
 
       this.assertTargetManagement(context);
