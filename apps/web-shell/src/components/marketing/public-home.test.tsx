@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 
 import { describe, it, expect } from 'vitest';
 
@@ -10,34 +10,245 @@ describe('public homepage', () => {
     return render(<PublicHome catalog={mockCatalogProvider.getCatalog()} />);
   }
 
+  function showcase() {
+    return within(
+      screen.getByRole('region', {
+        name: 'Interactive learning experiences',
+      }),
+    );
+  }
+
   it('renders the product heading', () => {
     mount();
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Experience learning.');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Understand it.');
   });
 
-  it('switches to the cube demonstration', () => {
+  it('renders the cube demonstration by default', () => {
     mount();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next demo' }));
+    expect(
+      showcase().getByRole('heading', {
+        name: 'Explore a cube',
+      }),
+    ).toBeVisible();
+  });
 
-    expect(screen.getByRole('heading', { name: 'Explore a cube' })).toBeVisible();
+  it('switches to geometry and back using carousel navigation', () => {
+    mount();
+
+    fireEvent.click(
+      showcase().getByRole('button', {
+        name: 'Next demo',
+      }),
+    );
+
+    expect(
+      showcase().getByRole('button', {
+        name: 'Geometry',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      showcase().queryByRole('heading', {
+        name: 'Explore a cube',
+      }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      showcase().getByRole('button', {
+        name: 'Previous demo',
+      }),
+    );
+
+    expect(
+      showcase().getByRole('heading', {
+        name: 'Explore a cube',
+      }),
+    ).toBeVisible();
+  });
+
+  it('keeps inactive demonstrations mounted and inaccessible', () => {
+    const { container } = mount();
+
+    const panels = container.querySelectorAll('.vv-hero-demo-panel');
+
+    expect(panels).toHaveLength(2);
+
+    expect(panels[0]).toHaveAttribute('aria-hidden', 'false');
+
+    expect(panels[1]).toHaveAttribute('aria-hidden', 'true');
+
+    expect(panels[1]).toHaveAttribute('inert');
+
+    fireEvent.click(
+      showcase().getByRole('button', {
+        name: 'Geometry',
+      }),
+    );
+
+    expect(panels[0]).toHaveAttribute('aria-hidden', 'true');
+
+    expect(panels[0]).toHaveAttribute('inert');
+
+    expect(panels[1]).toHaveAttribute('aria-hidden', 'false');
+
+    expect(panels[1]).not.toHaveAttribute('inert');
+  });
+
+  it('preserves geometry values when switching demonstrations', () => {
+    mount();
+
+    fireEvent.click(
+      showcase().getByRole('button', {
+        name: 'Geometry',
+      }),
+    );
+
+    fireEvent.change(
+      showcase().getByRole('slider', {
+        name: 'Base',
+      }),
+      {
+        target: { value: '10' },
+      },
+    );
+
+    fireEvent.click(
+      showcase().getByRole('button', {
+        name: '3D shapes',
+      }),
+    );
+
+    fireEvent.click(
+      showcase().getByRole('button', {
+        name: 'Geometry',
+      }),
+    );
+
+    expect(
+      showcase().getByRole('slider', {
+        name: 'Base',
+      }),
+    ).toHaveValue('10');
+
+    expect(showcase().getByText('25 cm²')).toBeVisible();
+  });
+
+  it('supports direct demonstration selection', () => {
+    mount();
+
+    const geometry = showcase().getByRole('button', {
+      name: 'Geometry',
+    });
+
+    fireEvent.click(geometry);
+
+    expect(geometry).toHaveAttribute('aria-pressed', 'true');
+
+    const cube = showcase().getByRole('button', {
+      name: '3D shapes',
+    });
+
+    fireEvent.click(cube);
+
+    expect(cube).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      showcase().getByRole('heading', {
+        name: 'Explore a cube',
+      }),
+    ).toBeVisible();
+  });
+
+  it('supports cube rotation, zoom and reset', () => {
+    mount();
+
+    const rotation = showcase().getByRole('slider', { name: /Rotation/ });
+
+    const zoom = showcase().getByRole('slider', { name: /Zoom/ });
+
+    fireEvent.change(rotation, {
+      target: { value: '180' },
+    });
+
+    fireEvent.change(zoom, {
+      target: { value: '1.5' },
+    });
+
+    expect(rotation).toHaveValue('180');
+    expect(zoom).toHaveValue('1.5');
+
+    fireEvent.click(
+      showcase().getByRole('button', {
+        name: 'Reset',
+      }),
+    );
+
+    expect(rotation).toHaveValue('25');
+    expect(zoom).toHaveValue('1');
+  });
+
+  it('preserves cube controls when switching demonstrations', () => {
+    mount();
+
+    fireEvent.change(
+      showcase().getByRole('slider', {
+        name: /Rotation/,
+      }),
+      {
+        target: { value: '120' },
+      },
+    );
+
+    fireEvent.click(
+      showcase().getByRole('button', {
+        name: 'Next demo',
+      }),
+    );
+
+    fireEvent.click(
+      showcase().getByRole('button', {
+        name: 'Next demo',
+      }),
+    );
+
+    expect(
+      showcase().getByRole('slider', {
+        name: /Rotation/,
+      }),
+    ).toHaveValue('120');
   });
 
   it('switches public content to Hindi', () => {
     mount();
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), {
-      target: { value: 'hi' },
-    });
+    fireEvent.change(
+      screen.getByRole('combobox', {
+        name: 'Language',
+      }),
+      {
+        target: { value: 'hi' },
+      },
+    );
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('सीखने का अनुभव करें।');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('समझें।');
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'घन को घुमाएँ',
+      }),
+    ).toBeVisible();
   });
 
   it('preserves the registration entry point', () => {
     mount();
 
-    expect(screen.getByRole('link', { name: 'Register' })).toHaveAttribute('href', '/register');
+    expect(
+      screen.getByRole('link', {
+        name: 'Register',
+      }),
+    ).toHaveAttribute('href', '/register');
   });
 
   it('clearly labels the scripted AI preview', () => {
@@ -49,9 +260,17 @@ describe('public homepage', () => {
   it('supports sample practice', () => {
     mount();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Practice' }));
+    fireEvent.click(
+      screen.getByRole('tab', {
+        name: 'Practice',
+      }),
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: '24' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: '24',
+      }),
+    );
 
     expect(screen.getByText('Correct!')).toBeVisible();
   });

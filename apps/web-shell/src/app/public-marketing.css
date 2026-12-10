@@ -432,83 +432,712 @@
   border-radius: 20px;
 }
 
+/* Premium public hero */
+
 .vv-public .vv-premium-hero {
   position: relative;
   isolation: isolate;
-  gap: clamp(32px, 5vw, 80px);
-  padding-block: clamp(48px, 6vw, 96px);
+  display: grid;
+  align-items: center;
+  gap: clamp(28px, 4vw, 64px);
+  padding-block: clamp(36px, 4vw, 60px);
+  scroll-margin-top: 90px;
 }
 
 .vv-public .vv-premium-hero::before {
   position: absolute;
   inset: 0;
   z-index: -1;
-  border-radius: 32px;
+  border-radius: 28px;
   background:
-    radial-gradient(ellipse at 90% 20%, #e9e5ff 0%, transparent 55%),
-    radial-gradient(ellipse at 10% 90%, #ecfdf5 0%, transparent 45%), #f8f9ff;
+    radial-gradient(ellipse at 95% 10%, #eae6ff 0%, transparent 55%),
+    radial-gradient(ellipse at 5% 95%, #edfdf7 0%, transparent 45%), #f8f9ff;
   content: '';
+}
+
+.vv-public .vv-hero-copy {
+  min-width: 0;
 }
 
 .vv-public .vv-hero-eyebrow {
   display: inline-flex;
   width: fit-content;
-  padding: 8px 14px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
   border: 1px solid #cce8df;
   border-radius: 999px;
   background: #ffffff;
-  font-size: 13px;
+  color: #0f766e;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.vv-hero-eyebrow-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #0f766e;
+}
+
+.vv-public .vv-hero-heading {
+  margin-top: 22px;
+  font-size: clamp(2.5rem, 4.2vw, 4rem);
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+}
+
+.vv-public:lang(hi) .vv-hero-heading {
+  line-height: 1.4;
+  letter-spacing: normal;
 }
 
 .vv-public .vv-hero-description {
-  font-size: clamp(1.0625rem, 1.5vw, 1.25rem);
-  line-height: 1.8;
+  max-width: 540px;
+  margin-top: 22px;
+  color: #526078;
+  font-size: clamp(1rem, 1.35vw, 1.125rem);
+  line-height: 1.75;
+}
+
+.vv-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
 }
 
 .vv-public .vv-hero-primary,
 .vv-public .vv-hero-secondary {
   display: inline-flex;
-  min-height: 56px;
+  min-height: 50px;
   align-items: center;
   justify-content: center;
-  padding-inline: 28px;
-  transition: background-color 180ms ease;
+  gap: 10px;
+  padding-inline: 22px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.vv-public .vv-hero-primary {
+  background: #4338ca;
+  color: #ffffff;
 }
 
 .vv-public .vv-hero-primary:hover {
   background: #3730a3;
+  box-shadow: 0 6px 20px rgb(67 56 202 / 18%);
+}
+
+.vv-public .vv-hero-secondary {
+  border: 1px solid #dce1ec;
+  background: #ffffff;
+  color: #172033;
+}
+
+.vv-public .vv-hero-secondary svg {
+  color: #4338ca;
 }
 
 .vv-public .vv-hero-secondary:hover {
   background: #eef2ff;
 }
 
+.vv-hero-benefits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid #dfe4ef;
+}
+
+.vv-hero-benefits > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.vv-hero-benefits svg {
+  flex-shrink: 0;
+  color: #4338ca;
+}
+
+.vv-hero-pilot {
+  margin-top: 16px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.vv-hero-showcase {
+  width: 100%;
+  min-width: 0;
+}
+
 .vv-public .vv-hero-demo {
-  padding: clamp(12px, 2vw, 24px);
-  border: 1px solid rgb(255 255 255 / 90%);
-  border-radius: 28px;
-  background: rgb(255 255 255 / 65%);
-  box-shadow: 0 24px 64px rgb(67 56 202 / 10%);
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #e4e7f0;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 16px 48px rgb(67 56 202 / 8%);
+}
+
+.vv-hero-demo-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vv-hero-demo-kicker {
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+}
+
+.vv-hero-demo-caption {
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.vv-hero-demo-navigation {
+  display: flex;
+  gap: 6px;
+}
+
+.vv-hero-demo-navigation button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+}
+
+.vv-hero-demo-navigation button:hover {
+  border-color: #c7d2fe;
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.vv-hero-demo-selector {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-block: 16px;
+  padding: 4px;
+  border-radius: 11px;
+  background: #f1f5f9;
+}
+
+.vv-hero-demo-selector button {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vv-hero-demo-selector button.is-active {
+  border-color: #e2e8f0;
+  background: #ffffff;
+  color: #4338ca;
+  box-shadow: 0 2px 5px rgb(23 32 51 / 5%);
+}
+
+.vv-hero-demo-content {
+  min-width: 0;
+}
+
+.vv-cube-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.vv-cube-category {
+  color: #4338ca;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.vv-cube-heading h2 {
+  margin-top: 4px;
+  color: #172033;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.vv-cube-heading-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 12px;
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.vv-cube-stage {
+  position: relative;
+  display: grid;
+  height: 240px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid #e3e5f3;
+  border-radius: 14px;
+  perspective: 700px;
+  background:
+    linear-gradient(rgb(99 102 241 / 6%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(99 102 241 / 6%) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 45%, #ffffff, #eef0ff);
+  background-size:
+    24px 24px,
+    24px 24px,
+    100% 100%;
+}
+
+.vv-cube-stage-label {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 3px 9px;
+  border: 1px solid #ddd6fe;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #4338ca;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.vv-cube-shadow {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  width: 144px;
+  height: 18px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: rgb(67 56 202 / 18%);
+  filter: blur(10px);
+}
+
+.vv-cube-object {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  transform-style: preserve-3d;
+}
+
+.vv-cube-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 75%);
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 700;
+  backface-visibility: hidden;
+}
+
+.vv-cube-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 14px;
+}
+
+.vv-cube-controls label {
+  min-width: 0;
+}
+
+.vv-cube-controls label > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #475569;
+  font-size: 12px;
+}
+
+.vv-cube-controls strong {
+  color: #172033;
+  font-weight: 600;
+}
+
+.vv-cube-controls input {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  accent-color: #4338ca;
+  cursor: pointer;
+}
+
+.vv-cube-properties {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 10px;
+  padding-block: 10px;
+  border: 1px solid #e0e7ff;
+  border-radius: 12px;
+  background: #f5f5ff;
+}
+
+.vv-cube-properties > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.vv-cube-properties > div + div {
+  border-left: 1px solid #dddff1;
+}
+
+.vv-cube-properties strong {
+  color: #4338ca;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.vv-cube-properties span {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.vv-cube-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.vv-cube-footer > span {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.vv-cube-footer button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: #4338ca;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vv-hero-geometry {
+  min-width: 0;
+}
+
+.vv-hero-geometry .vv-marketing-card {
+  padding: 14px;
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.vv-hero-geometry svg {
+  max-width: 100%;
+}
+
+.vv-hero-geometry svg:not([class*='lucide']) {
+  max-height: 240px;
+}
+
+.vv-hero-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.vv-hero-pagination button {
+  display: grid;
+  width: 36px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.vv-hero-pagination button span {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #cbd5e1;
+}
+
+.vv-hero-pagination button.is-active span {
+  width: 26px;
+  background: #4338ca;
 }
 
 @media (min-width: 1024px) {
   .vv-public .vv-premium-hero {
-    grid-template-columns: 1.05fr 1fr;
-    min-height: 600px;
+    grid-template-columns:
+      minmax(0, 1.05fr)
+      minmax(0, 1fr);
+  }
+
+  .vv-hero-showcase {
+    max-width: 580px;
+    justify-self: end;
+  }
+}
+
+@media (max-width: 1023px) {
+  .vv-hero-copy {
+    max-width: 720px;
+  }
+
+  .vv-hero-showcase {
+    max-width: 680px;
+    margin-inline: auto;
   }
 }
 
 @media (max-width: 639px) {
+  .vv-public .vv-premium-hero {
+    gap: 28px;
+    padding-block: 32px;
+  }
+
   .vv-public .vv-premium-hero::before {
     border-radius: 0;
   }
 
-  .vv-public .vv-hero-demo {
-    padding: 10px;
+  .vv-public .vv-hero-heading {
+    margin-top: 18px;
+    font-size: clamp(2rem, 8vw, 2.75rem);
+  }
+
+  .vv-public .vv-hero-description {
+    margin-top: 16px;
+  }
+
+  .vv-hero-actions {
+    margin-top: 22px;
   }
 
   .vv-public .vv-hero-primary,
   .vv-public .vv-hero-secondary {
     flex: 1 1 100%;
   }
+
+  .vv-hero-benefits {
+    gap: 10px 16px;
+    margin-top: 22px;
+  }
+
+  .vv-public .vv-hero-demo {
+    padding: 12px;
+    border-radius: 16px;
+  }
+
+  .vv-cube-stage {
+    height: 220px;
+  }
+
+  .vv-cube-controls {
+    gap: 12px;
+  }
+
+  .vv-hero-demo-kicker {
+    font-size: 10px;
+  }
+
+  .vv-hero-demo-selector button {
+    font-size: 12px;
+  }
 }
+
+/* End premium public hero */
+
+/* Hero demonstration layout stability */
+
+.vv-public .vv-hero-demo-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  min-width: 0;
+}
+
+.vv-hero-demo-panel {
+  grid-area: 1 / 1;
+  display: grid;
+  min-width: 0;
+  align-items: stretch;
+}
+
+.vv-hero-demo-panel[aria-hidden='true'] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.vv-hero-demo-panel > .vv-cube-demo,
+.vv-hero-demo-panel > .vv-hero-geometry {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+/* Remove the nested geometry card inside the hero. */
+
+.vv-public .vv-hero-geometry > section {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Consistent demonstration heading. */
+
+.vv-hero-geometry > section > div:first-child {
+  min-height: 48px;
+  margin-bottom: 14px;
+}
+
+.vv-hero-geometry > section > div:first-child p:first-child {
+  font-size: 10px;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+}
+
+.vv-hero-geometry > section > div:first-child h2 {
+  margin-top: 4px;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.vv-hero-geometry > section > div:first-child p:last-child {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Match the visualization canvas dimensions. */
+
+.vv-public .vv-hero-geometry > section > svg {
+  display: block;
+  width: 100%;
+  height: 240px;
+  max-height: none;
+  flex-shrink: 0;
+  border: 1px solid #e3e5f3;
+  border-radius: 14px;
+}
+
+/* Compact geometry controls. */
+
+.vv-hero-geometry > section > svg + div {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 14px;
+}
+
+.vv-hero-geometry label {
+  min-width: 0;
+}
+
+.vv-hero-geometry label > span {
+  font-size: 12px;
+}
+
+.vv-hero-geometry input[type='range'] {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  accent-color: #4338ca;
+  cursor: pointer;
+}
+
+/* Consistent results panel. */
+
+.vv-hero-geometry > section > div[aria-live] {
+  min-height: 68px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 1px solid #e0e7ff;
+  border-radius: 12px;
+  background: #f5f5ff;
+}
+
+.vv-hero-geometry > section > div[aria-live] p:last-child {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+/* Keep footer controls aligned at the bottom. */
+
+.vv-hero-geometry > section > div:last-child {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.vv-hero-geometry > section > div:last-child button {
+  min-height: 44px;
+  font-size: 12px;
+}
+
+.vv-cube-footer {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+@media (max-width: 639px) {
+  .vv-public .vv-hero-geometry > section > svg {
+    height: 220px;
+  }
+
+  .vv-hero-geometry > section > svg + div {
+    gap: 12px;
+  }
+}
+
+/* End hero demonstration layout stability */

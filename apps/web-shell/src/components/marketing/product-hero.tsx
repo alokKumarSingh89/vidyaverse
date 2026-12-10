@@ -2,186 +2,317 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+
+import {
+  ArrowRight,
+  Box,
+  ChevronLeft,
+  ChevronRight,
+  Languages,
+  PlayCircle,
+  RotateCcw,
+  Shapes,
+} from 'lucide-react';
 
 import { GeometryPreview } from './geometry-preview';
 import type { Locale } from '@/lib/i18n/public-messages';
 
 const faces = [
-  'rotateY(0deg)',
-  'rotateY(90deg)',
-  'rotateY(180deg)',
-  'rotateY(270deg)',
-  'rotateX(90deg)',
-  'rotateX(-90deg)',
-];
+  { rotation: 'rotateY(0deg)', color: '#6366f1' },
+  { rotation: 'rotateY(90deg)', color: '#4338ca' },
+  { rotation: 'rotateY(180deg)', color: '#818cf8' },
+  { rotation: 'rotateY(270deg)', color: '#4f46e5' },
+  { rotation: 'rotateX(90deg)', color: '#a5b4fc' },
+  { rotation: 'rotateX(-90deg)', color: '#3730a3' },
+] as const;
+
+const DEFAULT_ANGLE = 25;
+const DEFAULT_ZOOM = 1;
+const SLIDE_COUNT = 2;
 
 export function ProductHero({ locale }: Readonly<{ locale: Locale }>) {
   const hi = locale === 'hi';
-  const [slide, setSlide] = useState(0);
-  const [angle, setAngle] = useState(25);
-  const [zoom, setZoom] = useState(1);
 
-  function move(direction: number) {
-    setSlide((current) => (current + direction + 2) % 2);
+  const [slide, setSlide] = useState(0);
+  const [angle, setAngle] = useState(DEFAULT_ANGLE);
+  const [zoom, setZoom] = useState(DEFAULT_ZOOM);
+
+  const demonstrations = [hi ? '3D आकृतियाँ' : '3D shapes', hi ? 'ज्यामिति' : 'Geometry'];
+
+  function move(direction: -1 | 1) {
+    setSlide((current) => (current + direction + SLIDE_COUNT) % SLIDE_COUNT);
+  }
+
+  function resetCube() {
+    setAngle(DEFAULT_ANGLE);
+    setZoom(DEFAULT_ZOOM);
   }
 
   return (
     <section
       id="hero-demo"
-      className="vv-premium-hero vv-marketing-container grid items-center gap-10 py-12 lg:grid-cols-2 lg:py-20"
+      aria-labelledby="hero-heading"
+      className="vv-premium-hero vv-marketing-container"
     >
-      <div>
-        <p className="vv-hero-eyebrow mb-5 font-semibold text-secondary">
+      <div className="vv-hero-copy">
+        <p className="vv-hero-eyebrow">
+          <span className="vv-hero-eyebrow-dot" aria-hidden="true" />
+
           {hi ? 'खोजें। जानें। समझें।' : 'Discover. Explore. Understand.'}
         </p>
 
-        <h1 className="vv-display-heading">
-          {hi ? 'सिर्फ पढ़ें नहीं।' : 'Don’t just study.'}
-          <span className="block text-primary">
-            {hi ? 'सीखने का अनुभव करें।' : 'Experience learning.'}
-          </span>
+        <h1 id="hero-heading" className="vv-display-heading vv-hero-heading">
+          {hi ? 'देखें। खोजें।' : 'See it. Explore it.'}
+
+          <span className="block text-primary">{hi ? 'समझें।' : 'Understand it.'}</span>
         </h1>
 
-        <p className="vv-hero-description mt-6 max-w-xl text-lg leading-relaxed text-muted">
+        <p className="vv-hero-description">
           {hi
-            ? 'प्रयोग और दृश्य उदाहरणों से अवधारणाएँ समझें।'
-            : 'Make abstract concepts tangible with interactive experiments and visual explanations.'}
+            ? 'इंटरैक्टिव 2D और 3D अनुभवों से शिक्षा को जीवंत बनाएँ। किताबों से आगे बढ़ें और समझें कि चीज़ें कैसे काम करती हैं।'
+            : 'Bring learning to life with interactive 2D and 3D experiences. Go beyond textbooks and discover how things really work.'}
         </p>
 
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link
-            href="/register"
-            className="vv-hero-primary rounded-xl bg-primary px-6 py-4 font-semibold text-white"
-          >
+        <div className="vv-hero-actions">
+          <Link href="/register" className="vv-hero-primary">
             {hi ? 'शुरू करें' : 'Get started'}
+
+            <ArrowRight size={18} aria-hidden="true" />
           </Link>
 
-          <Link
-            href="/#explore"
-            className="vv-hero-secondary rounded-xl border border-slate-200 bg-white px-6 py-4 font-semibold"
-          >
-            {hi ? 'विषय खोजें' : 'Explore learning'}
+          <Link href="/#explore" className="vv-hero-secondary">
+            <PlayCircle size={19} aria-hidden="true" />
+
+            {hi ? 'सीखने के अनुभव खोजें' : 'Explore learning'}
           </Link>
         </div>
 
-        <p className="mt-5 text-sm text-muted">
+        <div className="vv-hero-benefits">
+          <span>
+            <Shapes size={18} aria-hidden="true" />
+
+            {hi ? 'दृश्य अवधारणाएँ' : 'Visual concepts'}
+          </span>
+
+          <span>
+            <Box size={18} aria-hidden="true" />
+
+            {hi ? 'इंटरैक्टिव 3D' : 'Interactive 3D'}
+          </span>
+
+          <span>
+            <Languages size={18} aria-hidden="true" />
+
+            {hi ? 'हिंदी और अंग्रेज़ी' : 'English & Hindi'}
+          </span>
+        </div>
+
+        <p className="vv-hero-pilot">
           {hi
-            ? 'प्रस्तावित पायलट: कक्षा 6–8, गणित, अंग्रेज़ी और हिंदी।'
+            ? 'प्रस्तावित CBSE/NCERT पायलट: कक्षा 6–8 · गणित, अंग्रेज़ी और हिंदी।'
             : 'Planned CBSE/NCERT pilot: Classes 6–8 · Mathematics, English and Hindi.'}
         </p>
       </div>
 
-      <div className="vv-hero-demo min-w-0">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <span aria-live="polite" className="text-sm font-semibold text-secondary">
-            {hi ? 'इंटरैक्टिव डेमो' : 'Interactive demo'}
-            {' · '}
-            {slide + 1}/2
-          </span>
+      <div
+        className="vv-hero-showcase"
+        role="region"
+        aria-roledescription="carousel"
+        aria-label={hi ? 'इंटरैक्टिव सीखने के अनुभव' : 'Interactive learning experiences'}
+      >
+        <div className="vv-hero-demo">
+          <div className="vv-hero-demo-toolbar">
+            <div>
+              <p className="vv-hero-demo-kicker">
+                {hi ? 'इंटरैक्टिव लर्निंग लैब' : 'Interactive learning lab'}
+              </p>
 
-          <div className="flex gap-2">
-            <button
-              type="button"
-              aria-label={hi ? 'पिछला डेमो' : 'Previous demo'}
-              onClick={() => move(-1)}
-              className="grid min-h-11 min-w-11 place-items-center rounded-lg border border-slate-200 bg-white"
-            >
-              <ChevronLeft size={20} aria-hidden="true" />
-            </button>
+              <p className="vv-hero-demo-caption">{hi ? 'स्वयं प्रयोग करें' : 'Try it yourself'}</p>
+            </div>
 
-            <button
-              type="button"
-              aria-label={hi ? 'अगला डेमो' : 'Next demo'}
-              onClick={() => move(1)}
-              className="grid min-h-11 min-w-11 place-items-center rounded-lg border border-slate-200 bg-white"
-            >
-              <ChevronRight size={20} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        {slide === 0 ? (
-          <div lang="en">
-            <GeometryPreview />
-          </div>
-        ) : (
-          <div className="vv-marketing-card">
-            <h2 className="text-xl font-bold">{hi ? 'घन को घुमाएँ' : 'Explore a cube'}</h2>
-
-            <div
-              className="mt-4 grid h-64 place-items-center overflow-hidden rounded-2xl bg-primary-soft"
-              style={{ perspective: 600 }}
-            >
-              <div
-                className="relative size-24"
-                aria-hidden="true"
-                style={{
-                  transformStyle: 'preserve-3d',
-                  transform: `rotateX(-25deg) rotateY(${angle}deg) scale(${zoom})`,
-                }}
+            <div className="vv-hero-demo-navigation">
+              <button
+                type="button"
+                aria-label={hi ? 'पिछला डेमो' : 'Previous demo'}
+                onClick={() => move(-1)}
               >
-                {faces.map((rotation, index) => (
+                <ChevronLeft size={19} aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                aria-label={hi ? 'अगला डेमो' : 'Next demo'}
+                onClick={() => move(1)}
+              >
+                <ChevronRight size={19} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="vv-hero-demo-selector"
+            role="group"
+            aria-label={hi ? 'डेमो चुनें' : 'Select demonstration'}
+          >
+            {demonstrations.map((label, index) => (
+              <button
+                key={index}
+                type="button"
+                aria-pressed={slide === index}
+                className={slide === index ? 'is-active' : ''}
+                onClick={() => setSlide(index)}
+              >
+                {index === 0 ? (
+                  <Box size={16} aria-hidden="true" />
+                ) : (
+                  <Shapes size={16} aria-hidden="true" />
+                )}
+
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="vv-hero-demo-content">
+            <div className="vv-hero-demo-panel" aria-hidden={slide !== 0} inert={slide !== 0}>
+              <div className="vv-cube-demo">
+                <div className="vv-cube-heading">
+                  <div>
+                    <p className="vv-cube-category">
+                      {hi ? 'गणित · त्रिआयामी आकृतियाँ' : 'Mathematics · 3D geometry'}
+                    </p>
+
+                    <h2>{hi ? 'घन को घुमाएँ' : 'Explore a cube'}</h2>
+                  </div>
+
+                  <span className="vv-cube-heading-icon">
+                    <Box size={23} aria-hidden="true" />
+                  </span>
+                </div>
+
+                <div className="vv-cube-stage">
+                  <span className="vv-cube-stage-label" aria-hidden="true">
+                    3D
+                  </span>
+
+                  <div className="vv-cube-shadow" aria-hidden="true" />
+
                   <div
-                    key={rotation}
-                    className="absolute inset-0 grid place-items-center border-2 border-primary bg-indigo-200/90 text-xl font-bold text-primary"
+                    className="vv-cube-object"
+                    aria-hidden="true"
                     style={{
-                      transform: `${rotation} translateZ(48px)`,
+                      transform: `rotateX(-25deg) rotateY(${angle}deg) scale(${zoom})`,
                     }}
                   >
-                    {index + 1}
+                    {faces.map((face, index) => (
+                      <div
+                        key={face.rotation}
+                        className="vv-cube-face"
+                        style={{
+                          backgroundColor: face.color,
+                          transform: `${face.rotation} translateZ(56px)`,
+                        }}
+                      >
+                        {index + 1}
+                      </div>
+                    ))}
                   </div>
-                ))}
+                </div>
+
+                <div className="vv-cube-controls">
+                  <label>
+                    <span>
+                      {hi ? 'घुमाव' : 'Rotation'}
+
+                      <strong>{angle}°</strong>
+                    </span>
+
+                    <input
+                      type="range"
+                      min="0"
+                      max="360"
+                      value={angle}
+                      onChange={(event) => {
+                        setAngle(Number(event.target.value));
+                      }}
+                    />
+                  </label>
+
+                  <label>
+                    <span>
+                      {hi ? 'ज़ूम' : 'Zoom'}
+
+                      <strong>{zoom.toFixed(1)}×</strong>
+                    </span>
+
+                    <input
+                      type="range"
+                      min="0.6"
+                      max="1.5"
+                      step="0.1"
+                      value={zoom}
+                      onChange={(event) => {
+                        setZoom(Number(event.target.value));
+                      }}
+                    />
+                  </label>
+                </div>
+
+                <div className="vv-cube-properties">
+                  <div>
+                    <strong>6</strong>
+                    <span>{hi ? 'फलक' : 'Faces'}</span>
+                  </div>
+
+                  <div>
+                    <strong>12</strong>
+                    <span>{hi ? 'किनारे' : 'Edges'}</span>
+                  </div>
+
+                  <div>
+                    <strong>8</strong>
+                    <span>{hi ? 'शीर्ष' : 'Vertices'}</span>
+                  </div>
+                </div>
+
+                <div className="vv-cube-footer">
+                  <span>{hi ? 'घुमाएँ और आकृति को समझें।' : 'Rotate, zoom and discover.'}</span>
+
+                  <button type="button" onClick={resetCube}>
+                    <RotateCcw size={15} aria-hidden="true" />
+
+                    {hi ? 'रीसेट' : 'Reset'}
+                  </button>
+                </div>
               </div>
             </div>
 
-            <label className="mt-4 block">
-              {hi ? 'घुमाव' : 'Rotation'}: {angle}°
-              <input
-                className="block min-h-11 w-full accent-primary"
-                type="range"
-                min="0"
-                max="360"
-                value={angle}
-                onChange={(event) => {
-                  setAngle(Number(event.target.value));
-                }}
-              />
-            </label>
-
-            <label className="mt-4 block">
-              {hi ? 'ज़ूम' : 'Zoom'}: {zoom.toFixed(1)}×
-              <input
-                className="block min-h-11 w-full accent-primary"
-                type="range"
-                min="0.6"
-                max="1.5"
-                step="0.1"
-                value={zoom}
-                onChange={(event) => {
-                  setZoom(Number(event.target.value));
-                }}
-              />
-            </label>
-
-            <button
-              type="button"
-              className="mt-3 min-h-11 font-semibold text-primary"
-              onClick={() => {
-                setAngle(25);
-                setZoom(1);
-              }}
-            >
-              {hi ? 'रीसेट' : 'Reset'}
-            </button>
-
-            <p className="text-sm text-muted">
-              {hi
-                ? 'घन के छह वर्गाकार फलक होते हैं।'
-                : 'A cube has six square faces, twelve edges and eight vertices.'}
-            </p>
+            <div className="vv-hero-demo-panel" aria-hidden={slide !== 1} inert={slide !== 1}>
+              <div lang="en" className="vv-hero-geometry">
+                <GeometryPreview />
+              </div>
+            </div>
           </div>
-        )}
+        </div>
+
+        <div className="vv-hero-pagination">
+          {demonstrations.map((label, index) => (
+            <button
+              key={index}
+              type="button"
+              aria-label={hi ? `डेमो ${index + 1}: ${label}` : `Demo ${index + 1}: ${label}`}
+              aria-pressed={slide === index}
+              className={slide === index ? 'is-active' : ''}
+              onClick={() => setSlide(index)}
+            >
+              <span />
+            </button>
+          ))}
+
+          <span className="sr-only" aria-live="polite">
+            {demonstrations[slide]} · {slide + 1}/{SLIDE_COUNT}
+          </span>
+        </div>
       </div>
     </section>
   );
