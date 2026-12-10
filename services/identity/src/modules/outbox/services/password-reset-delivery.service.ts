@@ -123,6 +123,12 @@ export class PasswordResetDeliveryService {
         include: {
           user: {
             select: {
+              childProfile: {
+                select: {
+                  userId: true,
+                },
+              },
+
               email: true,
 
               status: true,
@@ -152,6 +158,7 @@ export class PasswordResetDeliveryService {
       record.consumedAt !== null ||
       record.revokedAt !== null ||
       record.expiresAt.getTime() <= Date.now() ||
+      record.user.childProfile !== null ||
       record.user.status !== UserStatus.ACTIVE ||
       record.user.emailVerifiedAt === null ||
       !record.user.email ||

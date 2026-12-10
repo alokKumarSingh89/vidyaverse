@@ -76,6 +76,12 @@ export class ChangePasswordService {
       select: {
         id: true,
 
+        childProfile: {
+          select: {
+            userId: true,
+          },
+        },
+
         status: true,
 
         emailVerifiedAt: true,
@@ -94,6 +100,7 @@ export class ChangePasswordService {
 
     if (
       !user ||
+      user.childProfile !== null ||
       user.status !== UserStatus.ACTIVE ||
       user.emailVerifiedAt === null ||
       !user.credential
@@ -163,6 +170,11 @@ export class ChangePasswordService {
         email_verified_at AS "emailVerifiedAt"
       FROM users
       WHERE id = ${principal.userId}::uuid
+        AND NOT EXISTS (
+          SELECT 1
+          FROM child_profiles cp
+          WHERE cp.user_id = users.id
+        )
       FOR UPDATE
     `;
 

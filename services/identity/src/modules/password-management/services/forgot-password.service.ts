@@ -107,6 +107,11 @@ export class ForgotPasswordService {
         WHERE email = ${email}
           AND status = 'ACTIVE'
           AND email_verified_at IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1
+            FROM child_profiles cp
+            WHERE cp.user_id = users.id
+          )
         FOR UPDATE
       `;
 

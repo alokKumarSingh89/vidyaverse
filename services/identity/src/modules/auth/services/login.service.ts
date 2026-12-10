@@ -85,6 +85,11 @@ export class LoginService {
         SELECT id
         FROM users
         WHERE id = ${verified.userId}::uuid
+          AND NOT EXISTS (
+            SELECT 1
+            FROM child_profiles cp
+            WHERE cp.user_id = users.id
+          )
         FOR UPDATE
       `;
 
