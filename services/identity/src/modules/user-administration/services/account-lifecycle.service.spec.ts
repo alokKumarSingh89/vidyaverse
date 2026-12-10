@@ -130,7 +130,6 @@ describe('AccountLifecycleService', () => {
 
     findChildProfile.mockResolvedValue(null);
 
-
     prisma.$transaction.mockImplementation(async (callback) =>
       callback(transaction),
     );
@@ -474,9 +473,7 @@ describe('AccountLifecycleService', () => {
         userId: targetUserId,
       });
 
-      await expect(
-        service.suspend(input),
-      ).rejects.toThrow(
+      await expect(service.suspend(input)).rejects.toThrow(
         'Child accounts require a dedicated administration workflow',
       );
 
@@ -488,9 +485,7 @@ describe('AccountLifecycleService', () => {
         new Error('Child profile lookup failed'),
       );
 
-      await expect(
-        service.suspend(input),
-      ).rejects.toThrow();
+      await expect(service.suspend(input)).rejects.toThrow();
 
       expect(repository.suspendAccount).not.toHaveBeenCalled();
     });

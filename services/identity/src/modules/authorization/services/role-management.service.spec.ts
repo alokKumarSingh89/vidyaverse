@@ -170,7 +170,6 @@ describe('RoleManagementService', () => {
 
     findChildProfile.mockResolvedValue(null);
 
-
     vi.mocked(getStepUpSecret).mockReturnValue(Buffer.alloc(32, 1));
 
     vi.mocked(consumeStepUpAuthorization).mockResolvedValue(undefined);
@@ -947,9 +946,7 @@ describe('RoleManagementService', () => {
         userId: targetUserId,
       });
 
-      await expect(
-        service.assignRole(input),
-      ).rejects.toThrow(
+      await expect(service.assignRole(input)).rejects.toThrow(
         'Child accounts require a dedicated administration workflow',
       );
 
@@ -963,9 +960,7 @@ describe('RoleManagementService', () => {
         new Error('Child profile lookup failed'),
       );
 
-      await expect(
-        service.assignRole(input),
-      ).rejects.toThrow();
+      await expect(service.assignRole(input)).rejects.toThrow();
 
       expect(repository.assignRole).not.toHaveBeenCalled();
 

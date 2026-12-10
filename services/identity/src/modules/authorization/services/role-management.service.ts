@@ -197,11 +197,7 @@ export class RoleManagementService {
       let changed: boolean;
 
       if (action === SecurityAuditAction.ROLE_ASSIGNED) {
-
-        await assertOrdinaryAdministrativeTarget(
-          transaction,
-          targetUserId,
-        );
+        await assertOrdinaryAdministrativeTarget(transaction, targetUserId);
 
         await this.assertAssignmentEligibility(transaction, context, roleCode);
 

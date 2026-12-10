@@ -144,10 +144,7 @@ export class AdminUserUpdateService {
             );
           }
 
-          await assertOrdinaryAdministrativeTarget(
-            transaction,
-            targetUserId,
-          );
+          await assertOrdinaryAdministrativeTarget(transaction, targetUserId);
 
           const changed = target.displayName !== displayName;
 

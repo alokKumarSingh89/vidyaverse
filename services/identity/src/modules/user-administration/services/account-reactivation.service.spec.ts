@@ -132,7 +132,6 @@ describe('AccountReactivationService', () => {
 
     findChildProfile.mockResolvedValue(null);
 
-
     prisma.$transaction.mockImplementation(async (callback) =>
       callback(transaction),
     );
@@ -469,9 +468,7 @@ describe('AccountReactivationService', () => {
         userId: targetUserId,
       });
 
-      await expect(
-        service.reactivate(input),
-      ).rejects.toThrow(
+      await expect(service.reactivate(input)).rejects.toThrow(
         'Child accounts require a dedicated administration workflow',
       );
 
@@ -483,9 +480,7 @@ describe('AccountReactivationService', () => {
         new Error('Child profile lookup failed'),
       );
 
-      await expect(
-        service.reactivate(input),
-      ).rejects.toThrow();
+      await expect(service.reactivate(input)).rejects.toThrow();
 
       expect(repository.reactivateAccount).not.toHaveBeenCalled();
     });

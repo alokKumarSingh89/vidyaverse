@@ -136,10 +136,7 @@ export class AccountReactivationService {
             targetAuthorization,
           );
 
-          await assertOrdinaryAdministrativeTarget(
-            transaction,
-            targetUserId,
-          );
+          await assertOrdinaryAdministrativeTarget(transaction, targetUserId);
 
           const changed = resolveReactivationTransition(target.status);
 

@@ -91,7 +91,6 @@ describe('AdminUserRestorationService', () => {
 
     findChildProfile.mockResolvedValue(null);
 
-
     prisma.$transaction.mockImplementation(
       async (callback: (tx: typeof transaction) => Promise<unknown>) =>
         callback(transaction),
@@ -359,9 +358,7 @@ describe('AdminUserRestorationService', () => {
         userId: targetUserId,
       });
 
-      await expect(
-        service.restore(input),
-      ).rejects.toThrow(
+      await expect(service.restore(input)).rejects.toThrow(
         'Child accounts require a dedicated administration workflow',
       );
 
@@ -373,9 +370,7 @@ describe('AdminUserRestorationService', () => {
         new Error('Child profile lookup failed'),
       );
 
-      await expect(
-        service.restore(input),
-      ).rejects.toThrow();
+      await expect(service.restore(input)).rejects.toThrow();
 
       expect(repository.restore).not.toHaveBeenCalled();
     });

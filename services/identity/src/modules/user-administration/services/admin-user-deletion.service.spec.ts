@@ -93,7 +93,6 @@ describe('AdminUserDeletionService', () => {
 
     findChildProfile.mockResolvedValue(null);
 
-
     prisma.$transaction.mockImplementation(
       async (callback: (tx: typeof transaction) => Promise<unknown>) =>
         callback(transaction),
@@ -358,9 +357,7 @@ describe('AdminUserDeletionService', () => {
         userId: targetUserId,
       });
 
-      await expect(
-        service.delete(input),
-      ).rejects.toThrow(
+      await expect(service.delete(input)).rejects.toThrow(
         'Child accounts require a dedicated administration workflow',
       );
 
@@ -372,9 +369,7 @@ describe('AdminUserDeletionService', () => {
         new Error('Child profile lookup failed'),
       );
 
-      await expect(
-        service.delete(input),
-      ).rejects.toThrow();
+      await expect(service.delete(input)).rejects.toThrow();
 
       expect(repository.markDeleted).not.toHaveBeenCalled();
     });
