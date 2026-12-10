@@ -71,6 +71,10 @@ type DeletedChildProfileRecord = Prisma.GuardianChildRelationshipGetPayload<{
   select: typeof DELETED_CHILD_PROFILE_SELECT;
 }>;
 
+import { GuardianChildAuditAction } from '../../../generated/prisma/enums.js';
+
+import { recordGuardianChildAudit } from '../utils/guardian-child-audit.util.js';
+
 @Injectable()
 export class ChildProfileManagementService {
   private readonly logger = new Logger(ChildProfileManagementService.name);
@@ -192,6 +196,13 @@ export class ChildProfileManagementService {
       const current = this.map(record);
 
       if (current.displayName === input.displayName) {
+        await recordGuardianChildAudit(transaction, {
+          relationshipId: record.id,
+          actor: input.actor,
+          action: GuardianChildAuditAction.CHILD_UPDATED,
+          changed: false,
+        });
+
         return {
           ...current,
           changed: false,
@@ -212,6 +223,13 @@ export class ChildProfileManagementService {
       if (updated.count !== 1) {
         throw new ConflictException('Child profile changed concurrently');
       }
+
+      await recordGuardianChildAudit(transaction, {
+        relationshipId: record.id,
+        actor: input.actor,
+        action: GuardianChildAuditAction.CHILD_UPDATED,
+        changed: true,
+      });
 
       return {
         ...current,

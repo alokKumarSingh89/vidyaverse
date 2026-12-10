@@ -140,6 +140,7 @@ describe('Guardian child creation E2E', () => {
           guardianUserId: { in: ids },
         },
         select: {
+          id: true,
           childUserId: true,
         },
       });
@@ -151,6 +152,26 @@ describe('Guardian child creation E2E', () => {
       ];
 
       const allIds = [...new Set([...ids, ...childIds])];
+
+      const relationshipIds = relationships.map(
+        (relationship) => relationship.id,
+      );
+
+      await tx.guardianConsentRecord.deleteMany({
+        where: {
+          relationshipId: {
+            in: relationshipIds,
+          },
+        },
+      });
+
+      await tx.guardianChildAuditEvent.deleteMany({
+        where: {
+          relationshipId: {
+            in: relationshipIds,
+          },
+        },
+      });
 
       await tx.guardianChildRelationship.deleteMany({
         where: {
@@ -1905,7 +1926,6 @@ describe('Guardian child creation E2E', () => {
     });
   });
 
-
   describe('Administrative child-account protection', () => {
     const adminEndpoint = '/api/v1/admin/users';
 
@@ -1938,18 +1958,16 @@ describe('Guardian child creation E2E', () => {
             ? client.patch(url)
             : client.post(`${url}/${operation}`);
 
-      return mutation
-        .set('Authorization', `Bearer ${actor.accessToken}`)
-        .send(
-          operation === 'update'
-            ? {
-                displayName: 'Unauthorized administrative edit',
-                reason: administrativeReason,
-              }
-            : {
-                reason: administrativeReason,
-              },
-        );
+      return mutation.set('Authorization', `Bearer ${actor.accessToken}`).send(
+        operation === 'update'
+          ? {
+              displayName: 'Unauthorized administrative edit',
+              reason: administrativeReason,
+            }
+          : {
+              reason: administrativeReason,
+            },
+      );
     }
 
     it.each(operations)(
@@ -1957,9 +1975,7 @@ describe('Guardian child creation E2E', () => {
       async (operation) => {
         const parent = await createActor(RoleCode.PARENT);
 
-        const administrator = await createActor(
-          RoleCode.SUPER_ADMIN,
-        );
+        const administrator = await createActor(RoleCode.SUPER_ADMIN);
 
         const child = await createChild(parent).expect(201);
 
@@ -1969,16 +1985,11 @@ describe('Guardian child creation E2E', () => {
           where: { id: childUserId },
         });
 
-        const auditCount =
-          await prisma.accountLifecycleAuditEvent.count({
-            where: { targetUserId: childUserId },
-          });
+        const auditCount = await prisma.accountLifecycleAuditEvent.count({
+          where: { targetUserId: childUserId },
+        });
 
-        await mutateChild(
-          administrator,
-          childUserId,
-          operation,
-        ).expect(409);
+        await mutateChild(administrator, childUserId, operation).expect(409);
 
         const after = await prisma.user.findUniqueOrThrow({
           where: { id: childUserId },
@@ -2005,172 +2016,172 @@ describe('Guardian child creation E2E', () => {
       },
     );
 
-    it(
-      'prevents administrative restoration of a guardian-deleted child',
-      async () => {
-        await withLifecyclePermissions(
-          {
-            delete: true,
-            restore: true,
-            deletedList: true,
-          },
-          async () => {
-            const parent = await createActor(RoleCode.PARENT);
+    it('prevents administrative restoration of a guardian-deleted child', async () => {
+      await withLifecyclePermissions(
+        {
+          delete: true,
+          restore: true,
+          deletedList: true,
+        },
+        async () => {
+          const parent = await createActor(RoleCode.PARENT);
 
-            const administrator = await createActor(
-              RoleCode.SUPER_ADMIN,
-            );
+          const administrator = await createActor(RoleCode.SUPER_ADMIN);
 
-            const child = await createChild(parent).expect(201);
+          const child = await createChild(parent).expect(201);
 
-            const childUserId = child.body.userId;
+          const childUserId = child.body.userId;
 
-            await deleteChild(parent, childUserId).expect(200);
+          await deleteChild(parent, childUserId).expect(200);
 
-            const before = await prisma.user.findUniqueOrThrow({
-              where: { id: childUserId },
-            });
-
-            await mutateChild(
-              administrator,
-              childUserId,
-              'restore',
-            ).expect(409);
-
-            const after = await prisma.user.findUniqueOrThrow({
-              where: { id: childUserId },
-            });
-
-            expect(after).toEqual(before);
-
-            expect(after.status).toBe(UserStatus.DEACTIVATED);
-
-            expect(after.deletedAt).not.toBeNull();
-
-            await restoreChild(parent, childUserId).expect(200);
-
-            const restored =
-              await prisma.user.findUniqueOrThrow({
-                where: { id: childUserId },
-              });
-
-            expect(restored.deletedAt).toBeNull();
-
-            expect(restored.status).toBe(
-              UserStatus.PENDING_VERIFICATION,
-            );
-          },
-        );
-      },
-    );
-
-    it(
-      'preserves ordinary administrative user editing',
-      async () => {
-        const administrator = await createActor(
-          RoleCode.SUPER_ADMIN,
-        );
-
-        const student = await createActor(RoleCode.STUDENT);
-
-        await request(app.getHttpServer())
-          .patch(`${adminEndpoint}/${student.userId}`)
-          .set(
-            'Authorization',
-            `Bearer ${administrator.accessToken}`,
-          )
-          .send({
-            displayName: 'Updated Adult Student',
-            reason: administrativeReason,
-          })
-          .expect(200);
-
-        const updated = await prisma.user.findUniqueOrThrow({
-          where: { id: student.userId },
-        });
-
-        expect(updated.displayName).toBe(
-          'Updated Adult Student',
-        );
-
-        expect(updated.status).toBe(UserStatus.ACTIVE);
-      },
-    );
-
-    it(
-      'preserves ordinary administrative suspension and reactivation',
-      async () => {
-        const administrator = await createActor(
-          RoleCode.SUPER_ADMIN,
-        );
-
-        const student = await createActor(RoleCode.STUDENT);
-
-        await mutateChild(
-          administrator,
-          student.userId,
-          'suspend',
-        ).expect(200);
-
-        const suspended = await prisma.user.findUniqueOrThrow({
-          where: { id: student.userId },
-        });
-
-        expect(suspended.status).toBe(UserStatus.SUSPENDED);
-
-        await mutateChild(
-          administrator,
-          student.userId,
-          'reactivate',
-        ).expect(200);
-
-        const reactivated =
-          await prisma.user.findUniqueOrThrow({
-            where: { id: student.userId },
+          const before = await prisma.user.findUniqueOrThrow({
+            where: { id: childUserId },
           });
 
-        expect(reactivated.status).toBe(UserStatus.ACTIVE);
-      },
-    );
+          await mutateChild(administrator, childUserId, 'restore').expect(409);
 
-    it(
-      'preserves ordinary administrative deletion and restoration',
-      async () => {
-        const administrator = await createActor(
-          RoleCode.SUPER_ADMIN,
-        );
+          const after = await prisma.user.findUniqueOrThrow({
+            where: { id: childUserId },
+          });
 
-        const student = await createActor(RoleCode.STUDENT);
+          expect(after).toEqual(before);
 
-        await mutateChild(
-          administrator,
-          student.userId,
-          'delete',
-        ).expect(200);
+          expect(after.status).toBe(UserStatus.DEACTIVATED);
 
-        const deleted = await prisma.user.findUniqueOrThrow({
-          where: { id: student.userId },
-        });
+          expect(after.deletedAt).not.toBeNull();
 
-        expect(deleted.deletedAt).not.toBeNull();
+          await restoreChild(parent, childUserId).expect(200);
 
-        expect(deleted.status).toBe(UserStatus.DEACTIVATED);
+          const restored = await prisma.user.findUniqueOrThrow({
+            where: { id: childUserId },
+          });
 
-        await mutateChild(
-          administrator,
-          student.userId,
-          'restore',
-        ).expect(200);
+          expect(restored.deletedAt).toBeNull();
 
-        const restored = await prisma.user.findUniqueOrThrow({
-          where: { id: student.userId },
-        });
+          expect(restored.status).toBe(UserStatus.PENDING_VERIFICATION);
+        },
+      );
+    });
 
-        expect(restored.deletedAt).toBeNull();
+    it('preserves ordinary administrative user editing', async () => {
+      const administrator = await createActor(RoleCode.SUPER_ADMIN);
 
-        expect(restored.status).toBe(UserStatus.ACTIVE);
-      },
-    );
+      const student = await createActor(RoleCode.STUDENT);
+
+      await request(app.getHttpServer())
+        .patch(`${adminEndpoint}/${student.userId}`)
+        .set('Authorization', `Bearer ${administrator.accessToken}`)
+        .send({
+          displayName: 'Updated Adult Student',
+          reason: administrativeReason,
+        })
+        .expect(200);
+
+      const updated = await prisma.user.findUniqueOrThrow({
+        where: { id: student.userId },
+      });
+
+      expect(updated.displayName).toBe('Updated Adult Student');
+
+      expect(updated.status).toBe(UserStatus.ACTIVE);
+    });
+
+    it('preserves ordinary administrative suspension and reactivation', async () => {
+      const administrator = await createActor(RoleCode.SUPER_ADMIN);
+
+      const student = await createActor(RoleCode.STUDENT);
+
+      await mutateChild(administrator, student.userId, 'suspend').expect(200);
+
+      const suspended = await prisma.user.findUniqueOrThrow({
+        where: { id: student.userId },
+      });
+
+      expect(suspended.status).toBe(UserStatus.SUSPENDED);
+
+      await mutateChild(administrator, student.userId, 'reactivate').expect(
+        200,
+      );
+
+      const reactivated = await prisma.user.findUniqueOrThrow({
+        where: { id: student.userId },
+      });
+
+      expect(reactivated.status).toBe(UserStatus.ACTIVE);
+    });
+
+    it('preserves ordinary administrative deletion and restoration', async () => {
+      const administrator = await createActor(RoleCode.SUPER_ADMIN);
+
+      const student = await createActor(RoleCode.STUDENT);
+
+      await mutateChild(administrator, student.userId, 'delete').expect(200);
+
+      const deleted = await prisma.user.findUniqueOrThrow({
+        where: { id: student.userId },
+      });
+
+      expect(deleted.deletedAt).not.toBeNull();
+
+      expect(deleted.status).toBe(UserStatus.DEACTIVATED);
+
+      await mutateChild(administrator, student.userId, 'restore').expect(200);
+
+      const restored = await prisma.user.findUniqueOrThrow({
+        where: { id: student.userId },
+      });
+
+      expect(restored.deletedAt).toBeNull();
+
+      expect(restored.status).toBe(UserStatus.ACTIVE);
+    });
+  });
+
+  describe('Guardian child audit persistence', () => {
+    it('records child creation against the exact guardian relationship', async () => {
+      const parent = await createActor(RoleCode.PARENT);
+
+      const response = await createChild(parent).expect(201);
+
+      const events = await prisma.guardianChildAuditEvent.findMany({
+        where: {
+          relationshipId: response.body.relationshipId,
+        },
+      });
+
+      expect(events).toHaveLength(1);
+
+      expect(events[0]).toMatchObject({
+        relationshipId: response.body.relationshipId,
+        actorUserId: parent.userId,
+        action: 'CHILD_CREATED',
+        changed: true,
+      });
+
+      expect(events[0]?.actorSessionId).toBeTruthy();
+    });
+
+    it('does not create guardian audit events for unauthorized creation', async () => {
+      const student = await createActor(RoleCode.STUDENT);
+
+      await createChild(student).expect(403);
+
+      expect(
+        await prisma.guardianChildAuditEvent.count({
+          where: {
+            actorUserId: student.userId,
+          },
+        }),
+      ).toBe(0);
+
+      expect(
+        await prisma.guardianChildRelationship.count({
+          where: {
+            guardianUserId: student.userId,
+          },
+        }),
+      ).toBe(0);
+    });
   });
 
   describe('Rate limiting', () => {

@@ -33,6 +33,10 @@ describe('ChildProfileCreationService', () => {
   const createdAt = new Date('2026-01-01T00:00:00Z');
 
   const transaction = {
+    guardianChildAuditEvent: {
+      create: vi.fn(),
+    },
+
     user: {
       create: vi.fn(),
     },
@@ -56,6 +60,10 @@ describe('ChildProfileCreationService', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+
+    transaction.guardianChildAuditEvent.create.mockResolvedValue({
+      id: 'audit-id',
+    });
 
     prisma.$transaction.mockImplementation(
       async (callback: (tx: typeof transaction) => Promise<unknown>) =>

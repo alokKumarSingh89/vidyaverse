@@ -63,10 +63,15 @@ describe('ChildProfileLifecycleService', () => {
   });
 
   const transaction = {
+    guardianChildAuditEvent: {
+      create: vi.fn(),
+    },
+
     user: {
       findUnique: vi.fn(),
     },
     guardianChildRelationship: {
+      findFirst: vi.fn(),
       count: vi.fn(),
     },
     accountLifecycleAuditEvent: {
@@ -95,6 +100,14 @@ describe('ChildProfileLifecycleService', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+
+    transaction.guardianChildAuditEvent.create.mockResolvedValue({
+      id: 'audit-id',
+    });
+
+    transaction.guardianChildRelationship.findFirst.mockResolvedValue({
+      id: 'relationship-id',
+    });
 
     prisma.$transaction.mockImplementation(async (operation) =>
       operation(transaction),

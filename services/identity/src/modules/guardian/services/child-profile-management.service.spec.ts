@@ -54,6 +54,10 @@ describe('ChildProfileManagementService', () => {
   };
 
   const transaction = {
+    guardianChildAuditEvent: {
+      create: vi.fn(),
+    },
+
     guardianChildRelationship: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
@@ -108,6 +112,10 @@ describe('ChildProfileManagementService', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+
+    transaction.guardianChildAuditEvent.create.mockResolvedValue({
+      id: 'audit-id',
+    });
 
     prisma.$transaction.mockImplementation(
       async (callback: (tx: typeof transaction) => Promise<unknown>) =>

@@ -22,6 +22,10 @@ import type {
   CreateChildProfileInput,
 } from '../types/child-profile.types.js';
 
+import { GuardianChildAuditAction } from '../../../generated/prisma/enums.js';
+
+import { recordGuardianChildAudit } from '../utils/guardian-child-audit.util.js';
+
 @Injectable()
 export class ChildProfileCreationService {
   private readonly logger = new Logger(ChildProfileCreationService.name);
@@ -77,6 +81,13 @@ export class ChildProfileCreationService {
             },
           },
         );
+
+        await recordGuardianChildAudit(transaction, {
+          relationshipId: relationship.id,
+          actor: input.actor,
+          action: GuardianChildAuditAction.CHILD_CREATED,
+          changed: true,
+        });
 
         return {
           userId: user.id,

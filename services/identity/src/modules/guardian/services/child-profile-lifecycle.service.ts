@@ -36,6 +36,10 @@ export interface ChildLifecycleInput {
   readonly reason: string;
 }
 
+import { GuardianChildAuditAction } from '../../../generated/prisma/enums.js';
+
+import { recordGuardianChildAudit } from '../utils/guardian-child-audit.util.js';
+
 @Injectable()
 export class ChildProfileLifecycleService {
   private readonly logger = new Logger(ChildProfileLifecycleService.name);
@@ -263,6 +267,32 @@ export class ChildProfileLifecycleService {
       revokedSessions: number;
     },
   ): Promise<void> {
+    const relationship = await transaction.guardianChildRelationship.findFirst({
+      where: {
+        guardianUserId: data.input.actor.userId,
+        childUserId: data.input.childUserId,
+        status: GuardianChildRelationshipStatus.ACTIVE,
+        endedAt: null,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!relationship) {
+      throw new NotFoundException('Child profile not found');
+    }
+
+    await recordGuardianChildAudit(transaction, {
+      relationshipId: relationship.id,
+      actor: data.input.actor,
+      action:
+        data.action === AccountLifecycleAction.ACCOUNT_DELETED
+          ? GuardianChildAuditAction.CHILD_DELETED
+          : GuardianChildAuditAction.CHILD_RESTORED,
+      changed: data.changed,
+    });
+
     await transaction.accountLifecycleAuditEvent.create({
       data: {
         actorUserId: data.input.actor.userId,
