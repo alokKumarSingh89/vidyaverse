@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 
 import {
+  AccountDeletionSource,
   AccountLifecycleAction,
   RoleCode,
   UserStatus,
@@ -172,6 +173,7 @@ export class AdminUserDeletionService {
               reason,
               deletedAt,
               previousStatus: target.status,
+              deletionSource: AccountDeletionSource.ADMINISTRATION,
             });
 
             if (!updated) {

@@ -8,6 +8,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  AccountDeletionSource,
   AccountLifecycleAction,
   UserStatus,
 } from '../../../generated/prisma/enums.js';
@@ -41,6 +42,7 @@ describe('ChildProfileLifecycleService', () => {
     status: UserStatus.PENDING_VERIFICATION,
     deletedAt: null,
     deletedByUserId: null,
+    deletionSource: null,
     statusBeforeDeletion: null,
     email: null,
     emailVerifiedAt: null,
@@ -56,6 +58,7 @@ describe('ChildProfileLifecycleService', () => {
     status: UserStatus.DEACTIVATED,
     deletedAt,
     deletedByUserId: input.actor.userId,
+    deletionSource: AccountDeletionSource.GUARDIAN,
     statusBeforeDeletion: UserStatus.PENDING_VERIFICATION,
   });
 
@@ -145,6 +148,7 @@ describe('ChildProfileLifecycleService', () => {
         userId: input.childUserId,
         actorUserId: input.actor.userId,
         previousStatus: UserStatus.PENDING_VERIFICATION,
+        deletionSource: AccountDeletionSource.GUARDIAN,
       }),
     );
   });
@@ -317,6 +321,88 @@ describe('ChildProfileLifecycleService', () => {
     );
 
     expect(restoration.restore).not.toHaveBeenCalled();
+  });
+
+
+  describe('Deletion provenance protection', () => {
+    it.each([
+      AccountDeletionSource.ADMINISTRATION,
+      null,
+    ])(
+      'rejects restoration with deletion source %s even for the same actor',
+      async (deletionSource) => {
+        transaction.user.findUnique.mockResolvedValue({
+          ...createDeletedTarget(),
+          deletedByUserId: input.actor.userId,
+          deletionSource,
+        });
+
+        await expect(
+          service.restore(input),
+        ).rejects.toBeInstanceOf(ConflictException);
+
+        expect(restoration.restore).not.toHaveBeenCalled();
+
+        expect(
+          transaction.accountLifecycleAuditEvent.create,
+        ).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      AccountDeletionSource.ADMINISTRATION,
+      null,
+    ])(
+      'rejects repeated guardian deletion with source %s',
+      async (deletionSource) => {
+        transaction.user.findUnique.mockResolvedValue({
+          ...createDeletedTarget(),
+          deletionSource,
+        });
+
+        await expect(
+          service.delete(input),
+        ).rejects.toBeInstanceOf(ConflictException);
+
+        expect(deletion.markDeleted).not.toHaveBeenCalled();
+
+        expect(
+          deletion.revokeAuthentication,
+        ).not.toHaveBeenCalled();
+
+        expect(
+          transaction.accountLifecycleAuditEvent.create,
+        ).not.toHaveBeenCalled();
+      },
+    );
+
+    it('rejects repeated deletion performed by another guardian', async () => {
+      transaction.user.findUnique.mockResolvedValue({
+        ...createDeletedTarget(),
+        deletedByUserId: 'another-guardian',
+      });
+
+      await expect(
+        service.delete(input),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(deletion.markDeleted).not.toHaveBeenCalled();
+    });
+
+    it('allows restoration of a guardian-originated deletion', async () => {
+      transaction.user.findUnique.mockResolvedValue(
+        createDeletedTarget(),
+      );
+
+      await expect(service.restore(input)).resolves.toMatchObject({
+        success: true,
+        changed: true,
+        status: UserStatus.PENDING_VERIFICATION,
+        deletedAt: null,
+      });
+
+      expect(restoration.restore).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('rejects unknown previous account status', async () => {

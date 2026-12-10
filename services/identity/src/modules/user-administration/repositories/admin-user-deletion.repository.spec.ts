@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '../../../generated/prisma/client.js';
 
 import {
+  AccountDeletionSource,
   UserStatus,
   SessionStatus,
   SessionRevocationReason,
@@ -51,6 +52,7 @@ describe('AdminUserDeletionRepository', () => {
     reason: 'Account closure',
     deletedAt: now,
     previousStatus: UserStatus.ACTIVE,
+    deletionSource: AccountDeletionSource.ADMINISTRATION,
   };
 
   beforeEach(() => {
@@ -79,6 +81,7 @@ describe('AdminUserDeletionRepository', () => {
         statusBeforeDeletion: UserStatus.ACTIVE,
         deletedAt: now,
         deletedByUserId: actorUserId,
+        deletionSource: AccountDeletionSource.ADMINISTRATION,
         deletionReason: input.reason,
         authVersion: {
           increment: 1,

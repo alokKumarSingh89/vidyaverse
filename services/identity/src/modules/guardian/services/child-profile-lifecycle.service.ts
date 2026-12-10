@@ -11,6 +11,7 @@ import {
 import type { Prisma } from '../../../generated/prisma/client.js';
 
 import {
+  AccountDeletionSource,
   AccountLifecycleAction,
   GuardianChildRelationshipStatus,
   UserStatus,
@@ -86,6 +87,7 @@ export class ChildProfileLifecycleService {
           reason: input.reason,
           deletedAt,
           previousStatus: target.status,
+          deletionSource: AccountDeletionSource.GUARDIAN,
         });
 
         if (!updated) {
@@ -97,7 +99,11 @@ export class ChildProfileLifecycleService {
           target.id,
           deletedAt,
         );
-      } else if (target.status !== UserStatus.DEACTIVATED) {
+      } else if (
+        target.status !== UserStatus.DEACTIVATED ||
+        target.deletionSource !== AccountDeletionSource.GUARDIAN ||
+        target.deletedByUserId !== input.actor.userId
+      ) {
         throw new ConflictException(
           'Child account lifecycle state is inconsistent',
         );
@@ -143,7 +149,8 @@ export class ChildProfileLifecycleService {
         if (
           target.status !== UserStatus.DEACTIVATED ||
           target.statusBeforeDeletion !== UserStatus.PENDING_VERIFICATION ||
-          target.deletedByUserId !== input.actor.userId
+          target.deletedByUserId !== input.actor.userId ||
+          target.deletionSource !== AccountDeletionSource.GUARDIAN
         ) {
           throw new ConflictException(
             'Child account requires administrative restoration review',
@@ -196,6 +203,7 @@ export class ChildProfileLifecycleService {
         status: true,
         deletedAt: true,
         deletedByUserId: true,
+        deletionSource: true,
         statusBeforeDeletion: true,
         email: true,
         emailVerifiedAt: true,
