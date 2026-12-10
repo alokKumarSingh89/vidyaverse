@@ -13,7 +13,11 @@ export function buildAdminUserVisibilityFilter(
   actorPermissions?: readonly string[],
 ): Prisma.UserWhereInput {
   if (actorRoles.includes(RoleCode.SUPER_ADMIN)) {
-    return {};
+    return {
+      childProfile: {
+        is: null,
+      },
+    };
   }
 
   if (!actorRoles.includes(RoleCode.ADMIN)) {
@@ -27,6 +31,9 @@ export function buildAdminUserVisibilityFilter(
   const allowedPermissions = getManageablePermissionCodes(actorPermissions);
 
   return {
+    childProfile: {
+      is: null,
+    },
     roles: {
       none: {
         role: {

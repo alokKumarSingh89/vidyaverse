@@ -103,7 +103,7 @@ describe('UserAdministrationRepository', () => {
 
     expect(transaction.user.findMany).toHaveBeenCalledWith({
       where: {
-        AND: [{}, { deletedAt: null }],
+        AND: [{ childProfile: { is: null } }, { deletedAt: null }],
       },
 
       select: ADMIN_USER_SUMMARY_SELECT,
@@ -237,6 +237,7 @@ describe('UserAdministrationRepository', () => {
             deletedAt: null,
           },
           {
+            childProfile: { is: null },
             roles: {
               none: {
                 role: {

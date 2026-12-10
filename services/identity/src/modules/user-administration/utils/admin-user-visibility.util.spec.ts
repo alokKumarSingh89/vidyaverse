@@ -7,20 +7,31 @@ import { RoleCode } from '../../../generated/prisma/enums.js';
 import { buildAdminUserVisibilityFilter } from './admin-user-visibility.util.js';
 
 describe('Admin user visibility', () => {
-  it('allows SUPER_ADMIN to see all users', () => {
-    expect(buildAdminUserVisibilityFilter([RoleCode.SUPER_ADMIN])).toEqual({});
+  it('allows SUPER_ADMIN to see ordinary users only', () => {
+    expect(buildAdminUserVisibilityFilter([RoleCode.SUPER_ADMIN])).toEqual({
+      childProfile: {
+        is: null,
+      },
+    });
   });
 
   it('prioritizes SUPER_ADMIN privileges', () => {
     expect(
       buildAdminUserVisibilityFilter([RoleCode.ADMIN, RoleCode.SUPER_ADMIN]),
-    ).toEqual({});
+    ).toEqual({
+      childProfile: {
+        is: null,
+      },
+    });
   });
 
   it('excludes privileged roles and permissions for ADMIN', () => {
     expect(
       buildAdminUserVisibilityFilter([RoleCode.ADMIN], ['learning.access']),
     ).toEqual({
+      childProfile: {
+        is: null,
+      },
       roles: {
         none: {
           role: {

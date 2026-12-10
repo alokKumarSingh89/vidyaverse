@@ -22,13 +22,13 @@ describe('Deleted user query isolation', () => {
 
   it('excludes deleted accounts from ordinary queries', () => {
     expect(buildAdminUserFilter(query, superAdmin)).toEqual({
-      AND: [{}, { deletedAt: null }],
+      AND: [{ childProfile: { is: null } }, { deletedAt: null }],
     });
   });
 
   it('selects only deleted accounts in deleted scope', () => {
     expect(buildAdminUserFilter(query, superAdmin, [], 'deleted')).toEqual({
-      AND: [{}, { deletedAt: { not: null } }],
+      AND: [{ childProfile: { is: null } }, { deletedAt: { not: null } }],
     });
   });
 

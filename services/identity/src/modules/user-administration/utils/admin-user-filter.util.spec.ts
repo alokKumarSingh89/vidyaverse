@@ -19,7 +19,7 @@ describe('Admin user filter', () => {
 
   it('supports unfiltered SUPER_ADMIN listing', () => {
     expect(buildAdminUserFilter(defaultQuery, superAdmin)).toEqual({
-      AND: [{}, { deletedAt: null }],
+      AND: [{ childProfile: { is: null } }, { deletedAt: null }],
     });
   });
 
@@ -37,6 +37,7 @@ describe('Admin user filter', () => {
 
     expect(result.AND).toEqual([
       {
+        childProfile: { is: null },
         roles: {
           none: {
             role: {
