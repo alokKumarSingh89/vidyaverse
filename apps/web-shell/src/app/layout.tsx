@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { Inter, Noto_Sans_Devanagari } from 'next/font/google';
 
+import { MotionProvider } from '@/components/motion/motion-provider';
+
 import './globals.css';
 
 const inter = Inter({
@@ -34,7 +36,9 @@ interface RootLayoutProps {
 export default function RootLayout({ children }: Readonly<RootLayoutProps>) {
   return (
     <html lang="en">
-      <body className={`${inter.variable} ${devanagari.variable}`}>{children}</body>
+      <body className={`${inter.variable} ${devanagari.variable}`}>
+        <MotionProvider>{children}</MotionProvider>
+      </body>
     </html>
   );
 }
