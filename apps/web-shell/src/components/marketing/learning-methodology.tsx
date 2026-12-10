@@ -62,6 +62,7 @@ export function LearningMethodology({ locale }: Readonly<{ locale: Locale }>) {
       aria-labelledby="methodology-heading"
       className="vv-marketing-container vv-marketing-section vv-methodology scroll-mt-28"
     >
+      <span id="exploration-studio" aria-hidden="true" style={{ scrollMarginTop: 90 }} />
       <SectionHeading
         id="methodology-heading"
         title={hi ? 'करके सीखें' : 'Learning by doing.'}
