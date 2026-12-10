@@ -108,3 +108,109 @@
 .vv-public:lang(hi) {
   line-height: 1.75;
 }
+
+
+/* Compact navigation and discovery */
+
+.vv-public .vv-visual-header .vv-nav-inner {
+  min-height: var(--vv-public-header-height);
+  gap: 18px;
+}
+
+.vv-public .vv-nav-desktop {
+  gap: clamp(14px, 1.8vw, 26px);
+}
+
+.vv-public .vv-nav-link {
+  font-size: 0.8125rem;
+}
+
+.vv-public .vv-learning-hero-inner {
+  padding-block: var(--vv-public-section-space);
+  gap: clamp(20px, 3vw, 40px);
+}
+
+.vv-public .vv-learning-hero-copy h1 {
+  font-size: var(--vv-public-hero-size);
+  line-height: 1.16;
+}
+
+.vv-public .vv-learning-hero-description {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+
+.vv-public .vv-learning-hero-actions {
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.vv-public .vv-learning-hero-benefits {
+  margin-top: 20px;
+  gap: 10px;
+}
+
+.vv-public .vv-learning-hero-pilot {
+  margin-top: 16px;
+}
+
+.vv-public .vv-discovery-labs-inner {
+  padding-block: var(--vv-public-section-space);
+}
+
+.vv-public :is(
+  .vv-discovery-lab-card,
+  .vv-pathways-card,
+  .vv-discover-subject-card
+) {
+  border-radius: var(--vv-public-panel-radius);
+  box-shadow: var(--vv-shadow-card);
+}
+
+.vv-public :is(
+  .vv-discovery-lab-body,
+  .vv-pathways-card-body,
+  .vv-discover-subject-body
+) {
+  padding: var(--vv-public-card-padding);
+  gap: 8px;
+}
+
+.vv-public :is(
+  .vv-discovery-lab-body,
+  .vv-pathways-card-body,
+  .vv-discover-subject-body
+) h3 {
+  font-size: var(--vv-public-card-title-size);
+  line-height: 1.45;
+  font-weight: 650;
+}
+
+.vv-public :is(
+  .vv-pathways-toolbar,
+  .vv-discover-subject-toolbar
+) {
+  gap: 12px;
+}
+
+.vv-public :is(
+  .vv-pathways-filters,
+  .vv-discover-subject-filters
+) button {
+  min-height: 36px;
+  padding-inline: 12px;
+  font-size: 0.75rem;
+}
+
+.vv-public:lang(hi) .vv-learning-hero-copy h1 {
+  line-height: 1.4;
+}
+
+@media (pointer: coarse) {
+  .vv-public :is(
+    .vv-pathways-filters,
+    .vv-discover-subject-filters
+  ) button {
+    min-height: var(--vv-touch-height);
+  }
+}
