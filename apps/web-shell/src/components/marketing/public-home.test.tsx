@@ -287,4 +287,111 @@ describe('public homepage', () => {
 
     expect(details).toHaveAttribute('open');
   });
+
+  it('launches geometry from its laboratory card', () => {
+    mount();
+
+    fireEvent.click(
+      screen.getByRole('link', {
+        name: 'Launch Geometry laboratory demo',
+      }),
+    );
+
+    expect(
+      showcase().getByRole('heading', {
+        name: 'Area of a triangle',
+      }),
+    ).toBeVisible();
+
+    expect(showcase().getByRole('button', { name: 'Geometry' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('launches the cube from its laboratory card', () => {
+    mount();
+
+    fireEvent.click(showcase().getByRole('button', { name: 'Geometry' }));
+
+    fireEvent.click(
+      screen.getByRole('link', {
+        name: 'Launch 3D shapes demo',
+      }),
+    );
+
+    expect(
+      showcase().getByRole('heading', {
+        name: 'Explore a cube',
+      }),
+    ).toBeVisible();
+  });
+
+  it('preserves cube state when launching laboratory cards', () => {
+    mount();
+
+    fireEvent.change(showcase().getByRole('slider', { name: /Rotation/ }), {
+      target: { value: '180' },
+    });
+
+    fireEvent.click(
+      screen.getByRole('link', {
+        name: 'Launch Geometry laboratory demo',
+      }),
+    );
+
+    fireEvent.click(
+      screen.getByRole('link', {
+        name: 'Launch 3D shapes demo',
+      }),
+    );
+
+    expect(showcase().getByRole('slider', { name: /Rotation/ })).toHaveValue('180');
+  });
+
+  it('renders future laboratories without launch actions', () => {
+    mount();
+
+    const labs = within(
+      screen.getByRole('region', {
+        name: 'Interactive laboratories',
+      }),
+    );
+
+    expect(labs.getAllByText('Future experience')).toHaveLength(2);
+
+    expect(labs.queryByRole('link', { name: /Solar system/i })).not.toBeInTheDocument();
+
+    expect(labs.queryByRole('link', { name: /Human anatomy/i })).not.toBeInTheDocument();
+  });
+
+  it('renders educational artwork for every laboratory', () => {
+    mount();
+
+    const labs = screen.getByRole('region', {
+      name: 'Interactive laboratories',
+    });
+
+    expect(labs.querySelectorAll('.vv-educational-artwork')).toHaveLength(4);
+
+    expect(labs.querySelectorAll('.vv-lab-card')).toHaveLength(4);
+  });
+
+  it('localizes laboratory content and launch actions', () => {
+    mount();
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), {
+      target: { value: 'hi' },
+    });
+
+    const labs = within(screen.getByRole('region', { name: 'प्रयोगशालाएँ' }));
+
+    expect(labs.getByRole('heading', { name: 'ज्यामिति प्रयोगशाला' })).toBeVisible();
+
+    expect(
+      labs.getByRole('link', {
+        name: 'ज्यामिति प्रयोगशाला का डेमो देखें',
+      }),
+    ).toHaveAttribute('href', '#hero-demo');
+  });
 });

@@ -30,17 +30,27 @@ const DEFAULT_ANGLE = 25;
 const DEFAULT_ZOOM = 1;
 const SLIDE_COUNT = 2;
 
-export function ProductHero({ locale }: Readonly<{ locale: Locale }>) {
+export type HeroDemo = 0 | 1;
+
+export function ProductHero({
+  locale,
+  slide,
+  onSlideChange,
+}: Readonly<{
+  locale: Locale;
+  slide: HeroDemo;
+  onSlideChange: (slide: HeroDemo) => void;
+}>) {
   const hi = locale === 'hi';
 
-  const [slide, setSlide] = useState(0);
   const [angle, setAngle] = useState(DEFAULT_ANGLE);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
 
   const demonstrations = [hi ? '3D आकृतियाँ' : '3D shapes', hi ? 'ज्यामिति' : 'Geometry'];
 
   function move(direction: -1 | 1) {
-    setSlide((current) => (current + direction + SLIDE_COUNT) % SLIDE_COUNT);
+    const next = (slide + direction + SLIDE_COUNT) % SLIDE_COUNT;
+    onSlideChange(next === 0 ? 0 : 1);
   }
 
   function resetCube() {
@@ -160,7 +170,7 @@ export function ProductHero({ locale }: Readonly<{ locale: Locale }>) {
                 type="button"
                 aria-pressed={slide === index}
                 className={slide === index ? 'is-active' : ''}
-                onClick={() => setSlide(index)}
+                onClick={() => onSlideChange(index === 0 ? 0 : 1)}
               >
                 {index === 0 ? (
                   <Box size={16} aria-hidden="true" />
@@ -303,7 +313,7 @@ export function ProductHero({ locale }: Readonly<{ locale: Locale }>) {
               aria-label={hi ? `डेमो ${index + 1}: ${label}` : `Demo ${index + 1}: ${label}`}
               aria-pressed={slide === index}
               className={slide === index ? 'is-active' : ''}
-              onClick={() => setSlide(index)}
+              onClick={() => onSlideChange(index === 0 ? 0 : 1)}
             >
               <span />
             </button>

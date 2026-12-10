@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { PublicHeader } from '@/components/layout/public-header';
 import { PublicFooter } from '@/components/layout/public-footer';
 
-import { ProductHero } from './product-hero';
+import { ProductHero, type HeroDemo } from './product-hero';
 import { LearningJourney } from './learning-journey';
 import { CatalogSection } from './catalog-section';
 import { CapabilityPreview } from './capability-preview';
@@ -16,6 +16,7 @@ import type { Locale } from '@/lib/i18n/public-messages';
 
 export function PublicHome({ catalog }: Readonly<{ catalog: PublicCatalog }>) {
   const [locale, setLocale] = useState<Locale>('en');
+  const [heroDemo, setHeroDemo] = useState<HeroDemo>(0);
   const hi = locale === 'hi';
 
   const questions = hi
@@ -47,8 +48,8 @@ export function PublicHome({ catalog }: Readonly<{ catalog: PublicCatalog }>) {
       <PublicHeader locale={locale} onLocaleChange={setLocale} />
 
       <main id="main-content">
-        <ProductHero locale={locale} />
-        <LearningJourney locale={locale} />
+        <ProductHero locale={locale} slide={heroDemo} onSlideChange={setHeroDemo} />
+        <LearningJourney locale={locale} onLaunchDemo={setHeroDemo} />
 
         <CatalogSection catalog={catalog} locale={locale} />
 

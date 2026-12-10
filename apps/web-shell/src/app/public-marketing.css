@@ -1141,3 +1141,204 @@
 }
 
 /* End hero demonstration layout stability */
+\n\n/* Premium interactive learning laboratories */
+
+.vv-public .vv-learning-labs {
+  background: #ffffff;
+  border-bottom: 1px solid #eef0f5;
+}
+
+.vv-public .vv-learning-labs .vv-marketing-section {
+  padding-block: clamp(44px, 5vw, 72px);
+}
+
+.vv-public .vv-learning-labs .vv-display-section-heading {
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+}
+
+.vv-public .vv-learning-labs .vv-marketing-description {
+  max-width: 640px;
+  font-size: 1rem;
+}
+
+.vv-lab-carousel {
+  min-width: 0;
+  margin-top: 20px;
+}
+
+.vv-public .vv-lab-carousel .vv-carousel-track {
+  display: flex;
+  gap: 16px;
+  min-width: 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: #c7d2fe transparent;
+  padding: 4px 4px 14px;
+  overscroll-behavior-inline: contain;
+}
+
+.vv-public .vv-lab-carousel .vv-carousel-item {
+  display: flex;
+  min-width: 0;
+  flex: 0 0 86%;
+  max-width: none;
+  scroll-snap-align: start;
+}
+
+.vv-lab-card {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgb(23 32 51 / 3%);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.vv-lab-card:hover {
+  border-color: #c7d2fe;
+  box-shadow: 0 8px 24px rgb(23 32 51 / 7%);
+}
+
+.vv-lab-artwork {
+  position: relative;
+  margin: 10px 10px 0;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.vv-public .vv-lab-artwork .vv-educational-artwork {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+
+.vv-lab-demo-indicator {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid #d1e9df;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 96%);
+  color: #0f766e;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.vv-lab-demo-indicator > span {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #0f766e;
+}
+
+.vv-lab-card-body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  padding: 18px;
+}
+
+.vv-lab-category {
+  color: #4338ca;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.065em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.vv-lab-card h3 {
+  margin-top: 7px;
+  color: #172033;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.vv-lab-description {
+  margin-top: 8px;
+  color: #526078;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.vv-lab-card-footer {
+  margin-top: auto;
+  padding-top: 18px;
+}
+
+.vv-lab-launch,
+.vv-lab-future {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid #e8ebf2;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.vv-lab-launch {
+  color: #4338ca;
+  text-decoration: none;
+}
+
+.vv-lab-launch:hover {
+  color: #3730a3;
+}
+
+.vv-lab-launch svg:last-child {
+  margin-left: auto;
+}
+
+.vv-lab-future {
+  color: #64748b;
+}
+
+.vv-public:lang(hi) .vv-lab-category {
+  letter-spacing: normal;
+}
+
+@media (min-width: 640px) {
+  .vv-public .vv-lab-carousel .vv-carousel-item {
+    flex-basis: calc((100% - 32px) / 2.2);
+  }
+}
+
+@media (min-width: 1024px) {
+  .vv-public .vv-lab-carousel .vv-carousel-item {
+    flex-basis: calc((100% - 48px) / 3.2);
+  }
+}
+
+@media (max-width: 639px) {
+  .vv-lab-card-body {
+    padding: 16px;
+  }
+
+  .vv-lab-card h3 {
+    font-size: 17px;
+  }
+
+  .vv-lab-carousel {
+    margin-top: 14px;
+  }
+}
+
+/* End premium interactive learning laboratories */
