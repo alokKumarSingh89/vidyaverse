@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { BrainCircuit, Trophy, Glasses, Users, GraduationCap } from 'lucide-react';
+import { Trophy, Glasses, Users, GraduationCap } from 'lucide-react';
 
 import { Tabs } from '@/components/ui/tabs';
 import { SectionHeading } from '@/components/ui/section-heading';
@@ -22,37 +22,6 @@ export function CapabilityPreview({ locale }: Readonly<{ locale: Locale }>) {
         <Tabs
           label={hi ? 'उत्पाद सुविधाएँ' : 'Product capabilities'}
           items={[
-            {
-              id: 'ai',
-              label: hi ? 'एआई शिक्षा' : 'AI learning',
-              content: (
-                <article className="vv-marketing-card">
-                  <BrainCircuit size={36} className="text-primary" aria-hidden="true" />
-
-                  <h3 className="mt-4 text-xl font-bold">
-                    {hi ? 'एआई आधारित व्याख्या' : 'AI-assisted explanation'}
-                  </h3>
-
-                  <p className="mt-2 text-xs font-semibold text-secondary">
-                    {hi ? 'पूर्वलिखित उदाहरण, लाइव एआई नहीं।' : 'Scripted preview · not live AI'}
-                  </p>
-
-                  <div className="mt-6 rounded-2xl bg-primary-soft p-5">
-                    <p className="font-semibold">
-                      {hi
-                        ? 'त्रिभुज का क्षेत्रफल कैसे निकालें?'
-                        : 'Why is a triangle half the area of a rectangle?'}
-                    </p>
-
-                    <p className="mt-3 leading-relaxed text-muted">
-                      {hi
-                        ? 'एक जैसे दो समकोण त्रिभुज एक आयत बना सकते हैं।'
-                        : 'Two identical right triangles can form a rectangle. Each covers half its area.'}
-                    </p>
-                  </div>
-                </article>
-              ),
-            },
             {
               id: 'practice',
               label: hi ? 'अभ्यास' : 'Practice',

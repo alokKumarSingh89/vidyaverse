@@ -12,6 +12,7 @@ import { ProductHero, type HeroDemo } from './product-hero';
 import { LearningJourney } from './learning-journey';
 import { CatalogSection } from './catalog-section';
 import { CapabilityPreview } from './capability-preview';
+import { AiLearningPreview } from './ai-learning/ai-learning-preview';
 import { LearningMethodology } from './learning-methodology';
 
 import type { PublicCatalog } from '@/lib/public/catalog';
@@ -65,7 +66,8 @@ export function PublicHome({ catalog }: Readonly<{ catalog: PublicCatalog }>) {
 </Reveal>
 
         <Reveal>
-<CapabilityPreview locale={locale} />
+<AiLearningPreview locale={locale} />
+        <CapabilityPreview locale={locale} />
 </Reveal>
 
         <section id="faq" className="vv-marketing-container pb-16">

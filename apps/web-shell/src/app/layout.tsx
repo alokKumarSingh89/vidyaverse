@@ -13,6 +13,7 @@ import './public-education.css';
 import './public-laboratories.css';
 import './public-hero.css';
 import './public-header.css';
+import './public-ai-learning.css';
 
 const inter = Inter({
   subsets: ['latin'],
