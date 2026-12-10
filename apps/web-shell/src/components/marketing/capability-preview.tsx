@@ -1,17 +1,37 @@
 'use client';
 
 import {
+  useId,
+  useState,
+} from 'react';
+
+import {
   GraduationCap,
+  RotateCcw,
   Users,
 } from 'lucide-react';
 
 import {
-  SectionHeading,
-} from '@/components/ui/section-heading';
+  motion,
+  useReducedMotion,
+} from 'motion/react';
 
 import type {
   Locale,
 } from '@/lib/i18n/public-messages';
+
+import type {
+  DashboardRole,
+  SubjectId,
+} from '@/lib/public/learning-dashboard/demo-data';
+
+import {
+  StudentDashboard,
+} from './learning-dashboard/student-dashboard';
+
+import {
+  ParentDashboard,
+} from './learning-dashboard/parent-dashboard';
 
 export function CapabilityPreview({
   locale,
@@ -20,59 +40,200 @@ export function CapabilityPreview({
 }>) {
   const hi = locale === 'hi';
 
+  const id = useId();
+
+  const reducedMotion = useReducedMotion();
+
+  const [role, setRole] =
+    useState<DashboardRole>('student');
+
+  const [completed, setCompleted] =
+    useState<SubjectId[]>([]);
+
+  const [revision, setRevision] =
+    useState(0);
+
+  function completeActivity(
+    subject: SubjectId,
+  ) {
+    setCompleted((current) => {
+      if (current.includes(subject)) {
+        return current;
+      }
+
+      return [...current, subject];
+    });
+  }
+
+  function resetDemo() {
+    setCompleted([]);
+    setRole('student');
+
+    setRevision(
+      (current) => current + 1,
+    );
+  }
+
+  const roles = [
+    {
+      id: 'student' as const,
+      icon: GraduationCap,
+      title: hi
+        ? 'विद्यार्थी अनुभव'
+        : 'Student experience',
+    },
+    {
+      id: 'parent' as const,
+      icon: Users,
+      title: hi
+        ? 'अभिभावक अनुभव'
+        : 'Parent experience',
+    },
+  ];
+
   return (
     <section
       id="parents"
-      className="vv-marketing-container vv-marketing-section scroll-mt-28"
+      className="vv-marketing-container vv-marketing-section vv-learning-dashboard-section"
+      aria-labelledby={id + '-heading'}
     >
-      <SectionHeading
-        title={
-          hi
-            ? 'विद्यार्थियों और अभिभावकों के लिए'
-            : 'Learning together'
-        }
-      />
+      <div className="vv-learning-dashboard-heading">
+        <p className="vv-learning-dashboard-eyebrow">
+          {hi
+            ? 'मिलकर सीखें और आगे बढ़ें'
+            : 'LEARN AND GROW TOGETHER'}
+        </p>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <article className="rounded-3xl bg-primary-soft p-8">
-          <GraduationCap
-            size={36}
-            className="text-primary"
-            aria-hidden="true"
-          />
+        <h2 id={id + '-heading'}>
+          {hi
+            ? 'हर विद्यार्थी और अभिभावक के लिए।'
+            : 'Built for learners. Designed for families.'}
+        </h2>
 
-          <h3 className="mt-4 text-2xl font-bold">
-            {hi
-              ? 'विद्यार्थियों के लिए'
-              : 'For curious learners'}
-          </h3>
+        <p>
+          {hi
+            ? 'विद्यार्थी अपनी गति से सीख सकते हैं और अभिभावक उनकी प्रगति को समझ सकते हैं। नीचे इंटरैक्टिव नमूना अनुभव देखें।'
+            : 'Students explore at their own pace, while parents gain a clearer understanding of their learning journey. Try both interactive experiences below.'}
+        </p>
+      </div>
 
-          <p className="mt-4 leading-relaxed text-muted">
-            {hi
-              ? 'अपनी गति से सीखें और प्रयोग करें।'
-              : 'Explore concepts at your own pace, experiment freely and build confidence through understanding.'}
-          </p>
-        </article>
+      <div className="vv-learning-dashboard-shell">
+        <header className="vv-learning-dashboard-topbar">
+          <div className="vv-learning-dashboard-brand">
+            <span className="vv-learning-dashboard-brand-icon">
+              <GraduationCap
+                size={24}
+                aria-hidden="true"
+              />
+            </span>
 
-        <article className="rounded-3xl bg-teal-50 p-8">
-          <Users
-            size={36}
-            className="text-secondary"
-            aria-hidden="true"
-          />
+            <div>
+              <strong>VidyaVerse</strong>
 
-          <h3 className="mt-4 text-2xl font-bold">
-            {hi
-              ? 'अभिभावकों के लिए'
-              : 'For supportive parents'}
-          </h3>
+              <small>
+                {hi
+                  ? 'शिक्षण डैशबोर्ड'
+                  : 'Learning dashboard'}
+              </small>
+            </div>
+          </div>
 
-          <p className="mt-4 leading-relaxed text-muted">
-            {hi
-              ? 'बच्चों की शिक्षा को समझें और उनका सहयोग करें।'
-              : 'Support your child’s learning journey. Progress insights and multilingual assistance are planned capabilities.'}
-          </p>
-        </article>
+          <div className="vv-learning-dashboard-top-actions">
+            <span className="vv-learning-dashboard-demo-label">
+              {hi
+                ? 'नमूना डेटा'
+                : 'Demo data'}
+            </span>
+
+            <button
+              type="button"
+              onClick={resetDemo}
+              aria-label={
+                hi
+                  ? 'डेमो रीसेट करें'
+                  : 'Reset dashboard demo'
+              }
+            >
+              <RotateCcw
+                size={16}
+                aria-hidden="true"
+              />
+
+              <span>
+                {hi ? 'रीसेट' : 'Reset'}
+              </span>
+            </button>
+          </div>
+        </header>
+
+        <div
+          className="vv-learning-dashboard-switcher"
+          role="group"
+          aria-label={
+            hi
+              ? 'डैशबोर्ड अनुभव चुनें'
+              : 'Choose dashboard experience'
+          }
+        >
+          {roles.map((item) => {
+            const Icon = item.icon;
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={
+                  role === item.id
+                }
+                onClick={() =>
+                  setRole(item.id)
+                }
+              >
+                <Icon
+                  size={19}
+                  aria-hidden="true"
+                />
+
+                {item.title}
+              </button>
+            );
+          })}
+        </div>
+
+        <motion.div
+          key={role + '-' + revision}
+          className="vv-learning-dashboard-view"
+          initial={{
+            opacity: reducedMotion ? 1 : 0.7,
+            y: reducedMotion ? 0 : 6,
+          }}
+          animate={{
+            opacity: 1,
+            y: 0,
+          }}
+          transition={{
+            duration: reducedMotion ? 0 : 0.25,
+          }}
+        >
+          {role === 'student' ? (
+            <StudentDashboard
+              locale={locale}
+              completed={completed}
+              onComplete={completeActivity}
+            />
+          ) : (
+            <ParentDashboard
+              locale={locale}
+              completed={completed}
+            />
+          )}
+        </motion.div>
+
+        <footer className="vv-learning-dashboard-footer">
+          {hi
+            ? 'यह काल्पनिक डेटा पर आधारित इंटरैक्टिव डेमो है। कोई वास्तविक विद्यार्थी रिकॉर्ड उपयोग नहीं किया गया है।'
+            : 'Interactive product demonstration using fictional data. No real student records are accessed or stored.'}
+        </footer>
       </div>
     </section>
   );

@@ -16,6 +16,7 @@ import './public-header.css';
 import './public-ai-learning.css';
 import './public-assessments.css';
 import './public-immersive.css';
+import './public-learning-dashboard.css';
 
 const inter = Inter({
   subsets: ['latin'],
