@@ -1975,3 +1975,82 @@
     flex-basis: calc((100% - 32px) / 3);
   }
 }
+
+/* BEGIN: Learning methodology */
+
+.vv-methodology-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vv-methodology-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.vv-methodology-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.vv-methodology-body {
+  padding: 16px;
+}
+
+.vv-methodology-step {
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.vv-methodology-body h3 {
+  margin-top: 4px;
+  color: #172033;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.vv-methodology-body p {
+  margin-top: 6px;
+  color: #526078;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.vv-public:lang(hi) .vv-methodology-step {
+  letter-spacing: normal;
+}
+
+@media (min-width: 640px) {
+  .vv-methodology-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .vv-methodology-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .vv-methodology-grid {
+    gap: 12px;
+    margin-top: 16px;
+  }
+}
+
+/* END: Learning methodology */

@@ -10,6 +10,7 @@ import { ProductHero, type HeroDemo } from './product-hero';
 import { LearningJourney } from './learning-journey';
 import { CatalogSection } from './catalog-section';
 import { CapabilityPreview } from './capability-preview';
+import { LearningMethodology } from './learning-methodology';
 
 import type { PublicCatalog } from '@/lib/public/catalog';
 import type { Locale } from '@/lib/i18n/public-messages';
@@ -52,6 +53,8 @@ export function PublicHome({ catalog }: Readonly<{ catalog: PublicCatalog }>) {
         <LearningJourney locale={locale} onLaunchDemo={setHeroDemo} />
 
         <CatalogSection catalog={catalog} locale={locale} />
+
+        <LearningMethodology locale={locale} />
 
         <CapabilityPreview locale={locale} />
 
