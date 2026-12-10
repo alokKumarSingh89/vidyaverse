@@ -1,38 +1,227 @@
 'use client';
 
-import { AnimatedHeroVisual } from './animated-hero-visual';
-
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 
 import {
   ArrowRight,
+  Atom,
   Box,
   ChevronLeft,
   ChevronRight,
   Languages,
+  MousePointer2,
+  Orbit,
+  Pause,
+  Play,
   PlayCircle,
   RotateCcw,
   Shapes,
+  Sparkles,
 } from 'lucide-react';
 
+import {
+  motion,
+  useReducedMotion,
+} from 'motion/react';
+
 import { GeometryPreview } from './geometry-preview';
+
 import type { Locale } from '@/lib/i18n/public-messages';
 
-const faces = [
-  { rotation: 'rotateY(0deg)', color: '#6366f1' },
-  { rotation: 'rotateY(90deg)', color: '#4338ca' },
-  { rotation: 'rotateY(180deg)', color: '#818cf8' },
-  { rotation: 'rotateY(270deg)', color: '#4f46e5' },
-  { rotation: 'rotateX(90deg)', color: '#a5b4fc' },
-  { rotation: 'rotateX(-90deg)', color: '#3730a3' },
-] as const;
-
-const DEFAULT_ANGLE = 25;
-const DEFAULT_ZOOM = 1;
-const SLIDE_COUNT = 2;
+const HeroLearningScene = dynamic(
+  () => import('../visualization/hero-learning-scene'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="vv-learning-hero-loading">
+        <span className="vv-learning-hero-spinner" />
+      </div>
+    ),
+  },
+);
 
 export type HeroDemo = 0 | 1;
+
+type Experience = 'cube' | 'geometry' | 'space' | 'molecule';
+
+const experiences = [
+  {
+    id: 'cube',
+    icon: Box,
+    en: '3D shapes',
+    hi: '3D आकृतियाँ',
+  },
+  {
+    id: 'geometry',
+    icon: Shapes,
+    en: 'Geometry',
+    hi: 'ज्यामिति',
+  },
+  {
+    id: 'space',
+    icon: Orbit,
+    en: 'Space',
+    hi: 'अंतरिक्ष',
+  },
+  {
+    id: 'molecule',
+    icon: Atom,
+    en: 'Molecules',
+    hi: 'अणु',
+  },
+] as const;
+
+const facts = {
+  cube: [
+    { value: '6', en: 'Faces', hi: 'फलक' },
+    { value: '12', en: 'Edges', hi: 'किनारे' },
+    { value: '8', en: 'Vertices', hi: 'शीर्ष' },
+  ],
+  space: [
+    { value: '8', en: 'Planets', hi: 'ग्रह' },
+    { value: '1', en: 'Star', hi: 'तारा' },
+    { value: '3D', en: 'Orbits', hi: 'कक्षाएँ' },
+  ],
+  molecule: [
+    { value: 'H₂O', en: 'Formula', hi: 'सूत्र' },
+    { value: '3', en: 'Atoms', hi: 'परमाणु' },
+    { value: '104.5°', en: 'Bond angle', hi: 'बंध कोण' },
+  ],
+} as const;
+
+const titles = {
+  cube: {
+    en: 'Explore a cube',
+    hi: 'घन को घुमाएँ',
+  },
+  geometry: {
+    en: 'Discover geometry',
+    hi: 'ज्यामिति खोजें',
+  },
+  space: {
+    en: 'Explore the solar system',
+    hi: 'सौर मंडल खोजें',
+  },
+  molecule: {
+    en: 'Inside a water molecule',
+    hi: 'पानी के अणु को समझें',
+  },
+} as const;
+
+function ModelFallback({
+  mode,
+  locale,
+  rotation,
+  zoom,
+}: Readonly<{
+  mode: Exclude<Experience, 'geometry'>;
+  locale: Locale;
+  rotation: number;
+  zoom: number;
+}>) {
+  return (
+    <div className="vv-learning-hero-fallback">
+      <svg
+        viewBox="0 0 320 220"
+        role="img"
+        aria-label={titles[mode][locale]}
+      >
+        {mode === 'cube' && (
+          <g
+            transform={
+              'translate(160 110) scale(' +
+              zoom +
+              ') rotate(' +
+              rotation +
+              ')'
+            }
+          >
+            <polygon
+              points="-65,-35 0,-75 65,-35 0,5"
+              fill="#818cf8"
+              stroke="#c7d2fe"
+              strokeWidth="2"
+            />
+
+            <polygon
+              points="-65,-35 0,5 0,80 -65,40"
+              fill="#4338ca"
+              stroke="#c7d2fe"
+              strokeWidth="2"
+            />
+
+            <polygon
+              points="0,5 65,-35 65,40 0,80"
+              fill="#6366f1"
+              stroke="#c7d2fe"
+              strokeWidth="2"
+            />
+          </g>
+        )}
+
+        {mode === 'space' && (
+          <g>
+            {Array.from({ length: 8 }, (_, index) => {
+              const radius = 30 + index * 16;
+              const angle = index * 0.9;
+
+              return (
+                <g key={index}>
+                  <ellipse
+                    cx="160"
+                    cy="110"
+                    rx={radius}
+                    ry={radius * 0.55}
+                    fill="none"
+                    stroke="#64748b"
+                    strokeWidth="0.8"
+                  />
+
+                  <circle
+                    cx={160 + Math.cos(angle) * radius}
+                    cy={110 + Math.sin(angle) * radius * 0.55}
+                    r={index === 4 ? 9 : 4}
+                    fill={index === 2 ? '#60a5fa' : '#cbd5e1'}
+                  />
+                </g>
+              );
+            })}
+
+            <circle
+              cx="160"
+              cy="110"
+              r="18"
+              fill="#fbbf24"
+            />
+          </g>
+        )}
+
+        {mode === 'molecule' && (
+          <g>
+            <path
+              d="M160 90 L90 145 M160 90 L230 145"
+              stroke="#94a3b8"
+              strokeWidth="13"
+              strokeLinecap="round"
+            />
+
+            <circle cx="160" cy="90" r="36" fill="#ef4444" />
+            <circle cx="90" cy="145" r="23" fill="#f8fafc" />
+            <circle cx="230" cy="145" r="23" fill="#f8fafc" />
+          </g>
+        )}
+      </svg>
+
+      <span>
+        {locale === 'hi'
+          ? 'सरल दृश्य मॉडल'
+          : 'Simplified visual model'}
+      </span>
+    </div>
+  );
+}
 
 export function ProductHero({
   locale,
@@ -45,105 +234,196 @@ export function ProductHero({
 }>) {
   const hi = locale === 'hi';
 
-  const [angle, setAngle] = useState(DEFAULT_ANGLE);
-  const [zoom, setZoom] = useState(DEFAULT_ZOOM);
+  const reducedMotion = useReducedMotion();
 
-  const demonstrations = [hi ? '3D आकृतियाँ' : '3D shapes', hi ? 'ज्यामिति' : 'Geometry'];
+  const [additionalMode, setAdditionalMode] = useState<
+    'space' | 'molecule' | null
+  >(null);
+
+  const [previousSlide, setPreviousSlide] = useState(slide);
+
+  const [requestedPlaying, setRequestedPlaying] =
+    useState<boolean | null>(null);
+
+  const [rotation, setRotation] = useState(25);
+  const [zoom, setZoom] = useState(1);
+  const [revision, setRevision] = useState(0);
+
+  if (previousSlide !== slide) {
+    setPreviousSlide(slide);
+    setAdditionalMode(null);
+  }
+
+  const experience: Experience =
+    additionalMode ?? (slide === 0 ? 'cube' : 'geometry');
+
+  const playing =
+    requestedPlaying ?? (reducedMotion === false);
+
+  const activeIndex = experiences.findIndex(
+    (item) => item.id === experience,
+  );
+
+  function selectExperience(next: Experience) {
+    if (next === 'cube' || next === 'geometry') {
+      setAdditionalMode(null);
+      onSlideChange(next === 'cube' ? 0 : 1);
+    } else {
+      setAdditionalMode(next);
+    }
+  }
 
   function move(direction: -1 | 1) {
-    const next = (slide + direction + SLIDE_COUNT) % SLIDE_COUNT;
-    onSlideChange(next === 0 ? 0 : 1);
+    const index =
+      (activeIndex + direction + experiences.length) %
+      experiences.length;
+
+    selectExperience(experiences[index].id);
   }
 
-  function resetCube() {
-    setAngle(DEFAULT_ANGLE);
-    setZoom(DEFAULT_ZOOM);
+  function reset() {
+    setRotation(25);
+    setZoom(1);
+    setRevision((value) => value + 1);
   }
+
+  const transition = {
+    duration: reducedMotion ? 0 : 0.55,
+  };
 
   return (
     <section
       id="hero-demo"
+      className="vv-learning-hero"
       aria-labelledby="hero-heading"
-      className="vv-premium-hero vv-marketing-container"
     >
-      <div className="vv-hero-copy">
-        <p className="vv-hero-eyebrow">
-          <span className="vv-hero-eyebrow-dot" aria-hidden="true" />
-
-          {hi ? 'खोजें। जानें। समझें।' : 'Discover. Explore. Understand.'}
-        </p>
-
-        <h1 id="hero-heading" className="vv-display-heading vv-hero-heading vv-hero-animated-heading">
-          {hi ? 'देखें। खोजें।' : 'See it. Explore it.'}
-
-          <span className="block text-primary">{hi ? 'समझें।' : 'Understand it.'}</span>
-        </h1>
-
-        <p className="vv-hero-description">
-          {hi
-            ? 'इंटरैक्टिव 2D और 3D अनुभवों से शिक्षा को जीवंत बनाएँ। किताबों से आगे बढ़ें और समझें कि चीज़ें कैसे काम करती हैं।'
-            : 'Bring learning to life with interactive 2D and 3D experiences. Go beyond textbooks and discover how things really work.'}
-        </p>
-
-        <AnimatedHeroVisual locale={locale} />
-<div className="vv-hero-actions">
-          <Link href="/register" className="vv-hero-primary">
-            {hi ? 'शुरू करें' : 'Get started'}
-
-            <ArrowRight size={18} aria-hidden="true" />
-          </Link>
-
-          <Link href="/#explore" className="vv-hero-secondary">
-            <PlayCircle size={19} aria-hidden="true" />
-
-            {hi ? 'सीखने के अनुभव खोजें' : 'Explore learning'}
-          </Link>
-        </div>
-
-        <div className="vv-hero-benefits">
-          <span>
-            <Shapes size={18} aria-hidden="true" />
-
-            {hi ? 'दृश्य अवधारणाएँ' : 'Visual concepts'}
-          </span>
-
-          <span>
-            <Box size={18} aria-hidden="true" />
-
-            {hi ? 'इंटरैक्टिव 3D' : 'Interactive 3D'}
-          </span>
-
-          <span>
-            <Languages size={18} aria-hidden="true" />
-
-            {hi ? 'हिंदी और अंग्रेज़ी' : 'English & Hindi'}
-          </span>
-        </div>
-
-        <p className="vv-hero-pilot">
-          {hi
-            ? 'प्रस्तावित CBSE/NCERT पायलट: कक्षा 6–8 · गणित, अंग्रेज़ी और हिंदी।'
-            : 'Planned CBSE/NCERT pilot: Classes 6–8 · Mathematics, English and Hindi.'}
-        </p>
-      </div>
-
       <div
-        className="vv-hero-showcase"
-        role="region"
-        aria-roledescription="carousel"
-        aria-label={hi ? 'इंटरैक्टिव सीखने के अनुभव' : 'Interactive learning experiences'}
-      >
-        <div className="vv-hero-demo">
-          <div className="vv-hero-demo-toolbar">
-            <div>
-              <p className="vv-hero-demo-kicker">
-                {hi ? 'इंटरैक्टिव लर्निंग लैब' : 'Interactive learning lab'}
-              </p>
+        className="vv-learning-hero-ambient"
+        aria-hidden="true"
+      />
 
-              <p className="vv-hero-demo-caption">{hi ? 'स्वयं प्रयोग करें' : 'Try it yourself'}</p>
+      <div className="vv-marketing-container vv-learning-hero-inner">
+        <motion.div
+          className="vv-learning-hero-copy"
+          initial={
+            reducedMotion
+              ? false
+              : { opacity: 0, y: 16 }
+          }
+          animate={{ opacity: 1, y: 0 }}
+          transition={transition}
+        >
+          <div className="vv-learning-hero-eyebrow">
+            <Sparkles size={15} aria-hidden="true" />
+
+            {hi
+              ? 'सीखने का एक नया आयाम'
+              : 'A new dimension of learning'}
+          </div>
+
+          <h1 id="hero-heading">
+            {hi ? 'सिर्फ पढ़ें नहीं।' : 'Don’t just study it.'}
+
+            <span className="vv-learning-hero-gradient">
+              {hi ? 'अनुभव करें।' : 'Experience it.'}
+            </span>
+          </h1>
+
+          <p className="vv-learning-hero-description">
+            {hi
+              ? 'इंटरैक्टिव 2D और 3D अनुभवों के साथ विज्ञान, गणित और दुनिया की खोज करें। देखें, प्रयोग करें और समझें।'
+              : 'Explore the universe, experiment with science and discover how things work through interactive 2D and 3D learning.'}
+          </p>
+
+          <div className="vv-learning-hero-actions">
+            <Link
+              href="/register"
+              className="vv-learning-hero-primary"
+            >
+              {hi ? 'सीखना शुरू करें' : 'Start exploring'}
+              <ArrowRight size={18} aria-hidden="true" />
+            </Link>
+
+            <button
+              type="button"
+              className="vv-learning-hero-secondary"
+              onClick={() => {
+                selectExperience('cube');
+
+                document
+                  .getElementById('hero-learning-lab')
+                  ?.focus();
+              }}
+            >
+              <PlayCircle size={19} aria-hidden="true" />
+
+              {hi ? 'डेमो आज़माएँ' : 'Try a live demo'}
+            </button>
+          </div>
+
+          <div className="vv-learning-hero-benefits">
+            <span>
+              <Shapes size={17} aria-hidden="true" />
+              {hi ? 'दृश्य अवधारणाएँ' : 'Visual learning'}
+            </span>
+
+            <span>
+              <Box size={17} aria-hidden="true" />
+              {hi ? 'इंटरैक्टिव 3D' : 'Interactive 3D'}
+            </span>
+
+            <span>
+              <Languages size={17} aria-hidden="true" />
+              {hi ? 'हिंदी और अंग्रेज़ी' : 'English & Hindi'}
+            </span>
+          </div>
+
+          <div className="vv-learning-hero-pilot">
+            <span className="vv-learning-hero-pilot-dot" />
+
+            <p>
+              {hi
+                ? 'प्रस्तावित CBSE/NCERT पायलट: कक्षा 6–8 · गणित, अंग्रेज़ी और हिंदी।'
+                : 'Planned CBSE/NCERT pilot: Classes 6–8 · Mathematics, English and Hindi.'}
+            </p>
+          </div>
+        </motion.div>
+
+        <motion.div
+          id="hero-learning-lab"
+          tabIndex={-1}
+          className="vv-learning-hero-lab"
+          role="region"
+          aria-label={
+            hi
+              ? 'इंटरैक्टिव सीखने के अनुभव'
+              : 'Interactive learning experiences'
+          }
+          initial={
+            reducedMotion
+              ? false
+              : { opacity: 0, y: 18 }
+          }
+          animate={{ opacity: 1, y: 0 }}
+          transition={{
+            ...transition,
+            delay: reducedMotion ? 0 : 0.1,
+          }}
+        >
+          <div className="vv-learning-hero-toolbar">
+            <div>
+              <div className="vv-learning-hero-status">
+                <span />
+
+                {hi
+                  ? 'इंटरैक्टिव लर्निंग लैब'
+                  : 'Interactive learning lab'}
+              </div>
+
+              <h2>{titles[experience][locale]}</h2>
             </div>
 
-            <div className="vv-hero-demo-navigation">
+            <div className="vv-learning-hero-navigation">
               <button
                 type="button"
                 aria-label={hi ? 'पिछला डेमो' : 'Previous demo'}
@@ -163,98 +443,127 @@ export function ProductHero({
           </div>
 
           <div
-            className="vv-hero-demo-selector"
+            className="vv-learning-hero-tabs"
             role="group"
             aria-label={hi ? 'डेमो चुनें' : 'Select demonstration'}
           >
-            {demonstrations.map((label, index) => (
-              <button
-                key={index}
-                type="button"
-                aria-pressed={slide === index}
-                className={slide === index ? 'is-active' : ''}
-                onClick={() => onSlideChange(index === 0 ? 0 : 1)}
-              >
-                {index === 0 ? (
-                  <Box size={16} aria-hidden="true" />
-                ) : (
-                  <Shapes size={16} aria-hidden="true" />
-                )}
+            {experiences.map((item) => {
+              const Icon = item.icon;
 
-                {label}
-              </button>
-            ))}
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={experience === item.id}
+                  onClick={() => selectExperience(item.id)}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  {item[locale]}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="vv-hero-demo-content">
-            <div className="vv-hero-demo-panel" aria-hidden={slide !== 0} inert={slide !== 0}>
-              <div className="vv-cube-demo">
-                <div className="vv-cube-heading">
-                  <div>
-                    <p className="vv-cube-category">
-                      {hi ? 'गणित · त्रिआयामी आकृतियाँ' : 'Mathematics · 3D geometry'}
-                    </p>
+          <div
+            className="vv-learning-hero-model"
+            hidden={experience === 'geometry'}
+          >
+            {experience !== 'geometry' && (
+              <>
+                <div className="vv-learning-hero-grid" />
 
-                    <h2>{hi ? 'घन को घुमाएँ' : 'Explore a cube'}</h2>
-                  </div>
+                <HeroLearningScene
+                  key={experience + ':' + revision}
+                  mode={experience}
+                  playing={playing}
+                  rotation={rotation}
+                  zoom={zoom}
+                  label={titles[experience][locale]}
+                  fallback={
+                    <ModelFallback
+                      mode={experience}
+                      locale={locale}
+                      rotation={rotation}
+                      zoom={zoom}
+                    />
+                  }
+                />
 
-                  <span className="vv-cube-heading-icon">
-                    <Box size={23} aria-hidden="true" />
-                  </span>
+                <div className="vv-learning-hero-model-label">
+                  <Box size={13} aria-hidden="true" />
+                  {hi ? 'दृश्य मॉडल' : 'Visual model'}
                 </div>
 
-                <div className="vv-cube-stage">
-                  <span className="vv-cube-stage-label" aria-hidden="true">
-                    3D
-                  </span>
-
-                  <div className="vv-cube-shadow" aria-hidden="true" />
-
-                  <div
-                    className="vv-cube-object"
-                    aria-hidden="true"
-                    style={{
-                      transform: `rotateX(-25deg) rotateY(${angle}deg) scale(${zoom})`,
-                    }}
+                <div className="vv-learning-hero-model-controls">
+                  <button
+                    type="button"
+                    onClick={() => setRequestedPlaying(!playing)}
+                    aria-label={
+                      playing
+                        ? hi ? 'रोकें' : 'Pause animation'
+                        : hi ? 'चलाएँ' : 'Play animation'
+                    }
                   >
-                    {faces.map((face, index) => (
-                      <div
-                        key={face.rotation}
-                        className="vv-cube-face"
-                        style={{
-                          backgroundColor: face.color,
-                          transform: `${face.rotation} translateZ(56px)`,
-                        }}
-                      >
-                        {index + 1}
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                    {playing ? (
+                      <Pause size={16} aria-hidden="true" />
+                    ) : (
+                      <Play size={16} aria-hidden="true" />
+                    )}
+                  </button>
 
-                <div className="vv-cube-controls">
+                  <button
+                    type="button"
+                    onClick={reset}
+                    aria-label={hi ? 'रीसेट' : 'Reset'}
+                  >
+                    <RotateCcw size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
+          <div
+            className="vv-learning-hero-geometry"
+            hidden={experience !== 'geometry'}
+            lang="en"
+          >
+            <GeometryPreview />
+          </div>
+
+          {experience !== 'geometry' && (
+            <>
+              <div className="vv-learning-hero-facts">
+                {facts[experience].map((fact) => (
+                  <div key={fact.en}>
+                    <strong>{fact.value}</strong>
+                    <span>{fact[locale]}</span>
+                  </div>
+                ))}
+              </div>
+
+              {experience === 'cube' && (
+                <div className="vv-learning-hero-sliders">
                   <label>
                     <span>
                       {hi ? 'घुमाव' : 'Rotation'}
-
-                      <strong>{angle}°</strong>
+                      <strong>{rotation}°</strong>
                     </span>
 
                     <input
                       type="range"
                       min="0"
                       max="360"
-                      value={angle}
-                      onChange={(event) => {
-                        setAngle(Number(event.target.value));
-                      }}
+                      value={rotation}
+                      onChange={(event) =>
+                        setRotation(Number(event.target.value))
+                      }
                     />
                   </label>
 
                   <label>
                     <span>
                       {hi ? 'ज़ूम' : 'Zoom'}
-
                       <strong>{zoom.toFixed(1)}×</strong>
                     </span>
 
@@ -264,68 +573,32 @@ export function ProductHero({
                       max="1.5"
                       step="0.1"
                       value={zoom}
-                      onChange={(event) => {
-                        setZoom(Number(event.target.value));
-                      }}
+                      onChange={(event) =>
+                        setZoom(Number(event.target.value))
+                      }
                     />
                   </label>
                 </div>
+              )}
 
-                <div className="vv-cube-properties">
-                  <div>
-                    <strong>6</strong>
-                    <span>{hi ? 'फलक' : 'Faces'}</span>
-                  </div>
+              <div className="vv-learning-hero-hint">
+                <MousePointer2 size={13} aria-hidden="true" />
 
-                  <div>
-                    <strong>12</strong>
-                    <span>{hi ? 'किनारे' : 'Edges'}</span>
-                  </div>
-
-                  <div>
-                    <strong>8</strong>
-                    <span>{hi ? 'शीर्ष' : 'Vertices'}</span>
-                  </div>
-                </div>
-
-                <div className="vv-cube-footer">
-                  <span>{hi ? 'घुमाएँ और आकृति को समझें।' : 'Rotate, zoom and discover.'}</span>
-
-                  <button type="button" onClick={resetCube}>
-                    <RotateCcw size={15} aria-hidden="true" />
-
-                    {hi ? 'रीसेट' : 'Reset'}
-                  </button>
-                </div>
+                {hi
+                  ? 'खींचकर घुमाएँ · स्क्रॉल करके ज़ूम करें'
+                  : 'Drag to orbit · Scroll or pinch to zoom'}
               </div>
-            </div>
 
-            <div className="vv-hero-demo-panel" aria-hidden={slide !== 1} inert={slide !== 1}>
-              <div lang="en" className="vv-hero-geometry">
-                <GeometryPreview />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="vv-hero-pagination">
-          {demonstrations.map((label, index) => (
-            <button
-              key={index}
-              type="button"
-              aria-label={hi ? `डेमो ${index + 1}: ${label}` : `Demo ${index + 1}: ${label}`}
-              aria-pressed={slide === index}
-              className={slide === index ? 'is-active' : ''}
-              onClick={() => onSlideChange(index === 0 ? 0 : 1)}
-            >
-              <span />
-            </button>
-          ))}
-
-          <span className="sr-only" aria-live="polite">
-            {demonstrations[slide]} · {slide + 1}/{SLIDE_COUNT}
-          </span>
-        </div>
+              {experience !== 'cube' && (
+                <p className="vv-learning-hero-model-note">
+                  {hi
+                    ? 'शिक्षण हेतु सरल मॉडल। वास्तविक पैमाने पर नहीं।'
+                    : 'Illustrative learning model. Not to scale.'}
+                </p>
+              )}
+            </>
+          )}
+        </motion.div>
       </div>
     </section>
   );
