@@ -32,7 +32,8 @@
   html {
     scroll-behavior: auto;
   }
-}\n
+}
+
 @layer base {
   :lang(hi) {
     font-family: var(--font-devanagari), sans-serif;
