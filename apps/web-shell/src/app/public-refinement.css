@@ -293,3 +293,102 @@
 ) > * {
   min-width: 0;
 }
+
+
+/* Assessment and dashboard refinement */
+
+.vv-public :is(
+  .vv-exam-shell,
+  .vv-learning-dashboard-shell
+) {
+  border-color: var(--vv-border);
+  border-radius: var(--vv-public-panel-radius);
+  box-shadow: var(--vv-shadow-card);
+}
+
+.vv-public :is(
+  .vv-exam-topbar,
+  .vv-learning-dashboard-topbar
+) {
+  min-height: var(--vv-public-toolbar-height);
+  padding: 10px var(--vv-public-panel-padding);
+}
+
+.vv-public :is(
+  .vv-exam-brand-icon,
+  .vv-learning-dashboard-brand-icon
+) {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--vv-radius-md);
+}
+
+.vv-public :is(
+  .vv-exam-brand,
+  .vv-learning-dashboard-brand
+) {
+  gap: 9px;
+}
+
+.vv-public :is(
+  .vv-exam-intro,
+  .vv-exam-results,
+  .vv-dashboard-content
+) {
+  padding: clamp(16px, 2.5vw, 28px);
+  gap: var(--vv-public-grid-gap);
+}
+
+.vv-public .vv-exam-intro-copy h3 {
+  font-size: clamp(1.25rem, 2vw, 1.625rem);
+  line-height: 1.35;
+}
+
+.vv-public :is(
+  .vv-exam-intro-copy > p,
+  .vv-exam-result-heading p,
+  .vv-competition-feature-content > p
+) {
+  font-size: var(--vv-public-description-size);
+  line-height: var(--vv-public-body-leading);
+}
+
+.vv-public :is(
+  .vv-exam-intro-stats,
+  .vv-exam-result-grid,
+  .vv-exam-result-metrics
+) {
+  gap: var(--vv-public-grid-gap);
+}
+
+.vv-public :is(
+  .vv-exam-intro-stats > div,
+  .vv-exam-result-metrics > div
+) {
+  padding: 12px;
+}
+
+.vv-public .vv-learning-dashboard-switcher {
+  gap: 8px;
+}
+
+.vv-public .vv-learning-dashboard-switcher > button {
+  min-height: var(--vv-control-height);
+  font-size: 0.8125rem;
+}
+
+.vv-public :is(
+  .vv-exam-footer,
+  .vv-learning-dashboard-footer
+) {
+  padding: 10px var(--vv-public-panel-padding);
+  gap: 8px;
+}
+
+.vv-public :is(
+  .vv-exam-layout,
+  .vv-exam-result-grid,
+  .vv-dashboard-content
+) > * {
+  min-width: 0;
+}
