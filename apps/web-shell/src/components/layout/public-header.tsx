@@ -63,7 +63,7 @@ const discoveries = [
   {
     id: 'pathways',
     icon: GraduationCap,
-    href: '/#explore',
+    href: '/#education-levels',
     color: 'amber',
     en: {
       title: 'Learning pathways',

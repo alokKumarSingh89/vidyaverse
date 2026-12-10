@@ -9,7 +9,7 @@ export function CatalogSection({
 }: Readonly<{ catalog: PublicCatalog; locale: Locale }>) {
   return (
     <section
-      id="explore"
+      id="learning-catalog"
       className="vv-marketing-container vv-marketing-section vv-catalog-section scroll-mt-28"
     >
       <EducationLevels levels={catalog.levels} locale={locale} />

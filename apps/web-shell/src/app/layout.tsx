@@ -7,6 +7,7 @@ import { Inter, Noto_Sans_Devanagari } from 'next/font/google';
 import { MotionProvider } from '@/components/motion/motion-provider';
 
 import './globals.css';
+import './public-education.css';
 import './public-laboratories.css';
 import './public-hero.css';
 import './public-header.css';
