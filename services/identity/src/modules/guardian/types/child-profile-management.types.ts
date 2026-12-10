@@ -43,3 +43,13 @@ export interface UpdateChildProfileInput extends GetChildProfileInput {
 export interface ChildProfileUpdateResult extends ChildProfileSummary {
   readonly changed: boolean;
 }
+
+export interface DeletedChildProfileSummary extends ChildProfileSummary {
+  readonly deletedAt: Date;
+}
+
+export interface DeletedChildProfileListResult {
+  readonly items: readonly DeletedChildProfileSummary[];
+
+  readonly pagination: ChildProfileListResult['pagination'];
+}

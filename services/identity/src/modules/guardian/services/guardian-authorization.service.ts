@@ -90,7 +90,10 @@ export class GuardianAuthorizationService {
     transaction: Prisma.TransactionClient,
     actor: GuardianActor,
     childUserId: string,
-    operation: Exclude<GuardianOperation, typeof GUARDIAN_OPERATION.CREATE>,
+    operation: Exclude<
+      GuardianOperation,
+      typeof GUARDIAN_OPERATION.CREATE | typeof GUARDIAN_OPERATION.DELETED_LIST
+    >,
   ): Promise<AuthorizedGuardian> {
     const guardian = await this.authorize(transaction, actor, operation);
 

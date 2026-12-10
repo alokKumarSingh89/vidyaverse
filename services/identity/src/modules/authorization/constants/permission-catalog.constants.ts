@@ -47,6 +47,10 @@ export const IDENTITY_PERMISSION_CATALOG = [
     name: 'Restore authorized child profiles',
   },
   {
+    code: IDENTITY_PERMISSION.GUARDIAN_CHILDREN_DELETED_LIST,
+    name: 'List deleted authorized child profiles',
+  },
+  {
     code: IDENTITY_PERMISSION.USER_READ,
     name: 'Read user account',
   },

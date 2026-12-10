@@ -225,6 +225,7 @@ describe('Authorization integration', () => {
       IDENTITY_PERMISSION.GUARDIAN_CHILDREN_UPDATE,
       IDENTITY_PERMISSION.GUARDIAN_CHILDREN_DELETE,
       IDENTITY_PERMISSION.GUARDIAN_CHILDREN_RESTORE,
+      IDENTITY_PERMISSION.GUARDIAN_CHILDREN_DELETED_LIST,
     ])('registers guardian permission %s for delegation', async (code) => {
       const permission = await prisma.permission.findUnique({
         where: { code },
@@ -248,6 +249,7 @@ describe('Authorization integration', () => {
         IDENTITY_PERMISSION.GUARDIAN_CHILDREN_UPDATE,
         IDENTITY_PERMISSION.GUARDIAN_CHILDREN_DELETE,
         IDENTITY_PERMISSION.GUARDIAN_CHILDREN_RESTORE,
+        IDENTITY_PERMISSION.GUARDIAN_CHILDREN_DELETED_LIST,
       ]);
     });
 

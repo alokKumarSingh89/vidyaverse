@@ -237,6 +237,212 @@ describe('ChildProfileManagementService', () => {
     });
   });
 
+  describe('listDeleted', () => {
+    const deletedAt = new Date('2026-01-02T00:00:00.000Z');
+
+    const deletedRecord = {
+      ...record,
+      child: {
+        user: {
+          ...record.child.user,
+          status: UserStatus.DEACTIVATED,
+          deletedAt,
+        },
+      },
+    };
+
+    const deletedVisibility = {
+      ...expectedVisibility,
+      child: {
+        is: {
+          user: {
+            is: {
+              deletedAt: { not: null },
+            },
+          },
+        },
+      },
+    };
+
+    beforeEach(() => {
+      transaction.guardianChildRelationship.findMany.mockResolvedValue([
+        deletedRecord,
+      ]);
+    });
+
+    it('requires independent deleted-list permission', async () => {
+      await service.listDeleted(listInput);
+
+      expect(authorization.authorize).toHaveBeenCalledExactlyOnceWith(
+        transaction,
+        actor,
+        GUARDIAN_OPERATION.DELETED_LIST,
+      );
+    });
+
+    it('restricts results to active owned deleted children', async () => {
+      await service.listDeleted(listInput);
+
+      expect(
+        transaction.guardianChildRelationship.findMany,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: deletedVisibility,
+        }),
+      );
+    });
+
+    it('uses the same ownership filter for total count', async () => {
+      await service.listDeleted(listInput);
+
+      expect(
+        transaction.guardianChildRelationship.count,
+      ).toHaveBeenCalledExactlyOnceWith({
+        where: deletedVisibility,
+      });
+    });
+
+    it('returns only approved deleted profile fields', async () => {
+      await expect(service.listDeleted(listInput)).resolves.toEqual({
+        items: [
+          {
+            ...summary,
+            status: UserStatus.DEACTIVATED,
+            deletedAt,
+          },
+        ],
+        pagination: {
+          limit: 20,
+          offset: 0,
+          total: 1,
+          hasMore: false,
+        },
+      });
+    });
+
+    it('does not expose internal deletion metadata', async () => {
+      transaction.guardianChildRelationship.findMany.mockResolvedValue([
+        {
+          ...deletedRecord,
+          child: {
+            user: {
+              ...deletedRecord.child.user,
+              deletedByUserId: 'internal-actor',
+              deletionReason: 'Sensitive internal reason',
+              email: 'private@example.test',
+              statusBeforeDeletion: UserStatus.PENDING_VERIFICATION,
+            },
+          },
+        },
+      ]);
+
+      const result = await service.listDeleted(listInput);
+
+      expect(Object.keys(result.items[0] ?? {}).sort()).toEqual([
+        'createdAt',
+        'deletedAt',
+        'displayName',
+        'relationshipId',
+        'relationshipStatus',
+        'status',
+        'userId',
+      ]);
+    });
+
+    it('uses stable deletion-time ordering and pagination', async () => {
+      await service.listDeleted({
+        ...listInput,
+        limit: 5,
+        offset: 10,
+      });
+
+      expect(
+        transaction.guardianChildRelationship.findMany,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          skip: 10,
+          take: 5,
+          orderBy: [{ child: { user: { deletedAt: 'desc' } } }, { id: 'desc' }],
+        }),
+      );
+    });
+
+    it('returns an empty result when no deleted children exist', async () => {
+      transaction.guardianChildRelationship.findMany.mockResolvedValue([]);
+
+      transaction.guardianChildRelationship.count.mockResolvedValue(0);
+
+      await expect(service.listDeleted(listInput)).resolves.toEqual({
+        items: [],
+        pagination: {
+          limit: 20,
+          offset: 0,
+          total: 0,
+          hasMore: false,
+        },
+      });
+    });
+
+    it('reports additional pages using the filtered total', async () => {
+      transaction.guardianChildRelationship.count.mockResolvedValue(3);
+
+      const result = await service.listDeleted({
+        ...listInput,
+        limit: 1,
+      });
+
+      expect(result.pagination.hasMore).toBe(true);
+    });
+
+    it('does not query records without permission', async () => {
+      authorization.authorize.mockRejectedValue(new ForbiddenException());
+
+      await expect(service.listDeleted(listInput)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+
+      expect(
+        transaction.guardianChildRelationship.findMany,
+      ).not.toHaveBeenCalled();
+
+      expect(
+        transaction.guardianChildRelationship.count,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('preserves inactive-session authentication failures', async () => {
+      authorization.authorize.mockRejectedValue(new UnauthorizedException());
+
+      await expect(service.listDeleted(listInput)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+
+      expect(
+        transaction.guardianChildRelationship.findMany,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('rejects inconsistent records without a deletion timestamp', async () => {
+      transaction.guardianChildRelationship.findMany.mockResolvedValue([
+        record,
+      ]);
+
+      await expect(service.listDeleted(listInput)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+    });
+
+    it('does not expose internal database errors', async () => {
+      transaction.guardianChildRelationship.findMany.mockRejectedValue(
+        new Error('Internal database details'),
+      );
+
+      await expect(service.listDeleted(listInput)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+    });
+  });
+
   describe('get', () => {
     it('requires ownership and read permission', async () => {
       await service.get(getInput);

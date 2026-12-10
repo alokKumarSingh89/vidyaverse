@@ -17,6 +17,8 @@ export const IDENTITY_PERMISSION = {
 
   GUARDIAN_CHILDREN_RESTORE: 'guardian.children.restore',
 
+  GUARDIAN_CHILDREN_DELETED_LIST: 'guardian.children.deleted.list',
+
   USER_READ: 'identity.user.read',
 
   USER_LIST: 'identity.user.list',

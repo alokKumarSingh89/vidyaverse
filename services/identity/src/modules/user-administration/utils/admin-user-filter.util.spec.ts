@@ -54,6 +54,7 @@ describe('Admin user filter', () => {
                           notIn: [
                             'guardian.children.create',
                             'guardian.children.delete',
+                            'guardian.children.deleted.list',
                             'guardian.children.manage',
                             'guardian.children.read',
                             'guardian.children.restore',

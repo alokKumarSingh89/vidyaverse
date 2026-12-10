@@ -21,6 +21,8 @@ import { GuardianAuthorizationService } from './guardian-authorization.service.j
 import type {
   ChildProfileSummary,
   ChildProfileListResult,
+  DeletedChildProfileListResult,
+  DeletedChildProfileSummary,
   ChildProfileUpdateResult,
   GetChildProfileInput,
   ListChildProfilesInput,
@@ -47,6 +49,26 @@ const CHILD_PROFILE_SELECT = {
 
 type ChildProfileRecord = Prisma.GuardianChildRelationshipGetPayload<{
   select: typeof CHILD_PROFILE_SELECT;
+}>;
+
+const DELETED_CHILD_PROFILE_SELECT = {
+  id: true,
+  status: true,
+
+  child: {
+    select: {
+      user: {
+        select: {
+          ...CHILD_PROFILE_SELECT.child.select.user.select,
+          deletedAt: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.GuardianChildRelationshipSelect;
+
+type DeletedChildProfileRecord = Prisma.GuardianChildRelationshipGetPayload<{
+  select: typeof DELETED_CHILD_PROFILE_SELECT;
 }>;
 
 @Injectable()
@@ -85,6 +107,42 @@ export class ChildProfileManagementService {
 
       return {
         items: records.map((record) => this.map(record)),
+        pagination: {
+          limit: input.limit,
+          offset: input.offset,
+          total,
+          hasMore: input.offset + records.length < total,
+        },
+      };
+    });
+  }
+
+  async listDeleted(
+    input: ListChildProfilesInput,
+  ): Promise<DeletedChildProfileListResult> {
+    return this.execute(async (transaction) => {
+      const guardian = await this.authorization.authorize(
+        transaction,
+        input.actor,
+        GUARDIAN_OPERATION.DELETED_LIST,
+      );
+
+      const where = this.createVisibilityFilter(guardian.userId, 'deleted');
+
+      const records = await transaction.guardianChildRelationship.findMany({
+        where,
+        select: DELETED_CHILD_PROFILE_SELECT,
+        orderBy: [{ child: { user: { deletedAt: 'desc' } } }, { id: 'desc' }],
+        skip: input.offset,
+        take: input.limit,
+      });
+
+      const total = await transaction.guardianChildRelationship.count({
+        where,
+      });
+
+      return {
+        items: records.map((record) => this.mapDeleted(record)),
         pagination: {
           limit: input.limit,
           offset: input.offset,
@@ -165,6 +223,7 @@ export class ChildProfileManagementService {
 
   private createVisibilityFilter(
     guardianUserId: string,
+    scope: 'ordinary' | 'deleted' = 'ordinary',
   ): Prisma.GuardianChildRelationshipWhereInput {
     return {
       guardianUserId,
@@ -177,7 +236,7 @@ export class ChildProfileManagementService {
         is: {
           user: {
             is: {
-              deletedAt: null,
+              deletedAt: scope === 'deleted' ? { not: null } : null,
             },
           },
         },
@@ -213,6 +272,21 @@ export class ChildProfileManagementService {
       relationshipId: record.id,
       relationshipStatus: record.status,
       createdAt: record.child.user.createdAt,
+    };
+  }
+
+  private mapDeleted(
+    record: DeletedChildProfileRecord,
+  ): DeletedChildProfileSummary {
+    const deletedAt = record.child.user.deletedAt;
+
+    if (deletedAt === null) {
+      throw new Error('Invalid deleted child profile record');
+    }
+
+    return {
+      ...this.map(record),
+      deletedAt,
     };
   }
 

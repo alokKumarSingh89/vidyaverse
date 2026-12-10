@@ -36,6 +36,7 @@ import { ChildProfileManagementService } from '../services/child-profile-managem
 import type {
   ChildProfileSummary,
   ChildProfileListResult,
+  DeletedChildProfileListResult,
   ChildProfileUpdateResult,
 } from '../types/child-profile-management.types.js';
 
@@ -62,6 +63,29 @@ export class GuardianChildManagementController {
     @Query() query: ListChildProfilesDto,
   ): Promise<ChildProfileListResult> {
     return this.management.list({
+      actor: {
+        userId: principal.userId,
+        sessionId: principal.sessionId,
+      },
+      limit: query.limit,
+      offset: query.offset,
+    });
+  }
+
+  @Get('deleted')
+  @Permissions(IDENTITY_PERMISSION.GUARDIAN_CHILDREN_DELETED_LIST)
+  @AdminRateLimit({
+    name: 'guardian-child-deleted-list',
+    limit: 60,
+    windowMs: 60_000,
+  })
+  @Header('Cache-Control', 'no-store')
+  @Header('Pragma', 'no-cache')
+  async listDeleted(
+    @CurrentUser() principal: AuthenticatedPrincipal,
+    @Query() query: ListChildProfilesDto,
+  ): Promise<DeletedChildProfileListResult> {
+    return this.management.listDeleted({
       actor: {
         userId: principal.userId,
         sessionId: principal.sessionId,

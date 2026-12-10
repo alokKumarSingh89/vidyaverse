@@ -129,6 +129,33 @@ describe('Guardian operation authorization', () => {
     ).toThrow(ForbiddenException);
   });
 
+  it.each([
+    IDENTITY_PERMISSION.GUARDIAN_CHILDREN_READ,
+    IDENTITY_PERMISSION.GUARDIAN_CHILDREN_MANAGE,
+    IDENTITY_PERMISSION.GUARDIAN_CHILDREN_CREATE,
+    IDENTITY_PERMISSION.GUARDIAN_CHILDREN_UPDATE,
+    IDENTITY_PERMISSION.GUARDIAN_CHILDREN_DELETE,
+    IDENTITY_PERMISSION.GUARDIAN_CHILDREN_RESTORE,
+  ])('does not authorize deleted-child listing with %s alone', (permission) => {
+    expect(() =>
+      assertGuardianOperation(
+        context({ permissions: [permission] }),
+        GUARDIAN_OPERATION.DELETED_LIST,
+      ),
+    ).toThrow(ForbiddenException);
+  });
+
+  it('allows deleted-child listing without ordinary read permission', () => {
+    expect(() =>
+      assertGuardianOperation(
+        context({
+          permissions: [IDENTITY_PERMISSION.GUARDIAN_CHILDREN_DELETED_LIST],
+        }),
+        GUARDIAN_OPERATION.DELETED_LIST,
+      ),
+    ).not.toThrow();
+  });
+
   it('allows a parent with an additional stakeholder role', () => {
     expect(() =>
       assertGuardianOperation(
