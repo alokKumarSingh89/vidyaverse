@@ -1,11 +1,11 @@
 'use client';
 
-import { ArrowUpRight, Clock, Eye, Hand, Lightbulb, PlayCircle } from 'lucide-react';
+import { ArrowUpRight, Clock, PlayCircle } from 'lucide-react';
 
 import { Carousel } from '@/components/ui/carousel';
 import { SectionHeading } from '@/components/ui/section-heading';
 
-import { EducationalArtwork, type ArtworkKind } from './educational-artwork';
+import Image from 'next/image';
 import type { HeroDemo } from './product-hero';
 
 import { getPublicMessages, type Locale } from '@/lib/i18n/public-messages';
@@ -14,7 +14,7 @@ type LocalText = readonly [string, string];
 
 interface Laboratory {
   id: string;
-  artwork: ArtworkKind;
+  image: string;
   category: LocalText;
   title: LocalText;
   description: LocalText;
@@ -24,7 +24,7 @@ interface Laboratory {
 const laboratories: readonly Laboratory[] = [
   {
     id: 'geometry',
-    artwork: 'geometry',
+    image: '/images/experiences/geometry-laboratory.webp',
     category: ['Mathematics · 2D', 'गणित · 2D'],
     title: ['Geometry laboratory', 'ज्यामिति प्रयोगशाला'],
     description: [
@@ -35,7 +35,7 @@ const laboratories: readonly Laboratory[] = [
   },
   {
     id: 'cube',
-    artwork: 'cube',
+    image: '/images/experiences/3d-shapes.webp',
     category: ['Mathematics · 3D', 'गणित · 3D'],
     title: ['3D shapes', 'त्रिआयामी आकृतियाँ'],
     description: [
@@ -46,7 +46,7 @@ const laboratories: readonly Laboratory[] = [
   },
   {
     id: 'space',
-    artwork: 'space',
+    image: '/images/experiences/solar-system.webp',
     category: ['Science · Astronomy', 'विज्ञान · खगोल विज्ञान'],
     title: ['Solar system', 'सौर मंडल'],
     description: [
@@ -57,7 +57,7 @@ const laboratories: readonly Laboratory[] = [
   },
   {
     id: 'anatomy',
-    artwork: 'anatomy',
+    image: '/images/experiences/human-body.webp',
     category: ['Science · Biology', 'विज्ञान · जीव विज्ञान'],
     title: ['Human anatomy', 'मानव शरीर'],
     description: [
@@ -79,24 +79,6 @@ export function LearningJourney({
   const index = hi ? 1 : 0;
   const messages = getPublicMessages(locale);
 
-  const steps = [
-    {
-      icon: Eye,
-      title: hi ? 'खोजें' : 'Discover',
-      description: hi ? 'अवधारणा को देखें।' : 'See a concept in action.',
-    },
-    {
-      icon: Hand,
-      title: hi ? 'जानें' : 'Explore',
-      description: hi ? 'प्रयोग करें और परिणाम देखें।' : 'Experiment and observe the results.',
-    },
-    {
-      icon: Lightbulb,
-      title: hi ? 'समझें' : 'Understand',
-      description: hi ? 'अवधारणा को गहराई से समझें।' : 'Connect observations to understanding.',
-    },
-  ];
-
   return (
     <section
       id="how-it-works"
@@ -104,28 +86,36 @@ export function LearningJourney({
       className="vv-learning-labs scroll-mt-28"
     >
       <div className="vv-marketing-container vv-marketing-section">
-        <SectionHeading
-          id="laboratory-heading"
-          eyebrow={hi ? 'खोजें। प्रयोग करें। सीखें।' : 'Explore. Experiment. Discover.'}
-          title={hi ? 'किताबों से आगे की शिक्षा' : 'Learning beyond textbooks.'}
-          description={
-            hi
-              ? 'इंटरैक्टिव अनुभवों से जिज्ञासा को समझ में बदलें।'
-              : 'Turn curiosity into understanding with interactive learning experiences.'
-          }
-        />
-
         <div className="vv-lab-carousel">
           <Carousel
             label={hi ? 'प्रयोगशालाएँ' : 'Interactive laboratories'}
             previousLabel={messages.previous}
             nextLabel={messages.next}
+            heading={
+              <SectionHeading
+                id="laboratory-heading"
+                eyebrow={hi ? 'खोजें। प्रयोग करें। सीखें।' : 'Explore. Experiment. Discover.'}
+                title={hi ? 'किताबों से आगे की शिक्षा' : 'Learning beyond textbooks.'}
+                description={
+                  hi
+                    ? 'इंटरैक्टिव अनुभवों से जिज्ञासा को समझ में बदलें।'
+                    : 'Turn curiosity into understanding with interactive learning experiences.'
+                }
+              />
+            }
             items={laboratories.map((lab) => ({
               id: lab.id,
               content: (
                 <article className="vv-lab-card">
                   <div className="vv-lab-artwork">
-                    <EducationalArtwork kind={lab.artwork} />
+                    <Image
+                      src={lab.image}
+                      alt={lab.title[index]}
+                      width={1344}
+                      height={756}
+                      sizes="(max-width: 639px) 86vw, (max-width: 1023px) 45vw, 30vw"
+                      className="vv-lab-image"
+                    />
 
                     {lab.demo !== null && (
                       <span className="vv-lab-demo-indicator">
@@ -175,21 +165,6 @@ export function LearningJourney({
               ),
             }))}
           />
-        </div>
-
-        <div className="mt-12 grid gap-6 md:grid-cols-3">
-          {steps.map((step) => (
-            <article key={step.title} className="flex items-start gap-4">
-              <div className="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary">
-                <step.icon size={26} aria-hidden="true" />
-              </div>
-
-              <div>
-                <h3 className="text-lg font-bold">{step.title}</h3>
-                <p className="mt-2 text-sm text-muted">{step.description}</p>
-              </div>
-            </article>
-          ))}
         </div>
       </div>
     </section>

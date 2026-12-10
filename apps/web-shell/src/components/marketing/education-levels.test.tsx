@@ -22,15 +22,16 @@ describe('education-level discovery', () => {
     expect(within(carousel).getByRole('heading', { name: 'Master’s' })).toBeVisible();
   });
 
-  it('renders decorative artwork for every stage', () => {
+  it('renders decorative photographs for every stage', () => {
     const { container } = render(<EducationLevels levels={levels} locale="en" />);
 
-    const artwork = container.querySelectorAll('.vv-educational-artwork');
+    const artwork = container.querySelectorAll('.vv-education-photo');
 
     expect(artwork).toHaveLength(7);
 
     artwork.forEach((element) => {
-      expect(element).toHaveAttribute('aria-hidden', 'true');
+      expect(element).toHaveAttribute('alt', '');
+      expect(element.getAttribute('src')).toContain('education-levels');
     });
   });
 

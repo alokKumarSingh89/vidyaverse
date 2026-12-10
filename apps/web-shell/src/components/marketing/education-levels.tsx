@@ -1,33 +1,23 @@
+import Image from 'next/image';
+
 import { ArrowRight, BookOpen } from 'lucide-react';
 
 import { Carousel } from '@/components/ui/carousel';
 import { SectionHeading } from '@/components/ui/section-heading';
 
-import { localize, type CatalogItem, type LocalText } from '@/lib/public/catalog';
+import { localize, type CatalogItem } from '@/lib/public/catalog';
 import { getPublicMessages, type Locale } from '@/lib/i18n/public-messages';
 
 import { EducationStageArtwork } from './education-stage-artwork';
 
-const descriptions: Record<string, LocalText> = {
-  early: ['Build curiosity through playful discovery.', 'खेल और खोज के माध्यम से जिज्ञासा बढ़ाएँ।'],
-  primary: ['Build strong foundations through visual learning.', 'दृश्यात्मक शिक्षा से मजबूत नींव बनाएँ।'],
-  middle: [
-    'Understand concepts through interactive experiments.',
-    'इंटरैक्टिव प्रयोगों से अवधारणाएँ समझें।',
-  ],
-  secondary: [
-    'Explore complex ideas through practical examples.',
-    'व्यावहारिक उदाहरणों से जटिल विचार समझें।',
-  ],
-  'senior-secondary': [
-    'Develop deeper subject-specific understanding.',
-    'विषयों की गहरी समझ विकसित करें।',
-  ],
-  degree: [
-    'Connect academic theory with real applications.',
-    'शैक्षणिक सिद्धांतों को वास्तविक उपयोग से जोड़ें।',
-  ],
-  masters: ['Explore advanced concepts and research.', 'उन्नत अवधारणाओं और शोध का अन्वेषण करें।'],
+const stageImages: Record<string, string> = {
+  early: 'early-years',
+  primary: 'primary-school',
+  middle: 'middle-school',
+  secondary: 'secondary-school',
+  'senior-secondary': 'senior-secondary',
+  degree: 'undergraduate',
+  masters: 'postgraduate',
 };
 
 export function EducationLevels({
@@ -43,22 +33,36 @@ export function EducationLevels({
 
   return (
     <div className="vv-education-levels">
-      <SectionHeading
-        id="education-levels-heading"
-        eyebrow={hi ? 'हर आयु के लिए शिक्षा' : 'Learning for every stage'}
-        title={hi ? 'हर स्तर पर सीखें' : 'One platform. Every stage of learning.'}
-        description={
-          hi
-            ? 'पहली खोज से उच्च शिक्षा तक, समझने का एक नया तरीका।'
-            : 'From first discoveries to advanced degrees, a more meaningful way to learn.'
-        }
-      />
+      {levels.length === 0 && (
+        <SectionHeading
+          id="education-levels-heading"
+          eyebrow={hi ? 'हर आयु के लिए शिक्षा' : 'Learning for every stage'}
+          title={hi ? 'हर स्तर पर सीखें' : 'One platform. Every stage of learning.'}
+          description={
+            hi
+              ? 'पहली खोज से उच्च शिक्षा तक, समझने का एक नया तरीका।'
+              : 'From first discoveries to advanced degrees, a more meaningful way to learn.'
+          }
+        />
+      )}
 
       <div className="vv-education-carousel">
         <Carousel
           label={hi ? 'शिक्षा स्तर' : 'Education levels'}
           previousLabel={hi ? 'पिछले शिक्षा स्तर' : 'Previous education levels'}
           nextLabel={hi ? 'अगले शिक्षा स्तर' : 'Next education levels'}
+          heading={
+            <SectionHeading
+              id="education-levels-heading"
+              eyebrow={hi ? 'हर आयु के लिए शिक्षा' : 'Learning for every stage'}
+              title={hi ? 'हर स्तर पर सीखें' : 'One platform. Every stage of learning.'}
+              description={
+                hi
+                  ? 'पहली खोज से उच्च शिक्षा तक, समझने का एक नया तरीका।'
+                  : 'From first discoveries to advanced degrees, a more meaningful way to learn.'
+              }
+            />
+          }
           emptyMessage={messages.empty}
           items={levels.map((item) => ({
             id: item.id,
@@ -68,7 +72,18 @@ export function EducationLevels({
                 data-stage={item.id}
               >
                 <div className="vv-education-artwork">
-                  <EducationStageArtwork stage={item.id} />
+                  {stageImages[item.id] ? (
+                    <Image
+                      src={`/images/education-levels/${stageImages[item.id]}.webp`}
+                      alt=""
+                      width={1344}
+                      height={756}
+                      sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                      className="vv-education-photo"
+                    />
+                  ) : (
+                    <EducationStageArtwork stage={item.id} />
+                  )}
 
                   {item.pilot && (
                     <span className="vv-education-pilot-label">
@@ -78,13 +93,8 @@ export function EducationLevels({
                 </div>
 
                 <div className="vv-education-card-body">
-                  <p className="vv-education-range">{localize(item.description, locale)}</p>
-
                   <h3>{localize(item.title, locale)}</h3>
-
-                  <p className="vv-education-description">
-                    {localize(descriptions[item.id] ?? item.description, locale)}
-                  </p>
+                  <p className="vv-education-range">{localize(item.description, locale)}</p>
 
                   <div className="vv-education-card-footer">
                     {item.pilot ? (

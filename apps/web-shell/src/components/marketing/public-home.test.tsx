@@ -365,14 +365,18 @@ describe('public homepage', () => {
     expect(labs.queryByRole('link', { name: /Human anatomy/i })).not.toBeInTheDocument();
   });
 
-  it('renders educational artwork for every laboratory', () => {
+  it('renders preview images for every laboratory', () => {
     mount();
 
     const labs = screen.getByRole('region', {
       name: 'Interactive laboratories',
     });
 
-    expect(labs.querySelectorAll('.vv-educational-artwork')).toHaveLength(4);
+    expect(within(labs).getAllByRole('img')).toHaveLength(4);
+    for (const name of ['Geometry laboratory', '3D shapes', 'Solar system', 'Human anatomy']) {
+      expect(within(labs).getByRole('img', { name })).toHaveClass('vv-lab-image');
+    }
+    expect(within(labs).queryByRole('heading', { name: /^Discover$/ })).not.toBeInTheDocument();
 
     expect(labs.querySelectorAll('.vv-lab-card')).toHaveLength(4);
   });
