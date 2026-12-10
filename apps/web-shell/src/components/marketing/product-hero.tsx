@@ -1,5 +1,7 @@
 'use client';
 
+import { AnimatedHeroVisual } from './animated-hero-visual';
+
 import { useState } from 'react';
 import Link from 'next/link';
 
@@ -71,7 +73,7 @@ export function ProductHero({
           {hi ? 'खोजें। जानें। समझें।' : 'Discover. Explore. Understand.'}
         </p>
 
-        <h1 id="hero-heading" className="vv-display-heading vv-hero-heading">
+        <h1 id="hero-heading" className="vv-display-heading vv-hero-heading vv-hero-animated-heading">
           {hi ? 'देखें। खोजें।' : 'See it. Explore it.'}
 
           <span className="block text-primary">{hi ? 'समझें।' : 'Understand it.'}</span>
@@ -83,7 +85,8 @@ export function ProductHero({
             : 'Bring learning to life with interactive 2D and 3D experiences. Go beyond textbooks and discover how things really work.'}
         </p>
 
-        <div className="vv-hero-actions">
+        <AnimatedHeroVisual locale={locale} />
+<div className="vv-hero-actions">
           <Link href="/register" className="vv-hero-primary">
             {hi ? 'शुरू करें' : 'Get started'}
 
