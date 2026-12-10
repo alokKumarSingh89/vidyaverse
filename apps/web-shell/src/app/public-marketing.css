@@ -1150,7 +1150,7 @@
 }
 
 .vv-public .vv-learning-labs .vv-marketing-section {
-  padding-block: clamp(44px, 5vw, 72px);
+  padding-block: 48px 24px;
 }
 
 .vv-public .vv-learning-labs .vv-display-section-heading {
@@ -1164,7 +1164,27 @@
 
 .vv-lab-carousel {
   min-width: 0;
-  margin-top: 20px;
+}
+
+.vv-lab-carousel .vv-carousel-heading-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.vv-lab-carousel .vv-carousel-heading-row > div:last-child {
+  flex-shrink: 0;
+  margin-bottom: 0;
+}
+
+.vv-lab-carousel .vv-marketing-description {
+  margin-top: 8px;
+}
+
+.vv-public .vv-learning-labs + .vv-education-levels .vv-marketing-section {
+  padding-top: 24px;
 }
 
 .vv-public .vv-lab-carousel .vv-carousel-track {
@@ -1209,12 +1229,12 @@
 
 .vv-lab-artwork {
   position: relative;
-  margin: 10px 10px 0;
+  margin: 8px 8px 0;
   overflow: hidden;
   border-radius: 12px;
 }
 
-.vv-public .vv-lab-artwork .vv-educational-artwork {
+.vv-public .vv-lab-artwork .vv-lab-image {
   display: block;
   width: 100%;
   height: auto;
@@ -1337,8 +1357,25 @@
     font-size: 17px;
   }
 
-  .vv-lab-carousel {
-    margin-top: 14px;
+  .vv-public .vv-learning-labs .vv-marketing-section {
+    padding-block: 32px 16px;
+  }
+
+  .vv-public .vv-learning-labs + .vv-education-levels .vv-marketing-section {
+    padding-top: 16px;
+  }
+
+  .vv-lab-carousel .vv-carousel-heading-row {
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+
+  .vv-lab-carousel .vv-carousel-heading-row > div:last-child {
+    margin-left: auto;
+  }
+
+  .vv-public .vv-lab-carousel .vv-carousel-track {
+    gap: 12px;
   }
 }
 
@@ -1413,7 +1450,7 @@
 
 .vv-education-artwork {
   position: relative;
-  margin: 10px 10px 0;
+  margin: 8px 8px 0;
   overflow: hidden;
   border-radius: 12px;
 }
@@ -1561,3 +1598,290 @@
 }
 
 /* End premium education-level discovery */
+
+/* Section 03: photographic education cards */
+.vv-public .vv-education-carousel .vv-carousel-track {
+  gap: 16px;
+  padding: 0 0 12px;
+}
+.vv-public .vv-education-carousel .vv-carousel-item {
+  flex: 0 0 100%;
+}
+.vv-education-card,
+.vv-education-card.is-pilot {
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: none;
+}
+.vv-education-artwork {
+  margin: 0;
+  border-radius: 13px 13px 0 0;
+}
+.vv-education-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.vv-education-card-body {
+  padding: 12px 16px;
+}
+.vv-education-card h3 {
+  margin: 0;
+}
+.vv-education-range {
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 13px;
+}
+.vv-education-card-footer {
+  padding-top: 8px;
+}
+.vv-education-card-footer > a,
+.vv-education-card-footer > span {
+  border-top: 0;
+}
+@media (min-width: 640px) {
+  .vv-public .vv-education-carousel .vv-carousel-item {
+    flex-basis: calc((100% - 16px) / 2);
+  }
+}
+@media (min-width: 1024px) {
+  .vv-public .vv-education-carousel .vv-carousel-item {
+    flex-basis: calc((100% - 32px) / 3);
+  }
+}
+@media (max-width: 639px) {
+  .vv-public .vv-education-carousel .vv-carousel-track {
+    gap: 12px;
+  }
+}
+
+/* BEGIN: Compact public section typography */
+
+.vv-public .vv-marketing-section {
+  --vv-public-section: clamp(16px, 2vw, 24px);
+  padding-block: var(--vv-public-section);
+}
+
+.vv-public .vv-marketing-section .vv-display-section-heading {
+  font-size: clamp(1.5rem, 2.2vw, 1.875rem);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.vv-public .vv-marketing-section .vv-eyebrow {
+  margin-bottom: 6px;
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+}
+
+.vv-public .vv-marketing-section .vv-marketing-description {
+  margin-top: 8px;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.vv-public:lang(hi) .vv-marketing-section .vv-display-section-heading {
+  line-height: 1.45;
+  letter-spacing: normal;
+}
+
+.vv-public:lang(hi) .vv-marketing-section .vv-eyebrow {
+  letter-spacing: normal;
+}
+
+@media (max-width: 639px) {
+  .vv-public .vv-marketing-section {
+    padding-block: 16px;
+  }
+
+  .vv-public .vv-marketing-section .vv-display-section-heading {
+    font-size: 1.5rem;
+  }
+
+  .vv-public .vv-marketing-section .vv-marketing-description {
+    margin-top: 6px;
+    font-size: 0.875rem;
+  }
+
+  .vv-public .vv-marketing-section .vv-eyebrow {
+    font-size: 0.625rem;
+  }
+}
+
+/* END: Compact public section typography */
+
+/* BEGIN: Compact hero and centered carousel controls */
+
+/* Hero typography */
+
+.vv-public .vv-premium-hero {
+  gap: clamp(24px, 3vw, 48px);
+  padding-block: clamp(28px, 3vw, 44px);
+}
+
+.vv-public .vv-hero-heading {
+  margin-top: 16px;
+  font-size: clamp(1.875rem, 3.4vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+.vv-public .vv-hero-description {
+  max-width: 520px;
+  margin-top: 16px;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.vv-public .vv-hero-actions {
+  margin-top: 20px;
+}
+
+.vv-public .vv-hero-primary,
+.vv-public .vv-hero-secondary {
+  min-height: 46px;
+  font-size: 14px;
+}
+
+.vv-public .vv-hero-benefits {
+  margin-top: 20px;
+  padding-top: 16px;
+}
+
+.vv-public .vv-hero-pilot {
+  margin-top: 12px;
+}
+
+.vv-public:lang(hi) .vv-hero-heading {
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+
+/* Shared carousel layout */
+
+.vv-public .vv-carousel {
+  width: 100%;
+  min-width: 0;
+}
+
+.vv-public .vv-carousel-heading {
+  margin-bottom: 20px;
+}
+
+.vv-public .vv-carousel-viewport {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+}
+
+.vv-public .vv-carousel-viewport > .vv-carousel-track {
+  min-width: 0;
+}
+
+/* Shared carousel navigation */
+
+.vv-public .vv-carousel-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  transform: translateY(-50%);
+  place-items: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #334155;
+  box-shadow: 0 4px 16px rgb(23 32 51 / 14%);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.vv-public .vv-carousel-arrow-previous {
+  left: -22px;
+}
+
+.vv-public .vv-carousel-arrow-next {
+  right: -22px;
+}
+
+.vv-public .vv-carousel-arrow:not(:disabled):hover {
+  border-color: #c7d2fe;
+  background: #eef2ff;
+  color: #4338ca;
+  box-shadow: 0 6px 20px rgb(67 56 202 / 15%);
+}
+
+.vv-public .vv-carousel-arrow:disabled {
+  border-color: #e2e8f0;
+  background: #ffffff;
+  color: #94a3b8;
+  box-shadow: none;
+  opacity: 0.65;
+  cursor: default;
+}
+
+.vv-public .vv-carousel-arrow:focus-visible {
+  outline: 3px solid #4338ca;
+  outline-offset: 3px;
+}
+
+/* Mobile and narrow-screen layout */
+
+@media (max-width: 639px) {
+  .vv-public .vv-premium-hero {
+    gap: 24px;
+    padding-block: 28px;
+  }
+
+  .vv-public .vv-hero-heading {
+    margin-top: 14px;
+    font-size: 1.875rem;
+    line-height: 1.2;
+  }
+
+  .vv-public:lang(hi) .vv-hero-heading {
+    line-height: 1.4;
+  }
+
+  .vv-public .vv-hero-description {
+    margin-top: 12px;
+    font-size: 0.875rem;
+    line-height: 1.7;
+  }
+
+  .vv-public .vv-hero-actions {
+    margin-top: 18px;
+  }
+
+  .vv-public .vv-hero-benefits {
+    margin-top: 18px;
+    padding-top: 14px;
+  }
+
+  .vv-public .vv-carousel-heading {
+    margin-bottom: 16px;
+  }
+
+  .vv-public .vv-carousel-arrow-previous {
+    left: -12px;
+  }
+
+  .vv-public .vv-carousel-arrow-next {
+    right: -12px;
+  }
+}
+
+/* END: Compact hero and centered carousel controls */
