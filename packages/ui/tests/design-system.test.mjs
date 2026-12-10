@@ -56,9 +56,17 @@ test('supports invalid form field states', () => {
 });
 
 test('defines responsive dialog boundaries', () => {
-  assert.match(surfaces, /max-width:\s*var\(--vv-dialog-width\)/);
+  assert.match(surfaces, /max-width:\s*var\(--vv-dialog-width,\s*440px\)/);
 
-  assert.match(surfaces, /max-height:\s*calc\(100dvh - 32px\)/);
+  assert.match(surfaces, /max-height:\s*calc\(100dvh\s*-\s*48px\)/);
+
+  assert.match(surfaces, /@media\s*\(max-width:\s*640px\)/);
+
+  assert.match(surfaces, /max-width:\s*100%;/);
+
+  assert.match(surfaces, /max-height:\s*calc\(100dvh\s*-\s*24px\)/);
+
+  assert.match(surfaces, /overflow:\s*auto;/);
 });
 
 test('supports reduced motion preferences', () => {

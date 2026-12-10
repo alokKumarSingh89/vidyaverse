@@ -20,11 +20,9 @@ export function Button({
   type = 'button',
   ...props
 }: Readonly<ButtonProps>) {
-  const classes = [
-    variants[variant],
-    marketing ? 'vv-marketing-action' : '',
-    className,
-  ].filter(Boolean).join(' ');
+  const classes = [variants[variant], marketing ? 'vv-marketing-action' : '', className]
+    .filter(Boolean)
+    .join(' ');
 
   return <button {...props} type={type} className={classes} />;
 }

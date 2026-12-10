@@ -31,11 +31,7 @@ export function SectionHeading({
           {title}
         </h2>
 
-        {description && (
-          <p className="vv-marketing-description mt-3">
-            {description}
-          </p>
-        )}
+        {description && <p className="vv-marketing-description mt-3">{description}</p>}
       </div>
 
       {action}

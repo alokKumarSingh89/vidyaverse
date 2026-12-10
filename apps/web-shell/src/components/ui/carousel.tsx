@@ -36,9 +36,7 @@ export function Carousel({
     if (!element || !first) return;
 
     const distance = first.getBoundingClientRect().width + 16;
-    const reducedMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)',
-    ).matches;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     element.scrollBy({
       left: direction * distance,

@@ -19,8 +19,7 @@ export function Tabs({ label, items }: Readonly<TabsProps>) {
   const [selected, setSelected] = useState(items[0]?.id);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const active = items.find((item) => item.id === selected)
-    ?? items[0];
+  const active = items.find((item) => item.id === selected) ?? items[0];
 
   if (!active) return null;
 

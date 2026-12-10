@@ -42,10 +42,7 @@ const hi: Record<PublicMessageKey, string> = {
   demoNotice: 'उदाहरण सामग्री के साथ प्रदर्शन।',
 };
 
-export const publicMessages: Record<
-  Locale,
-  Record<PublicMessageKey, string>
-> = { en, hi };
+export const publicMessages: Record<Locale, Record<PublicMessageKey, string>> = { en, hi };
 
 export function isLocale(value: unknown): value is Locale {
   return value === 'en' || value === 'hi';

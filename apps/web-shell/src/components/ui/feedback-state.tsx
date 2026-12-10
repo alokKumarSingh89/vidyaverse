@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  AlertCircle,
-  CheckCircle2,
-  Inbox,
-  LoaderCircle,
-} from 'lucide-react';
+import { AlertCircle, CheckCircle2, Inbox, LoaderCircle } from 'lucide-react';
 
 import { Button } from './button';
 
@@ -52,29 +47,18 @@ export function FeedbackState({
         <Icon
           size={32}
           aria-hidden="true"
-          className={[
-            colors[status],
-            status === 'loading'
-              ? 'motion-safe:animate-spin'
-              : '',
-          ].join(' ')}
+          className={[colors[status], status === 'loading' ? 'motion-safe:animate-spin' : ''].join(
+            ' ',
+          )}
         />
 
         <p className="font-semibold text-heading">{title}</p>
 
-        {description && (
-          <p className="max-w-md text-sm text-muted">
-            {description}
-          </p>
-        )}
+        {description && <p className="max-w-md text-sm text-muted">{description}</p>}
       </div>
 
       {status === 'error' && onRetry && (
-        <Button
-          variant="secondary"
-          className="mt-4"
-          onClick={onRetry}
-        >
+        <Button variant="secondary" className="mt-4" onClick={onRetry}>
           {retryLabel}
         </Button>
       )}
