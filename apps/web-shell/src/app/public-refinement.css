@@ -1,0 +1,110 @@
+/* VidyaVerse public experience refinement */
+
+.vv-public {
+  --vv-section-heading-color: var(--vv-heading);
+  --vv-section-description-color: var(--vv-muted);
+
+  font-size: var(--vv-public-description-size);
+  line-height: var(--vv-public-body-leading);
+}
+
+.vv-public .vv-marketing-container {
+  max-width: var(--vv-public-content-width);
+}
+
+.vv-public .vv-marketing-section {
+  gap: var(--vv-public-section-gap);
+  padding-block: var(--vv-public-section-space);
+}
+
+.vv-public :is(
+  .vv-discovery-labs-heading,
+  .vv-pathways-heading,
+  .vv-discover-subject-heading,
+  .vv-studio-heading,
+  .vv-ai-heading,
+  .vv-exam-heading,
+  .vv-immersive-heading,
+  .vv-learning-dashboard-heading
+) {
+  margin-bottom: var(--vv-public-section-gap);
+}
+
+.vv-public :is(
+  .vv-discovery-labs-heading,
+  .vv-pathways-heading,
+  .vv-discover-subject-heading,
+  .vv-studio-heading,
+  .vv-ai-heading,
+  .vv-exam-heading,
+  .vv-immersive-heading,
+  .vv-learning-dashboard-heading,
+  .vv-final-faq-intro
+) h2,
+.vv-public .vv-display-section-heading {
+  color: var(--vv-section-heading-color);
+  font-size: var(--vv-public-heading-size);
+  font-weight: 700;
+  line-height: var(--vv-public-heading-leading);
+  letter-spacing: -0.025em;
+}
+
+.vv-public :is(
+  .vv-discovery-labs-description,
+  .vv-pathways-description,
+  .vv-final-faq-description,
+  .vv-marketing-description
+),
+.vv-public :is(
+  .vv-discover-subject-heading,
+  .vv-studio-heading,
+  .vv-ai-heading,
+  .vv-exam-heading,
+  .vv-immersive-heading,
+  .vv-learning-dashboard-heading
+) > p:last-child {
+  color: var(--vv-section-description-color);
+  font-size: var(--vv-public-description-size);
+  line-height: var(--vv-public-body-leading);
+}
+
+.vv-public :is(
+  .vv-discovery-labs-eyebrow,
+  .vv-pathways-eyebrow,
+  .vv-discover-subject-eyebrow,
+  .vv-studio-eyebrow,
+  .vv-ai-eyebrow,
+  .vv-exam-eyebrow,
+  .vv-immersive-eyebrow,
+  .vv-learning-dashboard-eyebrow,
+  .vv-final-eyebrow
+) {
+  font-size: var(--vv-public-eyebrow-size);
+  font-weight: 700;
+  letter-spacing: 0.045em;
+}
+
+.vv-public :is(
+  .vv-pathways,
+  .vv-discover-subjects,
+  .vv-real-studio,
+  .vv-ai-section,
+  .vv-assessment-section,
+  .vv-competition-section,
+  .vv-immersive-section,
+  .vv-learning-dashboard-section,
+  .vv-final-faq,
+  .vv-discovery-labs-anchor,
+  .vv-studio-anchor
+) {
+  scroll-margin-top: var(--vv-public-anchor-offset);
+}
+
+.vv-public:lang(hi) :is(h1, h2, h3, h4) {
+  letter-spacing: normal;
+  line-height: 1.45;
+}
+
+.vv-public:lang(hi) {
+  line-height: 1.75;
+}
