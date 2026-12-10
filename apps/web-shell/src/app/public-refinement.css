@@ -735,3 +735,104 @@
 }
 
 /* END: Stable hero demonstration */
+
+
+/* BEGIN: Consistent public section spacing */
+
+.vv-public {
+  --vv-section-spacing: 48px;
+}
+
+/*
+ * Centralize spacing between public content sections.
+ * Preserve the existing hero and laboratory transition.
+ */
+
+.vv-public #main-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/*
+ * Remove independent vertical padding from standard
+ * marketing sections. The spacing rules below own
+ * the vertical rhythm.
+ */
+
+.vv-public #main-content .vv-marketing-section {
+  margin-block: 0;
+  padding-block: 0;
+}
+
+/*
+ * Preserve the existing laboratory top spacing.
+ * Replace its bottom padding with the standard gap.
+ */
+
+.vv-public .vv-discovery-labs-inner {
+  padding-block-end: 0;
+}
+
+/*
+ * CatalogSection contains two independent visual
+ * sections: EducationLevels and SubjectDiscovery.
+ */
+
+.vv-public #main-content .vv-catalog-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-section-spacing);
+  margin-block-start: var(--vv-section-spacing);
+  padding-block: 0;
+}
+
+.vv-public #main-content .vv-catalog-section > section {
+  margin-block: 0;
+  padding-block: 0;
+}
+
+/*
+ * Apply exactly one leading gap to each remaining
+ * top-level visual section, including sections
+ * contained inside a Reveal animation wrapper.
+ */
+
+.vv-public #main-content :is(
+  .vv-real-studio,
+  .vv-ai-section,
+  .vv-assessment-section,
+  .vv-competition-section,
+  .vv-immersive-section,
+  .vv-learning-dashboard-section,
+  .vv-final-faq,
+  .vv-final-cta-section
+) {
+  margin-block-start: var(--vv-section-spacing);
+  margin-block-end: 0;
+  padding-block: 0;
+}
+
+/* Consistent separation before the footer. */
+
+.vv-public #main-content {
+  padding-block-end: var(--vv-section-spacing);
+}
+
+/* Tablet */
+
+@media (max-width: 1023px) {
+  .vv-public {
+    --vv-section-spacing: 36px;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 767px) {
+  .vv-public {
+    --vv-section-spacing: 28px;
+  }
+}
+
+/* END: Consistent public section spacing */
