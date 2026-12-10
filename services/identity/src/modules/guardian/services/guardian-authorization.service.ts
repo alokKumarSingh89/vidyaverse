@@ -49,13 +49,18 @@ export class GuardianAuthorizationService {
         status: true,
         deletedAt: true,
         emailVerifiedAt: true,
+        childProfile: {
+          select: {
+            userId: true,
+          },
+        },
         credential: {
           select: { id: true },
         },
       },
     });
 
-    if (!user) {
+    if (!user || user.childProfile !== null) {
       throw new UnauthorizedException('Guardian authentication is not active');
     }
 
