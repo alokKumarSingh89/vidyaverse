@@ -1,51 +1,59 @@
-import Image from 'next/image';
+'use client';
+
+import { useState } from 'react';
+import { Atom, Cog, Orbit, RotateCcw } from 'lucide-react';
 
 import { SectionHeading } from '@/components/ui/section-heading';
-import { localize, type LocalText } from '@/lib/public/catalog';
-import { methodologyAssets, type MethodologyAssetId } from '@/lib/public/methodology-assets';
+import { localize } from '@/lib/public/catalog';
 
 import type { Locale } from '@/lib/i18n/public-messages';
 
-interface MethodologyStep {
-  id: MethodologyAssetId;
-  title: LocalText;
-  description: LocalText;
+import { ExplorationCanvas } from './exploration/exploration-canvas';
+import { explorationExperiences, type ExplorationId } from './exploration/exploration-content';
+
+interface ExplorationState {
+  angle: number;
+  zoom: number;
+  labels: boolean;
 }
 
-const steps: readonly MethodologyStep[] = [
-  {
-    id: 'discover',
-    title: ['Discover', 'खोजें'],
-    description: [
-      'Explore concepts through visual explanations.',
-      'दृश्य व्याख्याओं से नई अवधारणाएँ जानें।',
-    ],
-  },
-  {
-    id: 'interact',
-    title: ['Interact', 'इंटरैक्ट करें'],
-    description: [
-      'Rotate, zoom and manipulate learning objects.',
-      'शैक्षिक वस्तुओं को घुमाएँ और करीब से देखें।',
-    ],
-  },
-  {
-    id: 'experiment',
-    title: ['Experiment', 'प्रयोग करें'],
-    description: ['Change variables and observe the results.', 'मान बदलें और परिणामों को समझें।'],
-  },
-  {
-    id: 'understand',
-    title: ['Understand', 'समझें'],
-    description: [
-      'Build confidence through practice and feedback.',
-      'अभ्यास और प्रतिक्रिया से आत्मविश्वास बढ़ाएँ।',
-    ],
-  },
-];
+const defaultState: ExplorationState = {
+  angle: 30,
+  zoom: 100,
+  labels: true,
+};
+
+const icons = {
+  space: Orbit,
+  chemistry: Atom,
+  engineering: Cog,
+};
 
 export function LearningMethodology({ locale }: Readonly<{ locale: Locale }>) {
   const hi = locale === 'hi';
+
+  const [mode, setMode] = useState<ExplorationId>('space');
+
+  const [states, setStates] = useState<Record<ExplorationId, ExplorationState>>({
+    space: { ...defaultState },
+    chemistry: { ...defaultState },
+    engineering: { ...defaultState },
+  });
+
+  const state = states[mode];
+
+  const experience =
+    explorationExperiences.find((item) => item.id === mode) ?? explorationExperiences[0]!;
+
+  function updateState(patch: Partial<ExplorationState>) {
+    setStates((previous) => ({
+      ...previous,
+      [mode]: {
+        ...previous[mode],
+        ...patch,
+      },
+    }));
+  }
 
   return (
     <section
@@ -55,39 +63,154 @@ export function LearningMethodology({ locale }: Readonly<{ locale: Locale }>) {
     >
       <SectionHeading
         id="methodology-heading"
-        title={hi ? 'सीखने का बेहतर तरीका' : 'A better way to learn'}
+        title={hi ? 'करके सीखें' : 'Learning by doing.'}
         description={
           hi
-            ? 'जिज्ञासा से आत्मविश्वास तक, हर कदम पर नई खोज।'
-            : 'From curiosity to confidence, one discovery at a time.'
+            ? 'अवधारणाओं को देखें, बदलें और अपने अनुभव से समझें।'
+            : 'Explore real concepts. Change your perspective. Discover how things work.'
         }
       />
 
-      <ol className="vv-methodology-grid">
-        {steps.map((step, index) => (
-          <li key={step.id} className="vv-methodology-card">
-            <Image
-              src={methodologyAssets[step.id]}
-              alt=""
-              width={640}
-              height={360}
-              unoptimized={methodologyAssets[step.id].endsWith('.svg')}
-              sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
-              className="vv-methodology-image"
-            />
+      <div className="vv-exploration-studio">
+        <div className="vv-exploration-sidebar">
+          <p className="vv-exploration-kicker">{hi ? 'अपना अनुभव चुनें' : 'Choose your experience'}</p>
 
-            <div className="vv-methodology-body">
-              <span className="vv-methodology-step">
-                {hi ? 'चरण' : 'Step'} {String(index + 1).padStart(2, '0')}
+          <div
+            role="group"
+            aria-label={hi ? 'शैक्षिक अनुभव' : 'Learning experiences'}
+            className="vv-exploration-selector"
+          >
+            {explorationExperiences.map((item) => {
+              const Icon = icons[item.id];
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={mode === item.id}
+                  onClick={() => setMode(item.id)}
+                >
+                  <span className="vv-exploration-icon">
+                    <Icon size={21} aria-hidden="true" />
+                  </span>
+
+                  <span>
+                    <strong>{localize(item.title, locale)}</strong>
+                    <small>{localize(item.category, locale)}</small>
+                  </span>
+
+                  <span className="vv-exploration-selection-dot" aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="vv-exploration-insight">
+            <h3>{hi ? 'आप क्या सीखेंगे?' : 'What you will discover'}</h3>
+
+            <p>{localize(experience.description, locale)}</p>
+
+            <p>{localize(experience.insight, locale)}</p>
+          </div>
+
+          <dl className="vv-exploration-properties">
+            {experience.properties.map((property) => (
+              <div key={property.label[0]}>
+                <dt>{localize(property.label, locale)}</dt>
+                <dd>{property.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        <div className="vv-exploration-workspace">
+          <div className="vv-exploration-toolbar">
+            <div>
+              <p className="vv-exploration-live">
+                <span aria-hidden="true" />
+                {hi ? 'इंटरैक्टिव मॉडल' : 'Interactive model'}
+              </p>
+
+              <h3>{localize(experience.title, locale)}</h3>
+            </div>
+
+            <button
+              type="button"
+              className="vv-exploration-reset"
+              onClick={() => updateState(defaultState)}
+            >
+              <RotateCcw size={15} aria-hidden="true" />
+              {hi ? 'रीसेट करें' : 'Reset model'}
+            </button>
+          </div>
+
+          <div className="vv-exploration-stage">
+            <ExplorationCanvas
+              mode={mode}
+              angle={state.angle}
+              zoom={state.zoom}
+              labels={state.labels}
+              locale={locale}
+            />
+          </div>
+
+          <div className="vv-exploration-controls">
+            <label>
+              <span>
+                {hi ? 'घूर्णन' : 'Model rotation'}
+                <strong>{state.angle}°</strong>
               </span>
 
-              <h3>{localize(step.title, locale)}</h3>
+              <input
+                type="range"
+                min={0}
+                max={360}
+                step={1}
+                value={state.angle}
+                aria-label={hi ? 'घूर्णन' : 'Model rotation'}
+                onChange={(event) => updateState({ angle: Number(event.target.value) })}
+              />
+            </label>
 
-              <p>{localize(step.description, locale)}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
+            <label>
+              <span>
+                {hi ? 'ज़ूम' : 'Model zoom'}
+                <strong>{state.zoom}%</strong>
+              </span>
+
+              <input
+                type="range"
+                min={60}
+                max={140}
+                step={5}
+                value={state.zoom}
+                aria-label={hi ? 'ज़ूम' : 'Model zoom'}
+                onChange={(event) => updateState({ zoom: Number(event.target.value) })}
+              />
+            </label>
+          </div>
+
+          <div className="vv-exploration-footer">
+            <label className="vv-exploration-label-toggle">
+              <input
+                type="checkbox"
+                checked={state.labels}
+                onChange={(event) => updateState({ labels: event.target.checked })}
+              />
+
+              {hi ? 'वस्तुओं के नाम' : 'Object labels'}
+            </label>
+
+            <span>{hi ? 'सरल शैक्षिक मॉडल' : 'Simplified educational model'}</span>
+          </div>
+        </div>
+      </div>
+
+      <p className="vv-exploration-disclaimer">
+        {hi
+          ? 'यह उदाहरण समझने के लिए है। आकार और दूरियाँ वास्तविक पैमाने पर नहीं हैं।'
+          : 'Illustrative demonstrations. Sizes and distances are not to scale.'}
+      </p>
     </section>
   );
 }
