@@ -240,12 +240,12 @@ export function AssessmentPreview({
     setStage('exam');
   }
 
-  function submitExam() {
+  function submitExam(now: number) {
     const expired =
       deadline !== null &&
       remainingSeconds(
         deadline,
-        Date.now(),
+        now,
       ) === 0;
 
     setReason(expired ? 'timeout' : 'manual');
@@ -253,14 +253,14 @@ export function AssessmentPreview({
     setStage('result');
   }
 
-  function selectAnswer(index: number) {
+  function selectAnswer(index: number, now: number) {
     if (stage !== 'exam' || confirm) return;
 
     if (
       deadline !== null &&
-      remainingSeconds(deadline, Date.now()) === 0
+      remainingSeconds(deadline, now) === 0
     ) {
-      submitExam();
+      submitExam(now);
       return;
     }
 
@@ -675,7 +675,7 @@ export function AssessmentPreview({
                     <button
                       type="button"
                       className="vv-exam-primary"
-                      onClick={submitExam}
+                      onClick={() => submitExam(Date.now())}
                     >
                       {hi
                         ? 'जमा करें'
@@ -739,7 +739,7 @@ export function AssessmentPreview({
                               answers[question.id] === index
                             }
                             onClick={() =>
-                              selectAnswer(index)
+                              selectAnswer(index, Date.now())
                             }
                           >
                             <span className="vv-exam-option-letter">

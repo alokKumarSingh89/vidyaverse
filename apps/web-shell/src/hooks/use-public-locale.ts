@@ -21,7 +21,9 @@ export function usePublicLocale() {
       );
 
       if (isLocale(storedLocale)) {
-        setLocaleState(storedLocale);
+        queueMicrotask(() => {
+          setLocaleState(storedLocale);
+        });
       }
     } catch {
       // Browser storage may be blocked or unavailable.

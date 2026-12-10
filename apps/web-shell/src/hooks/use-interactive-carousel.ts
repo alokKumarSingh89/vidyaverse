@@ -34,12 +34,13 @@ export function useInteractiveCarousel() {
   useEffect(() => {
     if (!api) return;
 
-    sync();
+    const frame = window.requestAnimationFrame(sync);
 
     api.on('select', sync);
     api.on('reInit', sync);
 
     return () => {
+      window.cancelAnimationFrame(frame);
       api.off('select', sync);
       api.off('reInit', sync);
     };

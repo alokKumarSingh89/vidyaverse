@@ -1,10 +1,5 @@
 'use client';
 
-import {
-  useEffect,
-  useState,
-} from 'react';
-
 import Link from 'next/link';
 
 import {
@@ -203,40 +198,8 @@ function FooterNavigationLink({
   item: FooterItem;
   locale: Locale;
 }>) {
-  const [href, setHref] =
-    useState(item.href);
-
-  useEffect(() => {
-    if (
-      window.location.pathname !== '/' ||
-      !item.href.startsWith('/#')
-    ) {
-      return;
-    }
-
-    const preferredId =
-      item.href.slice(2);
-
-    const candidates = [
-      preferredId,
-      ...(item.alternatives ?? []),
-    ];
-
-    const availableId =
-      candidates.find(
-        (candidate) =>
-          document.getElementById(candidate),
-      );
-
-    setHref(
-      availableId
-        ? '/#' + availableId
-        : '/#faq',
-    );
-  }, [item]);
-
   return (
-    <Link href={href}>
+    <Link href={item.href}>
       {item[locale]}
     </Link>
   );
@@ -248,8 +211,7 @@ export function PublicFooter({
 }: Readonly<PublicFooterProps>) {
   const hi = locale === 'hi';
 
-  const year =
-    new Date().getFullYear();
+  const year = 2026;
 
   function scrollToTop() {
     const reducedMotion =
