@@ -12,6 +12,7 @@ import { ProductHero, type HeroDemo } from './product-hero';
 import { LearningJourney } from './learning-journey';
 import { CatalogSection } from './catalog-section';
 import { CapabilityPreview } from './capability-preview';
+import { ImmersivePreview } from './immersive/immersive-preview';
 import { AssessmentPreview } from './assessments/assessment-preview';
 import { CompetitionPreview } from './assessments/competition-preview';
 import { AiLearningPreview } from './ai-learning/ai-learning-preview';
@@ -71,6 +72,8 @@ export function PublicHome({ catalog }: Readonly<{ catalog: PublicCatalog }>) {
 <AiLearningPreview locale={locale} />
         <AssessmentPreview locale={locale} />
         <CompetitionPreview locale={locale} />
+
+        <ImmersivePreview locale={locale} />
 
         <CapabilityPreview locale={locale} />
 </Reveal>

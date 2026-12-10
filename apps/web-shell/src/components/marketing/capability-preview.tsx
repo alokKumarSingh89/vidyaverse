@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  Glasses,
   GraduationCap,
   Users,
 } from 'lucide-react';
@@ -22,48 +21,19 @@ export function CapabilityPreview({
   const hi = locale === 'hi';
 
   return (
-    <section className="vv-marketing-container vv-marketing-section">
+    <section
+      id="parents"
+      className="vv-marketing-container vv-marketing-section scroll-mt-28"
+    >
       <SectionHeading
         title={
           hi
-            ? 'कक्षा से आगे की शिक्षा'
-            : 'Beyond the classroom'
+            ? 'विद्यार्थियों और अभिभावकों के लिए'
+            : 'Learning together'
         }
       />
 
-      <article
-        id="immersive-learning"
-        className="vv-marketing-card scroll-mt-28"
-      >
-        <Glasses
-          size={40}
-          className="text-primary"
-          aria-hidden="true"
-        />
-
-        <h3 className="mt-4 text-xl font-bold">
-          {hi
-            ? 'भविष्य की प्रयोगशालाएँ'
-            : 'Immersive learning environments'}
-        </h3>
-
-        <p className="mt-3 text-muted">
-          {hi
-            ? 'आभासी वातावरण में शिक्षा का अनुभव।'
-            : 'Experience educational concepts in immersive virtual environments.'}
-        </p>
-
-        <p className="mt-4 text-xs font-semibold text-secondary">
-          {hi
-            ? 'भविष्य की सुविधा · VR / MR / XR'
-            : 'Future capability · VR / MR / XR'}
-        </p>
-      </article>
-
-      <div
-        id="parents"
-        className="mt-16 grid scroll-mt-28 gap-6 md:grid-cols-2"
-      >
+      <div className="grid gap-6 md:grid-cols-2">
         <article className="rounded-3xl bg-primary-soft p-8">
           <GraduationCap
             size={36}
