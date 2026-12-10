@@ -23,13 +23,19 @@ const catalog: PublicCatalog = {
     {
       id: 'secondary',
       title: ['Secondary school', 'माध्यमिक विद्यालय'],
-      description: ['Classes 9–12', 'कक्षा 9–12'],
+      description: ['Classes 9–10', 'कक्षा 9–10'],
+      pilot: false,
+    },
+    {
+      id: 'senior-secondary',
+      title: ['Senior secondary', 'उच्च माध्यमिक विद्यालय'],
+      description: ['Classes 11–12', 'कक्षा 11–12'],
       pilot: false,
     },
     {
       id: 'degree',
       title: ['Undergraduate', 'स्नातक'],
-      description: ['Degree studies', 'डिग्री अध्ययन'],
+      description: ['Degree studies', 'स्नातक अध्ययन'],
       pilot: false,
     },
     {
