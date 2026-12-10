@@ -1,0 +1,92 @@
+.vv-public {
+  --vv-public-width: 1440px;
+  --vv-public-gutter: clamp(20px, 4vw, 64px);
+  --vv-public-section: clamp(56px, 6vw, 88px);
+  --vv-public-ink: #172033;
+  --vv-public-muted: #526078;
+
+  background: #ffffff;
+  color: var(--vv-public-ink);
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+.vv-public .vv-marketing-container {
+  width: 100%;
+  max-width: var(--vv-public-width);
+  padding-inline: var(--vv-public-gutter);
+  margin-inline: auto;
+}
+
+.vv-public .vv-marketing-section {
+  padding-block: var(--vv-public-section);
+}
+
+.vv-public .vv-display-heading {
+  font-size: clamp(2.5rem, 4.6vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+}
+
+.vv-public .vv-display-section-heading {
+  font-size: clamp(2rem, 3.2vw, 2.75rem);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.vv-public .vv-marketing-card {
+  border: 1px solid #e5e9f2;
+  border-radius: 24px;
+  box-shadow: 0 8px 32px rgb(23 32 51 / 4%);
+}
+
+.vv-public .vv-marketing-description {
+  max-width: 680px;
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  color: var(--vv-public-muted);
+}
+
+.vv-public .text-muted {
+  color: var(--vv-public-muted);
+}
+
+.vv-public .vv-eyebrow {
+  color: #0f766e;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.vv-public:lang(hi) .vv-display-heading,
+.vv-public:lang(hi) .vv-display-section-heading {
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+
+.vv-public:lang(hi) .vv-eyebrow {
+  letter-spacing: normal;
+}
+
+.vv-public a,
+.vv-public button {
+  touch-action: manipulation;
+}
+
+.vv-public :focus-visible {
+  outline: 3px solid #4338ca;
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vv-public *,
+  .vv-public *::before,
+  .vv-public *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -39,7 +39,7 @@ export function PublicHome({ catalog }: Readonly<{ catalog: PublicCatalog }>) {
       ];
 
   return (
-    <div lang={locale}>
+    <div lang={locale} className="vv-public">
       <a href="#main-content" className="sr-only focus:not-sr-only">
         {hi ? 'मुख्य सामग्री' : 'Skip to content'}
       </a>
