@@ -2,7 +2,7 @@
 
 import { Canvas } from '@react-three/fiber';
 import { useInView } from 'motion/react';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 interface SceneCanvasProps {
@@ -12,9 +12,41 @@ interface SceneCanvasProps {
   fallback: ReactNode;
 }
 
-export function SceneCanvas({ children, active, label, fallback }: Readonly<SceneCanvasProps>) {
+export function SceneCanvas({
+  children,
+  active,
+  label,
+  fallback,
+}: Readonly<SceneCanvasProps>) {
   const ref = useRef<HTMLDivElement>(null);
-  const visible = useInView(ref);
+
+  const visible = useInView(ref, {
+    amount: 0.05,
+  });
+
+  const [pageVisible, setPageVisible] = useState(true);
+
+  useEffect(() => {
+    const updateVisibility = () => {
+      setPageVisible(!document.hidden);
+    };
+
+    updateVisibility();
+
+    document.addEventListener(
+      'visibilitychange',
+      updateVisibility,
+    );
+
+    return () => {
+      document.removeEventListener(
+        'visibilitychange',
+        updateVisibility,
+      );
+    };
+  }, []);
+
+  const rendering = visible && pageVisible;
 
   return (
     <div
@@ -35,7 +67,13 @@ export function SceneCanvas({ children, active, label, fallback }: Readonly<Scen
           far: 200,
         }}
         dpr={[1, 1.5]}
-        frameloop={!visible ? 'never' : active ? 'always' : 'demand'}
+        frameloop={
+          !rendering
+            ? 'never'
+            : active
+              ? 'always'
+              : 'demand'
+        }
         gl={{
           antialias: true,
           alpha: false,
@@ -47,9 +85,16 @@ export function SceneCanvas({ children, active, label, fallback }: Readonly<Scen
 
         <ambientLight intensity={0.9} />
 
-        <directionalLight position={[5, 8, 5]} intensity={2.5} />
+        <directionalLight
+          position={[5, 8, 5]}
+          intensity={2.5}
+        />
 
-        <directionalLight position={[-5, 2, -5]} color="#818cf8" intensity={1.5} />
+        <directionalLight
+          position={[-5, 2, -5]}
+          color="#818cf8"
+          intensity={1.5}
+        />
 
         {children}
       </Canvas>
