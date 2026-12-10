@@ -90,3 +90,32 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+.vv-public .vv-premium-header {
+  background: rgb(255 255 255 / 96%);
+  backdrop-filter: blur(16px);
+}
+
+.vv-public .vv-premium-header > div {
+  min-height: 84px;
+}
+
+.vv-public .vv-premium-header a {
+  transition:
+    color 180ms ease,
+    background-color 180ms ease;
+}
+
+.vv-public .vv-premium-header a[href='/register'] {
+  min-height: 48px;
+  padding-inline: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.vv-public .vv-premium-header a[href='/register']:hover {
+  background: #3730a3;
+}

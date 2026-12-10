@@ -30,7 +30,7 @@ export function PublicHeader({ locale = 'en', onLocaleChange }: Readonly<PublicH
         key={href}
         href={href}
         onClick={() => setOpen(false)}
-        className="py-3 text-sm font-medium hover:text-primary"
+        className="py-3 text-base font-medium hover:text-primary"
       >
         {label}
       </Link>
@@ -38,13 +38,16 @@ export function PublicHeader({ locale = 'en', onLocaleChange }: Readonly<PublicH
   }
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200 bg-white">
+    <header className="vv-premium-header sticky top-0 z-50 border-b border-slate-200 bg-white">
       <div className="vv-marketing-container flex min-h-20 flex-wrap items-center justify-between gap-3 py-3">
         <Link href="/" aria-label="VidyaVerse home">
           <BrandLogo showTagline={false} locale={locale} />
         </Link>
 
-        <nav aria-label={hi ? 'मुख्य नेविगेशन' : 'Main navigation'} className="hidden gap-6 lg:flex">
+        <nav
+          aria-label={hi ? 'मुख्य नेविगेशन' : 'Main navigation'}
+          className="hidden items-center gap-8 xl:flex"
+        >
           {renderLinks()}
         </nav>
 
@@ -78,7 +81,7 @@ export function PublicHeader({ locale = 'en', onLocaleChange }: Readonly<PublicH
             aria-expanded={open}
             aria-controls="mobile-nav"
             onClick={() => setOpen((value) => !value)}
-            className="grid min-h-11 min-w-11 place-items-center rounded-lg lg:hidden"
+            className="grid min-h-11 min-w-11 place-items-center rounded-lg xl:hidden"
           >
             {open ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
           </button>
@@ -88,7 +91,7 @@ export function PublicHeader({ locale = 'en', onLocaleChange }: Readonly<PublicH
           id="mobile-nav"
           hidden={!open}
           aria-label={hi ? 'मोबाइल नेविगेशन' : 'Mobile navigation'}
-          className="w-full lg:hidden"
+          className="w-full xl:hidden"
         >
           <div className="flex flex-col border-t border-slate-200 pt-3">
             {renderLinks()}
