@@ -29,10 +29,10 @@ export function ProductHero({ locale }: Readonly<{ locale: Locale }>) {
   return (
     <section
       id="hero-demo"
-      className="vv-marketing-container grid items-center gap-10 py-12 lg:grid-cols-2 lg:py-20"
+      className="vv-premium-hero vv-marketing-container grid items-center gap-10 py-12 lg:grid-cols-2 lg:py-20"
     >
       <div>
-        <p className="mb-5 font-semibold text-secondary">
+        <p className="vv-hero-eyebrow mb-5 font-semibold text-secondary">
           {hi ? 'खोजें। जानें। समझें।' : 'Discover. Explore. Understand.'}
         </p>
 
@@ -43,7 +43,7 @@ export function ProductHero({ locale }: Readonly<{ locale: Locale }>) {
           </span>
         </h1>
 
-        <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
+        <p className="vv-hero-description mt-6 max-w-xl text-lg leading-relaxed text-muted">
           {hi
             ? 'प्रयोग और दृश्य उदाहरणों से अवधारणाएँ समझें।'
             : 'Make abstract concepts tangible with interactive experiments and visual explanations.'}
@@ -52,14 +52,14 @@ export function ProductHero({ locale }: Readonly<{ locale: Locale }>) {
         <div className="mt-8 flex flex-wrap gap-3">
           <Link
             href="/register"
-            className="rounded-xl bg-primary px-6 py-4 font-semibold text-white"
+            className="vv-hero-primary rounded-xl bg-primary px-6 py-4 font-semibold text-white"
           >
             {hi ? 'शुरू करें' : 'Get started'}
           </Link>
 
           <Link
             href="/#explore"
-            className="rounded-xl border border-slate-200 bg-white px-6 py-4 font-semibold"
+            className="vv-hero-secondary rounded-xl border border-slate-200 bg-white px-6 py-4 font-semibold"
           >
             {hi ? 'विषय खोजें' : 'Explore learning'}
           </Link>
@@ -72,7 +72,7 @@ export function ProductHero({ locale }: Readonly<{ locale: Locale }>) {
         </p>
       </div>
 
-      <div className="min-w-0">
+      <div className="vv-hero-demo min-w-0">
         <div className="mb-3 flex items-center justify-between gap-2">
           <span aria-live="polite" className="text-sm font-semibold text-secondary">
             {hi ? 'इंटरैक्टिव डेमो' : 'Interactive demo'}
