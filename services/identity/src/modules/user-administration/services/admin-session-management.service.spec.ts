@@ -50,6 +50,9 @@ describe('AdminSessionManagementService', () => {
 
   const transaction = {
     $executeRaw: vi.fn(),
+    childProfile: {
+      findUnique: vi.fn(),
+    },
   };
 
   const prisma = {
@@ -103,6 +106,8 @@ describe('AdminSessionManagementService', () => {
 
     transaction.$executeRaw.mockResolvedValue(0);
 
+    transaction.childProfile.findUnique.mockResolvedValue(null);
+
     roleRepository.lockUsers.mockResolvedValue([
       {
         id: actor.userId,
@@ -145,6 +150,73 @@ describe('AdminSessionManagementService', () => {
       20,
       0,
     );
+  });
+
+  describe('child-account session privacy', () => {
+    it.each([
+      [RoleCode.ADMIN],
+      [RoleCode.SUPER_ADMIN],
+      [RoleCode.ADMIN, RoleCode.PARENT],
+      [RoleCode.SUPER_ADMIN, RoleCode.PARENT],
+    ])('protects child sessions from roles %j', (...roles) => {
+      actorAuthorization.authorizeEffective.mockResolvedValue({
+        roles,
+        permissions: [IDENTITY_PERMISSION.SESSION_READ],
+      });
+
+      transaction.childProfile.findUnique.mockResolvedValue({
+        userId: targetUserId,
+      });
+
+      return expect(service.listSessions(listInput))
+        .rejects.toBeInstanceOf(NotFoundException)
+        .then(() => {
+          expect(repository.listSessions).not.toHaveBeenCalled();
+
+          expect(roleRepository.resolveAuthorization).not.toHaveBeenCalled();
+        });
+    });
+
+    it('authorizes the actor before checking child classification', async () => {
+      actorAuthorization.authorizeEffective.mockRejectedValue(
+        new ForbiddenException(),
+      );
+
+      await expect(service.listSessions(listInput)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+
+      expect(transaction.childProfile.findUnique).not.toHaveBeenCalled();
+
+      expect(repository.listSessions).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when child classification cannot be loaded', async () => {
+      transaction.childProfile.findUnique.mockRejectedValue(
+        new Error('Database unavailable'),
+      );
+
+      await expect(service.listSessions(listInput)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+
+      expect(repository.listSessions).not.toHaveBeenCalled();
+    });
+
+    it('preserves emergency session revocation', async () => {
+      transaction.childProfile.findUnique.mockResolvedValue({
+        userId: targetUserId,
+      });
+
+      await expect(service.revoke(revokeInput)).resolves.toMatchObject({
+        success: true,
+        revokedSessions: 1,
+      });
+
+      expect(repository.revokeSession).toHaveBeenCalled();
+
+      expect(transaction.childProfile.findUnique).not.toHaveBeenCalled();
+    });
   });
 
   it('requires SESSION_READ permission', async () => {

@@ -9,6 +9,8 @@ import type { Prisma } from '../../../generated/prisma/client.js';
 
 import { PrismaService } from '../../database/prisma.service.js';
 
+import { buildSecurityAuditPrivacyFilter } from '../../authorization/utils/child-audit-privacy.util.js';
+
 import {
   SECURITY_AUDIT_ERROR,
   SECURITY_AUDIT_POLICY,
@@ -128,6 +130,20 @@ export class SecurityAuditReadService {
     }
 
     try {
+      const protectedChildren = await this.prisma.childProfile.findMany({
+        select: {
+          userId: true,
+        },
+      });
+
+      if (protectedChildren.length > 0) {
+        filters.push(
+          buildSecurityAuditPrivacyFilter(
+            protectedChildren.map((child) => child.userId),
+          ),
+        );
+      }
+
       const records = await this.prisma.securityAuditEvent.findMany({
         where: {
           AND: filters,

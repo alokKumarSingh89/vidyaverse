@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 
 import {
+  AccountDeletionSource,
   AccountLifecycleAction,
   RoleCode,
   UserStatus,
@@ -20,6 +21,8 @@ import { RoleManagementRepository } from '../../authorization/repositories/role-
 import { IDENTITY_PERMISSION } from '../../authorization/constants/permission.constants.js';
 
 import { acquireRoleManagementLock } from '../../authorization/utils/authorization-lock.util.js';
+
+import { assertOrdinaryAdministrativeTarget } from '../../authorization/utils/child-account-protection.util.js';
 
 import {
   normalizeResourceIdentifier,
@@ -146,6 +149,8 @@ export class AdminUserDeletionService {
             targetAuthorization,
           );
 
+          await assertOrdinaryAdministrativeTarget(transaction, targetUserId);
+
           const changed = target.deletedAt === null;
 
           const deletedAt = target.deletedAt ?? new Date();
@@ -172,6 +177,7 @@ export class AdminUserDeletionService {
               reason,
               deletedAt,
               previousStatus: target.status,
+              deletionSource: AccountDeletionSource.ADMINISTRATION,
             });
 
             if (!updated) {

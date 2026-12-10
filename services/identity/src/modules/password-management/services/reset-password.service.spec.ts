@@ -102,6 +102,8 @@ describe('ResetPasswordService', () => {
       user: {
         ...user,
 
+        childProfile: null,
+
         credential: {
           ...credential,
         },

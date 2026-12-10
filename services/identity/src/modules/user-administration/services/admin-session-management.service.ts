@@ -18,6 +18,8 @@ import { IDENTITY_PERMISSION } from '../../authorization/constants/permission.co
 
 import { acquireRoleManagementLock } from '../../authorization/utils/authorization-lock.util.js';
 
+import { assertOrdinaryAdministrativeReadTarget } from '../../authorization/utils/child-account-protection.util.js';
+
 import { canManagePermissionBoundary } from '../../authorization/utils/effective-permission-policy.util.js';
 
 import {
@@ -99,6 +101,12 @@ export class AdminSessionManagementService {
       if (!target) {
         throw new NotFoundException(USER_ADMINISTRATION_ERROR.USER_NOT_FOUND);
       }
+
+      await assertOrdinaryAdministrativeReadTarget(
+        transaction,
+        targetUserId,
+        USER_ADMINISTRATION_ERROR.USER_NOT_FOUND,
+      );
 
       const authorization = await this.roleRepository.resolveAuthorization(
         transaction,

@@ -43,7 +43,12 @@ describe('AdminUserUpdateService', () => {
     },
   };
 
+  const findChildProfile = vi.fn();
+
   const transaction = {
+    childProfile: {
+      findUnique: findChildProfile,
+    },
     $executeRaw: vi.fn(),
     user: {
       findUnique: vi.fn(),
@@ -75,6 +80,8 @@ describe('AdminUserUpdateService', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+
+    findChildProfile.mockResolvedValue(null);
 
     prisma.$transaction.mockImplementation(
       async (callback: (tx: typeof transaction) => Promise<unknown>) =>
@@ -295,5 +302,29 @@ describe('AdminUserUpdateService', () => {
     await expect(service.update(input)).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );
+  });
+
+  describe('Guardian-managed child protection', () => {
+    it('rejects a child target before administrative update', async () => {
+      findChildProfile.mockResolvedValue({
+        userId: targetUserId,
+      });
+
+      await expect(service.update(input)).rejects.toThrow(
+        'Child accounts require a dedicated administration workflow',
+      );
+
+      expect(transaction.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when child protection lookup fails', async () => {
+      findChildProfile.mockRejectedValue(
+        new Error('Child profile lookup failed'),
+      );
+
+      await expect(service.update(input)).rejects.toThrow();
+
+      expect(transaction.user.updateMany).not.toHaveBeenCalled();
+    });
   });
 });

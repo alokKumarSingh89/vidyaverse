@@ -37,8 +37,8 @@ describe('Authorization catalog', () => {
     expect(ROLE_CATALOG).toHaveLength(8);
   });
 
-  it('contains all sixty-nine permissions', () => {
-    expect(PERMISSION_CATALOG).toHaveLength(69);
+  it('contains all seventy-eight permissions', () => {
+    expect(PERMISSION_CATALOG).toHaveLength(78);
   });
 
   it('preserves existing student permissions', () => {
@@ -60,6 +60,15 @@ describe('Authorization catalog', () => {
       IDENTITY_PERMISSION.GUARDIAN_CHILDREN_READ,
 
       IDENTITY_PERMISSION.GUARDIAN_CHILDREN_MANAGE,
+      IDENTITY_PERMISSION.GUARDIAN_CHILDREN_CREATE,
+      IDENTITY_PERMISSION.GUARDIAN_CHILDREN_UPDATE,
+      IDENTITY_PERMISSION.GUARDIAN_CHILDREN_DELETE,
+      IDENTITY_PERMISSION.GUARDIAN_CHILDREN_RESTORE,
+      IDENTITY_PERMISSION.GUARDIAN_CHILDREN_DELETED_LIST,
+      IDENTITY_PERMISSION.GUARDIAN_CONSENT_READ,
+      IDENTITY_PERMISSION.GUARDIAN_CONSENT_DECLARE,
+      IDENTITY_PERMISSION.GUARDIAN_CONSENT_WITHDRAW,
+      IDENTITY_PERMISSION.GUARDIAN_AUDIT_READ,
     ]);
   });
 

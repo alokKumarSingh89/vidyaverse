@@ -116,6 +116,11 @@ export class RefreshTokenRepository {
         email_verified_at AS "emailVerifiedAt"
       FROM users
       WHERE id = ${userId}::uuid
+        AND NOT EXISTS (
+          SELECT 1
+          FROM child_profiles cp
+          WHERE cp.user_id = users.id
+        )
       FOR UPDATE
     `;
 

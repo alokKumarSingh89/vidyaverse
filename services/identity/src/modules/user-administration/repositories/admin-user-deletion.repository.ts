@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../../generated/prisma/client.js';
 
 import {
+  AccountDeletionSource,
   UserStatus,
   SessionStatus,
   SessionRevocationReason,
@@ -20,6 +21,7 @@ export class AdminUserDeletionRepository {
       reason: string;
       deletedAt: Date;
       previousStatus: UserStatus;
+      deletionSource: AccountDeletionSource;
     },
   ): Promise<boolean> {
     const result = await transaction.user.updateMany({
@@ -33,6 +35,7 @@ export class AdminUserDeletionRepository {
         statusBeforeDeletion: input.previousStatus,
         deletedAt: input.deletedAt,
         deletedByUserId: input.actorUserId,
+        deletionSource: input.deletionSource,
         deletionReason: input.reason,
         authVersion: {
           increment: 1,

@@ -93,6 +93,12 @@ export class ResetPasswordService {
       include: {
         user: {
           select: {
+            childProfile: {
+              select: {
+                userId: true,
+              },
+            },
+
             status: true,
 
             emailVerifiedAt: true,
@@ -116,6 +122,7 @@ export class ResetPasswordService {
       candidate.consumedAt !== null ||
       candidate.revokedAt !== null ||
       candidate.expiresAt.getTime() <= Date.now() ||
+      candidate.user.childProfile !== null ||
       candidate.user.status !== UserStatus.ACTIVE ||
       candidate.user.emailVerifiedAt === null ||
       !candidate.user.credential ||
@@ -185,6 +192,11 @@ export class ResetPasswordService {
           email_verified_at AS "emailVerifiedAt"
         FROM users
         WHERE id = ${userId}::uuid
+          AND NOT EXISTS (
+            SELECT 1
+            FROM child_profiles cp
+            WHERE cp.user_id = users.id
+          )
         FOR UPDATE
       `;
 

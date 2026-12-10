@@ -88,6 +88,8 @@ describe('CredentialVerificationService', () => {
 
       emailVerifiedAt: new Date(),
 
+      childProfile: null,
+
       credential: {
         id: credentialId,
         passwordHash,

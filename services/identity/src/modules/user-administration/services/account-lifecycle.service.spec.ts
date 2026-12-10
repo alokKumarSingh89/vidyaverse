@@ -51,7 +51,12 @@ describe('AccountLifecycleService', () => {
     emailVerifiedAt: new Date(),
   };
 
+  const findChildProfile = vi.fn();
+
   const transaction = {
+    childProfile: {
+      findUnique: findChildProfile,
+    },
     $executeRaw: vi.fn(),
   };
 
@@ -122,6 +127,8 @@ describe('AccountLifecycleService', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+
+    findChildProfile.mockResolvedValue(null);
 
     prisma.$transaction.mockImplementation(async (callback) =>
       callback(transaction),
@@ -458,5 +465,29 @@ describe('AccountLifecycleService', () => {
     expect(repository.suspendAccount).not.toHaveBeenCalled();
 
     expect(audit.recordSuspension).not.toHaveBeenCalled();
+  });
+
+  describe('Guardian-managed child protection', () => {
+    it('rejects a child target before administrative suspend', async () => {
+      findChildProfile.mockResolvedValue({
+        userId: targetUserId,
+      });
+
+      await expect(service.suspend(input)).rejects.toThrow(
+        'Child accounts require a dedicated administration workflow',
+      );
+
+      expect(repository.suspendAccount).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when child protection lookup fails', async () => {
+      findChildProfile.mockRejectedValue(
+        new Error('Child profile lookup failed'),
+      );
+
+      await expect(service.suspend(input)).rejects.toThrow();
+
+      expect(repository.suspendAccount).not.toHaveBeenCalled();
+    });
   });
 });

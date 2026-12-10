@@ -56,6 +56,11 @@ import type { RoleManagementContext } from '../types/role-management-transaction
 
 import { acquireRoleManagementLock } from '../utils/authorization-lock.util.js';
 
+import {
+  assertOrdinaryAdministrativeReadTarget,
+  assertOrdinaryAdministrativeTarget,
+} from '../utils/child-account-protection.util.js';
+
 import { canManagePermissionBoundary } from '../utils/effective-permission-policy.util.js';
 
 import {
@@ -104,6 +109,12 @@ export class RoleManagementService {
         actor,
         targetUserId,
         IDENTITY_PERMISSION.ROLE_READ,
+      );
+
+      await assertOrdinaryAdministrativeReadTarget(
+        transaction,
+        targetUserId,
+        ROLE_MANAGEMENT_ERROR.USER_NOT_FOUND,
       );
 
       this.assertTargetManagement(context);
@@ -195,6 +206,8 @@ export class RoleManagementService {
       let changed: boolean;
 
       if (action === SecurityAuditAction.ROLE_ASSIGNED) {
+        await assertOrdinaryAdministrativeTarget(transaction, targetUserId);
+
         await this.assertAssignmentEligibility(transaction, context, roleCode);
 
         await consumeStepUpAuthorization(transaction, getStepUpSecret(), {

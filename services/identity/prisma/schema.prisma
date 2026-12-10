@@ -17,6 +17,11 @@ enum UserStatus {
   DEACTIVATED
 }
 
+enum AccountDeletionSource {
+  ADMINISTRATION
+  GUARDIAN
+}
+
 enum RoleCode {
   STUDENT
   PARENT
@@ -45,10 +50,11 @@ model User {
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  deletedAt            DateTime?   @map("deleted_at") @db.Timestamptz(3)
-  deletedByUserId      String?     @map("deleted_by_user_id") @db.Uuid
-  deletionReason       String?     @map("deletion_reason") @db.VarChar(500)
-  statusBeforeDeletion UserStatus? @map("status_before_deletion")
+  deletedAt            DateTime?              @map("deleted_at") @db.Timestamptz(3)
+  deletedByUserId      String?                @map("deleted_by_user_id") @db.Uuid
+  deletionReason       String?                @map("deletion_reason") @db.VarChar(500)
+  statusBeforeDeletion UserStatus?            @map("status_before_deletion")
+  deletionSource       AccountDeletionSource? @map("deletion_source")
 
   credential          Credential?
   roles               UserRole[]
@@ -56,6 +62,9 @@ model User {
   devices             Device[]
   sessions            Session[]
   passwordResetTokens PasswordResetToken[]
+  childProfile        ChildProfile?
+
+  guardianRelationships GuardianChildRelationship[] @relation("GuardianRelationships")
 
   @@index([status])
   @@index([deletedAt, createdAt])
@@ -449,4 +458,152 @@ model RolePermissionAuditEvent {
   @@index([roleCode, createdAt])
   @@index([createdAt, id])
   @@map("role_permission_audit_events")
+}
+
+enum GuardianChildRelationshipStatus {
+  ACTIVE
+  ENDED
+}
+
+model ChildProfile {
+  userId String @id @map("user_id") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  guardianRelationships   GuardianChildRelationship[]
+  adultAccountTransitions AdultAccountTransition[]
+
+  @@map("child_profiles")
+}
+
+model GuardianChildRelationship {
+  id String @id @default(uuid()) @db.Uuid
+
+  guardianUserId String @map("guardian_user_id") @db.Uuid
+  childUserId    String @map("child_user_id") @db.Uuid
+
+  status GuardianChildRelationshipStatus @default(ACTIVE)
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  endedAt   DateTime? @map("ended_at") @db.Timestamptz(3)
+
+  guardian User @relation("GuardianRelationships", fields: [guardianUserId], references: [id], onDelete: Restrict)
+
+  child          ChildProfile              @relation(fields: [childUserId], references: [userId], onDelete: Restrict)
+  consentRecords GuardianConsentRecord[]
+  auditEvents    GuardianChildAuditEvent[]
+
+  @@unique([guardianUserId, childUserId])
+  @@index([guardianUserId, status])
+  @@index([childUserId, status])
+  @@map("guardian_child_relationships")
+}
+
+enum GuardianConsentAction {
+  DECLARED
+  WITHDRAWN
+}
+
+enum GuardianChildAuditAction {
+  CHILD_CREATED
+  CHILD_UPDATED
+  CHILD_DELETED
+  CHILD_RESTORED
+  CONSENT_DECLARED
+  CONSENT_WITHDRAWN
+}
+
+model ConsentPolicyVersion {
+  id String @id @default(uuid()) @db.Uuid
+
+  policyCode   String @map("policy_code") @db.VarChar(100)
+  version      String @db.VarChar(50)
+  documentHash String @map("document_hash") @db.VarChar(64)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  consentRecords GuardianConsentRecord[]
+
+  @@unique([policyCode, version])
+  @@map("consent_policy_versions")
+}
+
+model GuardianConsentRecord {
+  eventSequence BigInt @unique @default(autoincrement()) @map("event_sequence")
+
+  id String @id @default(uuid()) @db.Uuid
+
+  relationshipId  String @map("relationship_id") @db.Uuid
+  policyVersionId String @map("policy_version_id") @db.Uuid
+
+  action GuardianConsentAction
+
+  actorUserId    String @map("actor_user_id") @db.Uuid
+  actorSessionId String @map("actor_session_id") @db.Uuid
+
+  recordedAt DateTime @default(now()) @map("recorded_at") @db.Timestamptz(3)
+
+  relationship GuardianChildRelationship @relation(fields: [relationshipId], references: [id], onDelete: Restrict)
+
+  policyVersion ConsentPolicyVersion @relation(fields: [policyVersionId], references: [id], onDelete: Restrict)
+
+  @@index([relationshipId, policyVersionId, eventSequence])
+  @@index([policyVersionId])
+  @@map("guardian_consent_records")
+}
+
+model GuardianChildAuditEvent {
+  id String @id @default(uuid()) @db.Uuid
+
+  relationshipId String @map("relationship_id") @db.Uuid
+
+  actorUserId    String @map("actor_user_id") @db.Uuid
+  actorSessionId String @map("actor_session_id") @db.Uuid
+
+  action GuardianChildAuditAction
+
+  changed Boolean
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  relationship GuardianChildRelationship @relation(fields: [relationshipId], references: [id], onDelete: Restrict)
+
+  @@index([relationshipId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@map("guardian_child_audit_events")
+}
+
+enum AdultAccountTransitionStatus {
+  REQUESTED
+  REJECTED
+  CANCELLED
+  COMPLETED
+}
+
+model AdultAccountTransition {
+  id String @id @default(uuid()) @db.Uuid
+
+  childUserId String @map("child_user_id") @db.Uuid
+
+  status AdultAccountTransitionStatus @default(REQUESTED)
+
+  requestedByUserId String @map("requested_by_user_id") @db.Uuid
+
+  requestedAt DateTime @default(now()) @map("requested_at") @db.Timestamptz(3)
+
+  resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(3)
+
+  resolvedByUserId String? @map("resolved_by_user_id") @db.Uuid
+
+  resolutionReason String? @map("resolution_reason") @db.VarChar(500)
+
+  child ChildProfile @relation(fields: [childUserId], references: [userId], onDelete: Restrict)
+
+  @@index([childUserId, requestedAt])
+  @@index([status, requestedAt])
+  @@map("adult_account_transitions")
 }

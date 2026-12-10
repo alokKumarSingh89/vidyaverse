@@ -103,7 +103,7 @@ describe('UserAdministrationRepository', () => {
 
     expect(transaction.user.findMany).toHaveBeenCalledWith({
       where: {
-        AND: [{}, { deletedAt: null }],
+        AND: [{ childProfile: { is: null } }, { deletedAt: null }],
       },
 
       select: ADMIN_USER_SUMMARY_SELECT,
@@ -237,6 +237,7 @@ describe('UserAdministrationRepository', () => {
             deletedAt: null,
           },
           {
+            childProfile: { is: null },
             roles: {
               none: {
                 role: {
@@ -252,8 +253,17 @@ describe('UserAdministrationRepository', () => {
                           permission: {
                             code: {
                               notIn: [
+                                'guardian.audit.read',
+                                'guardian.children.create',
+                                'guardian.children.delete',
+                                'guardian.children.deleted.list',
                                 'guardian.children.manage',
                                 'guardian.children.read',
+                                'guardian.children.restore',
+                                'guardian.children.update',
+                                'guardian.consent.declare',
+                                'guardian.consent.read',
+                                'guardian.consent.withdraw',
                                 'learning.access',
                                 'profile.read.self',
                                 'profile.update.self',

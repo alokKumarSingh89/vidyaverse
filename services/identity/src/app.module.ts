@@ -1,3 +1,4 @@
+import { GuardianModule } from './modules/guardian/guardian.module.js';
 import { StepUpModule } from './modules/step-up/step-up.module.js';
 
 import { UserAdministrationModule } from './modules/user-administration/user-administration.module.js';
@@ -25,6 +26,7 @@ import { PasswordManagementModule } from './modules/password-management/password
 
 @Module({
   imports: [
+    GuardianModule,
     UserAdministrationModule,
     ConfigModule.forRoot({
       isGlobal: true,

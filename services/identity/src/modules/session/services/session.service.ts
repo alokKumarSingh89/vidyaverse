@@ -99,6 +99,11 @@ export class SessionService {
         AND s.expires_at > statement_timestamp()
         AND s.absolute_expires_at > statement_timestamp()
         AND u.status = 'ACTIVE'
+        AND NOT EXISTS (
+          SELECT 1
+          FROM child_profiles cp
+          WHERE cp.user_id = u.id
+        )
         AND u.email_verified_at IS NOT NULL
         AND d.revoked_at IS NULL
       LIMIT 1
@@ -166,6 +171,11 @@ export class SessionService {
           email_verified_at AS "emailVerifiedAt"
         FROM users
         WHERE id = ${userId}::uuid
+          AND NOT EXISTS (
+            SELECT 1
+            FROM child_profiles cp
+            WHERE cp.user_id = users.id
+          )
         FOR UPDATE
       `;
 

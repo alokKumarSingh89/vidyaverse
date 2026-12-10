@@ -19,7 +19,7 @@ describe('Admin user filter', () => {
 
   it('supports unfiltered SUPER_ADMIN listing', () => {
     expect(buildAdminUserFilter(defaultQuery, superAdmin)).toEqual({
-      AND: [{}, { deletedAt: null }],
+      AND: [{ childProfile: { is: null } }, { deletedAt: null }],
     });
   });
 
@@ -37,6 +37,7 @@ describe('Admin user filter', () => {
 
     expect(result.AND).toEqual([
       {
+        childProfile: { is: null },
         roles: {
           none: {
             role: {
@@ -52,8 +53,17 @@ describe('Admin user filter', () => {
                       permission: {
                         code: {
                           notIn: [
+                            'guardian.audit.read',
+                            'guardian.children.create',
+                            'guardian.children.delete',
+                            'guardian.children.deleted.list',
                             'guardian.children.manage',
                             'guardian.children.read',
+                            'guardian.children.restore',
+                            'guardian.children.update',
+                            'guardian.consent.declare',
+                            'guardian.consent.read',
+                            'guardian.consent.withdraw',
                             'learning.access',
                             'profile.read.self',
                             'profile.update.self',

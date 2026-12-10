@@ -61,6 +61,12 @@ export class EmailVerificationService {
 
         user: {
           select: {
+            childProfile: {
+              select: {
+                userId: true,
+              },
+            },
+
             status: true,
 
             emailVerifiedAt: true,
@@ -74,6 +80,7 @@ export class EmailVerificationService {
       candidate.consumedAt ||
       candidate.revokedAt ||
       candidate.expiresAt <= new Date() ||
+      candidate.user.childProfile !== null ||
       candidate.user.status !== 'PENDING_VERIFICATION' ||
       candidate.user.emailVerifiedAt
     ) {
@@ -105,6 +112,11 @@ export class EmailVerificationService {
             WHERE id = ${candidate.userId}::uuid
               AND status = 'PENDING_VERIFICATION'
               AND email_verified_at IS NULL
+              AND NOT EXISTS (
+                SELECT 1
+                FROM child_profiles cp
+                WHERE cp.user_id = users.id
+              )
             FOR UPDATE
           `;
 

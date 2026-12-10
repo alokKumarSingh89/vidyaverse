@@ -45,6 +45,7 @@ export class AdminUserRestorationRepository {
         status: input.status,
         deletedAt: null,
         deletedByUserId: null,
+        deletionSource: null,
         deletionReason: null,
         statusBeforeDeletion: null,
         authVersion: {

@@ -103,7 +103,12 @@ describe('RoleManagementService', () => {
     roleCode: RoleCode.CONTENT_MANAGER,
   };
 
+  const findChildProfile = vi.fn();
+
   const transaction = {
+    childProfile: {
+      findUnique: findChildProfile,
+    },
     $executeRaw: vi.fn(),
   } as unknown as Prisma.TransactionClient;
 
@@ -162,6 +167,8 @@ describe('RoleManagementService', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+
+    findChildProfile.mockResolvedValue(null);
 
     vi.mocked(getStepUpSecret).mockReturnValue(Buffer.alloc(32, 1));
 
@@ -930,6 +937,102 @@ describe('RoleManagementService', () => {
       expect(repository.assignRole).not.toHaveBeenCalled();
 
       expect(consumeStepUpAuthorization).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Guardian-managed child role protection', () => {
+    it('rejects administrative role assignment to a child', async () => {
+      findChildProfile.mockResolvedValue({
+        userId: targetUserId,
+      });
+
+      await expect(service.assignRole(input)).rejects.toThrow(
+        'Child accounts require a dedicated administration workflow',
+      );
+
+      expect(repository.assignRole).not.toHaveBeenCalled();
+
+      expect(consumeStepUpAuthorization).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when child profile lookup fails', async () => {
+      findChildProfile.mockRejectedValue(
+        new Error('Child profile lookup failed'),
+      );
+
+      await expect(service.assignRole(input)).rejects.toThrow();
+
+      expect(repository.assignRole).not.toHaveBeenCalled();
+
+      expect(consumeStepUpAuthorization).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('child-account role privacy', () => {
+    it.each([
+      [RoleCode.ADMIN],
+      [RoleCode.SUPER_ADMIN],
+      [RoleCode.ADMIN, RoleCode.PARENT],
+      [RoleCode.SUPER_ADMIN, RoleCode.PARENT],
+    ])(
+      'protects child roles from administrative roles %j',
+      async (...roles) => {
+        useAuthorizations(
+          {
+            ...adminAuthorization,
+            roles,
+          },
+          studentAuthorization,
+        );
+
+        vi.mocked(transaction.childProfile.findUnique).mockResolvedValue({
+          userId: targetUserId,
+        } as Awaited<ReturnType<typeof transaction.childProfile.findUnique>>);
+
+        await expect(
+          service.listUserRoles({
+            actor,
+            targetUserId,
+          }),
+        ).rejects.toBeInstanceOf(NotFoundException);
+
+        expect(repository.listUserRoles).not.toHaveBeenCalled();
+      },
+    );
+
+    it('preserves ordinary account role reads', async () => {
+      useAuthorizations(superAdminAuthorization, studentAuthorization);
+
+      vi.mocked(transaction.childProfile.findUnique).mockResolvedValue(null);
+
+      repository.listUserRoles.mockResolvedValue([]);
+
+      await expect(
+        service.listUserRoles({
+          actor,
+          targetUserId,
+        }),
+      ).resolves.toEqual({
+        userId: targetUserId,
+        roles: [],
+      });
+    });
+
+    it('fails closed when child classification cannot be loaded', async () => {
+      useAuthorizations(superAdminAuthorization, studentAuthorization);
+
+      vi.mocked(transaction.childProfile.findUnique).mockRejectedValue(
+        new Error('Database unavailable'),
+      );
+
+      await expect(
+        service.listUserRoles({
+          actor,
+          targetUserId,
+        }),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+
+      expect(repository.listUserRoles).not.toHaveBeenCalled();
     });
   });
 });

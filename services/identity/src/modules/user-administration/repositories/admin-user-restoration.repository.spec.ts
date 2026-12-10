@@ -62,6 +62,7 @@ describe('AdminUserRestorationRepository', () => {
         status: UserStatus.ACTIVE,
         deletedAt: null,
         deletedByUserId: null,
+        deletionSource: null,
         deletionReason: null,
         statusBeforeDeletion: null,
         authVersion: {

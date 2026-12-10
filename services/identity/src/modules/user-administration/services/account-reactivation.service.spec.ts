@@ -51,7 +51,12 @@ describe('AccountReactivationService', () => {
     emailVerifiedAt: new Date(),
   };
 
+  const findChildProfile = vi.fn();
+
   const transaction = {
+    childProfile: {
+      findUnique: findChildProfile,
+    },
     $executeRaw: vi.fn(),
     session: {
       updateMany: vi.fn(),
@@ -124,6 +129,8 @@ describe('AccountReactivationService', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+
+    findChildProfile.mockResolvedValue(null);
 
     prisma.$transaction.mockImplementation(async (callback) =>
       callback(transaction),
@@ -453,5 +460,29 @@ describe('AccountReactivationService', () => {
     expect(repository.reactivateAccount).not.toHaveBeenCalled();
 
     expect(audit.recordReactivation).not.toHaveBeenCalled();
+  });
+
+  describe('Guardian-managed child protection', () => {
+    it('rejects a child target before administrative reactivate', async () => {
+      findChildProfile.mockResolvedValue({
+        userId: targetUserId,
+      });
+
+      await expect(service.reactivate(input)).rejects.toThrow(
+        'Child accounts require a dedicated administration workflow',
+      );
+
+      expect(repository.reactivateAccount).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when child protection lookup fails', async () => {
+      findChildProfile.mockRejectedValue(
+        new Error('Child profile lookup failed'),
+      );
+
+      await expect(service.reactivate(input)).rejects.toThrow();
+
+      expect(repository.reactivateAccount).not.toHaveBeenCalled();
+    });
   });
 });

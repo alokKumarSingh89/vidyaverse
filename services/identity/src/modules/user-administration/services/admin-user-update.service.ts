@@ -20,6 +20,8 @@ import { IDENTITY_PERMISSION } from '../../authorization/constants/permission.co
 
 import { acquireRoleManagementLock } from '../../authorization/utils/authorization-lock.util.js';
 
+import { assertOrdinaryAdministrativeTarget } from '../../authorization/utils/child-account-protection.util.js';
+
 import {
   normalizeResourceIdentifier,
   normalizeRoleManagementActor,
@@ -141,6 +143,8 @@ export class AdminUserUpdateService {
               'Deleted accounts must be restored before editing',
             );
           }
+
+          await assertOrdinaryAdministrativeTarget(transaction, targetUserId);
 
           const changed = target.displayName !== displayName;
 

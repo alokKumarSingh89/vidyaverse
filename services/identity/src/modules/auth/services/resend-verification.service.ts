@@ -69,6 +69,11 @@ export class ResendVerificationService {
             WHERE email = ${email}
               AND status = 'PENDING_VERIFICATION'
               AND email_verified_at IS NULL
+              AND NOT EXISTS (
+                SELECT 1
+                FROM child_profiles cp
+                WHERE cp.user_id = users.id
+              )
             FOR UPDATE
           `;
 

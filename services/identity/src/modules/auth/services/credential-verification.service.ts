@@ -57,6 +57,12 @@ export class CredentialVerificationService {
 
         emailVerifiedAt: true,
 
+        childProfile: {
+          select: {
+            userId: true,
+          },
+        },
+
         credential: {
           select: {
             id: true,
@@ -69,6 +75,7 @@ export class CredentialVerificationService {
 
     const eligible =
       user !== null &&
+      user.childProfile === null &&
       user.status === UserStatus.ACTIVE &&
       user.emailVerifiedAt !== null &&
       user.credential !== null;
