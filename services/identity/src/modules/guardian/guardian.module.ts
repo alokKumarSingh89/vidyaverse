@@ -18,14 +18,23 @@ import { GuardianChildLifecycleController } from './controllers/guardian-child-l
 
 import { GuardianConsentService } from './services/guardian-consent.service.js';
 
+import { GuardianHistoryService } from './services/guardian-history.service.js';
+
+import { GuardianConsentController } from './controllers/guardian-consent.controller.js';
+
+import { GuardianAuditController } from './controllers/guardian-audit.controller.js';
+
 @Module({
   imports: [DatabaseModule, AuthorizationModule, RateLimitModule],
   controllers: [
+    GuardianConsentController,
+    GuardianAuditController,
     GuardianChildrenController,
     GuardianChildManagementController,
     GuardianChildLifecycleController,
   ],
   providers: [
+    GuardianHistoryService,
     GuardianConsentService,
     GuardianAuthorizationService,
     ChildProfileCreationService,
