@@ -280,7 +280,7 @@ export class ChildProfileManagementService {
   ): DeletedChildProfileSummary {
     const deletedAt = record.child.user.deletedAt;
 
-    if (deletedAt === null) {
+    if (!(deletedAt instanceof Date) || !Number.isFinite(deletedAt.getTime())) {
       throw new Error('Invalid deleted child profile record');
     }
 

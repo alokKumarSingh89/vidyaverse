@@ -422,6 +422,30 @@ describe('ChildProfileManagementService', () => {
       ).not.toHaveBeenCalled();
     });
 
+    it.each([
+      null,
+      undefined,
+      new Date(Number.NaN),
+      '2026-01-02T00:00:00.000Z',
+      0,
+    ])('rejects invalid deletion timestamp: %s', async (invalidTimestamp) => {
+      transaction.guardianChildRelationship.findMany.mockResolvedValue([
+        {
+          ...record,
+          child: {
+            user: {
+              ...record.child.user,
+              deletedAt: invalidTimestamp,
+            },
+          },
+        },
+      ]);
+
+      await expect(service.listDeleted(listInput)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+    });
+
     it('rejects inconsistent records without a deletion timestamp', async () => {
       transaction.guardianChildRelationship.findMany.mockResolvedValue([
         record,
