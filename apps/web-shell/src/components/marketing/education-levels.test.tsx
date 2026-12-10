@@ -1,96 +1,280 @@
-import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+
+import {
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import { mockCatalogProvider } from '@/lib/public/mock-catalog';
 
 import { EducationLevels } from './education-levels';
 
+vi.mock('@/hooks/use-safe-reduced-motion', () => ({
+  useSafeReducedMotion: () => true,
+}));
+
 describe('education-level discovery', () => {
   const levels = mockCatalogProvider.getCatalog().levels;
 
-  it('renders all seven education stages', () => {
-    render(<EducationLevels levels={levels} locale="en" />);
+  function mount(locale: 'en' | 'hi' = 'en') {
+    return render(
+      <EducationLevels
+        levels={levels}
+        locale={locale}
+      />,
+    );
+  }
 
-    const carousel = screen.getByRole('region', {
+  function getCarousel() {
+    return screen.getByRole('region', {
       name: 'Education levels',
     });
+  }
 
-    expect(within(carousel).getAllByRole('article')).toHaveLength(7);
+  it('renders all seven education stages', () => {
+    mount();
 
-    expect(within(carousel).getByRole('heading', { name: 'Early learning' })).toBeVisible();
+    const carousel = within(getCarousel());
 
-    expect(within(carousel).getByRole('heading', { name: 'Master’s' })).toBeVisible();
+    expect(
+      carousel.getAllByRole('article'),
+    ).toHaveLength(7);
+
+    expect(
+      carousel.getByRole('heading', {
+        name: 'Early learning',
+      }),
+    ).toBeVisible();
+
+    expect(
+      carousel.getByRole('heading', {
+        name: 'Master’s',
+      }),
+    ).toBeVisible();
   });
 
   it('renders decorative photographs for every stage', () => {
-    const { container } = render(<EducationLevels levels={levels} locale="en" />);
+    mount();
 
-    const artwork = container.querySelectorAll('.vv-education-photo');
+    const articles = within(
+      getCarousel(),
+    ).getAllByRole('article');
 
-    expect(artwork).toHaveLength(7);
+    expect(articles).toHaveLength(7);
 
-    artwork.forEach((element) => {
-      expect(element).toHaveAttribute('alt', '');
-      expect(element.getAttribute('src')).toContain('education-levels');
+    for (const article of articles) {
+      const image = article.querySelector(
+        'img.vv-pathways-photo',
+      );
+
+      expect(image).not.toBeNull();
+      expect(image).toHaveAttribute('alt', '');
+
+      expect(
+        image?.getAttribute('src'),
+      ).toContain('education-levels');
+    }
+  });
+
+  it('highlights only the planned middle-school pilot', () => {
+    mount();
+
+    const articles = within(
+      getCarousel(),
+    ).getAllByRole('article');
+
+    const pilotCards = articles.filter(
+      (article) =>
+        article.querySelector(
+          '.vv-pathways-pilot-label',
+        ) !== null,
+    );
+
+    expect(pilotCards).toHaveLength(1);
+
+    expect(pilotCards[0]).toHaveAttribute(
+      'data-stage',
+      'middle',
+    );
+
+    expect(
+      screen.getByText('Planned CBSE/NCERT pilot'),
+    ).toBeVisible();
+  });
+
+  it('selects the planned pilot by default', () => {
+    mount();
+
+    const selected = getCarousel().querySelector(
+      'article.is-selected',
+    );
+
+    expect(selected).toHaveAttribute(
+      'data-stage',
+      'middle',
+    );
+
+    expect(
+      selected?.querySelector('button'),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('provides a subject action for the selected pilot', () => {
+    mount();
+
+    expect(
+      screen.getByRole('link', {
+        name: 'Explore planned subjects',
+      }),
+    ).toHaveAttribute('href', '#subjects');
+  });
+
+  it('supports selecting a future education pathway', async () => {
+    mount();
+
+    const earlyCard = getCarousel().querySelector(
+      'article[data-stage="early"]',
+    );
+
+    expect(earlyCard).not.toBeNull();
+
+    const button = within(
+      earlyCard as HTMLElement,
+    ).getByRole('button');
+
+    fireEvent.click(button);
+
+    expect(button).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Future expansion'),
+      ).toBeVisible();
+
+      expect(
+        screen.queryByRole('link', {
+          name: 'Explore planned subjects',
+        }),
+      ).not.toBeInTheDocument();
     });
   });
 
-  it('highlights only the planned pilot', () => {
-    const { container } = render(<EducationLevels levels={levels} locale="en" />);
+  it('filters higher education pathways', () => {
+    mount();
 
-    const pilotCards = container.querySelectorAll('.vv-education-card.is-pilot');
-
-    expect(pilotCards).toHaveLength(1);
-    expect(pilotCards[0]).toHaveAttribute('data-stage', 'middle');
-
-    expect(screen.getByText('Initial pilot focus')).toBeVisible();
-  });
-
-  it('provides an action only for the planned pilot', () => {
-    render(<EducationLevels levels={levels} locale="en" />);
-
-    const carousel = within(screen.getByRole('region', { name: 'Education levels' }));
-
-    expect(carousel.getAllByRole('link')).toHaveLength(1);
-
-    expect(carousel.getByRole('link', { name: 'Explore planned subjects' })).toHaveAttribute(
-      'href',
-      '#subjects',
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Higher education',
+      }),
     );
 
-    expect(carousel.getAllByText('Future expansion')).toHaveLength(6);
+    const articles = within(
+      getCarousel(),
+    ).getAllByRole('article');
+
+    expect(articles).toHaveLength(2);
+
+    expect(
+      articles.map(
+        (article) =>
+          article.getAttribute('data-stage'),
+      ),
+    ).toEqual(['degree', 'masters']);
   });
 
-  it('renders accessible carousel navigation', () => {
-    render(<EducationLevels levels={levels} locale="en" />);
+  it('restores all pathways after filtering', () => {
+    mount();
 
-    expect(screen.getByRole('button', { name: 'Previous education levels' })).toBeVisible();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Higher education',
+      }),
+    );
 
-    expect(screen.getByRole('button', { name: 'Next education levels' })).toBeVisible();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'All levels',
+      }),
+    );
+
+    expect(
+      within(getCarousel()).getAllByRole('article'),
+    ).toHaveLength(7);
+  });
+
+  it('provides accessible pathway selection controls', () => {
+    mount();
+
+    const articles = within(
+      getCarousel(),
+    ).getAllByRole('article');
+
+    for (const article of articles) {
+      const button = within(article).getByRole(
+        'button',
+      );
+
+      expect(button).toHaveAccessibleName();
+
+      expect(button).toHaveAttribute(
+        'aria-pressed',
+      );
+    }
   });
 
   it('localizes education stages and actions in Hindi', () => {
-    render(<EducationLevels levels={levels} locale="hi" />);
+    mount('hi');
 
-    const carousel = within(screen.getByRole('region', { name: 'शिक्षा स्तर' }));
-
-    expect(carousel.getByRole('heading', { name: 'मध्य विद्यालय' })).toBeVisible();
-
-    expect(carousel.getByRole('link', { name: 'प्रस्तावित विषय देखें' })).toHaveAttribute(
-      'href',
-      '#subjects',
+    const carousel = within(
+      screen.getByRole('region', {
+        name: 'शिक्षा स्तर',
+      }),
     );
 
-    expect(carousel.getByRole('button', { name: 'अगले शिक्षा स्तर' })).toBeVisible();
+    expect(
+      carousel.getByRole('heading', {
+        name: 'मध्य विद्यालय',
+      }),
+    ).toBeVisible();
+
+    expect(
+      screen.getByRole('link', {
+        name: 'प्रस्तावित विषय देखें',
+      }),
+    ).toHaveAttribute('href', '#subjects');
   });
 
   it('renders the empty state without pilot information', () => {
-    render(<EducationLevels levels={[]} locale="en" />);
+    render(
+      <EducationLevels
+        levels={[]}
+        locale="en"
+      />,
+    );
 
-    expect(screen.getByText('No items available.')).toBeVisible();
+    expect(
+      screen.getByText('No items available.'),
+    ).toBeVisible();
 
-    expect(screen.queryByText('Starting with Classes 6–8')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('article'),
+    ).not.toBeInTheDocument();
 
-    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', {
+        name: 'Explore planned subjects',
+      }),
+    ).not.toBeInTheDocument();
   });
 });
