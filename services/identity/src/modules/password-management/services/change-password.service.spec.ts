@@ -147,6 +147,8 @@ describe('ChangePasswordService', () => {
     findUnique.mockResolvedValue({
       ...eligibleUser(),
 
+      childProfile: null,
+
       credential,
     });
 

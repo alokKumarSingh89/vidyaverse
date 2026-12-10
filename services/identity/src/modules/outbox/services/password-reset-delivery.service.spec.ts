@@ -78,6 +78,8 @@ describe('PasswordResetDeliveryService', () => {
 
         emailVerifiedAt: new Date(),
 
+        childProfile: null,
+
         credential: {
           passwordChangedAt,
         },
