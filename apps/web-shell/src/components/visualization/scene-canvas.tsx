@@ -13,12 +13,44 @@ interface SceneCanvasProps {
   onUnavailable?: () => void;
 }
 
+function RenderLifecycle({
+  visible,
+  active,
+}: Readonly<{
+  visible: boolean;
+  active: boolean;
+}>) {
+  const invalidate = useThree(
+    (state) => state.invalidate
+  );
+
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+
+    invalidate();
+
+    const frame = window.requestAnimationFrame(() => {
+      invalidate();
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+    };
+  }, [visible, active, invalidate]);
+
+  return null;
+}
+
 function ContextMonitor({
   onUnavailable,
 }: Readonly<{
   onUnavailable?: () => void;
 }>) {
-  const canvas = useThree((state) => state.gl.domElement);
+  const canvas = useThree(
+    (state) => state.gl.domElement
+  );
 
   useEffect(() => {
     function handleLoss(event: Event) {
@@ -50,7 +82,10 @@ export function SceneCanvas({
   onUnavailable,
 }: Readonly<SceneCanvasProps>) {
   const ref = useRef<HTMLDivElement>(null);
-  const visible = useInView(ref);
+
+  const visible = useInView(ref, {
+    amount: 0.05,
+  });
 
   return (
     <div
@@ -73,11 +108,9 @@ export function SceneCanvas({
         }}
         dpr={[1, 1.5]}
         frameloop={
-          !visible
-            ? 'never'
-            : active
-              ? 'always'
-              : 'demand'
+          visible && active
+            ? 'always'
+            : 'demand'
         }
         gl={{
           antialias: true,
@@ -102,6 +135,11 @@ export function SceneCanvas({
           position={[-5, 2, -5]}
           color="#818cf8"
           intensity={1.5}
+        />
+
+        <RenderLifecycle
+          visible={visible}
+          active={active}
         />
 
         <ContextMonitor
