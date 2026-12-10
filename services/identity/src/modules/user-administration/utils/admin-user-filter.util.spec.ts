@@ -52,6 +52,7 @@ describe('Admin user filter', () => {
                       permission: {
                         code: {
                           notIn: [
+                            'guardian.audit.read',
                             'guardian.children.create',
                             'guardian.children.delete',
                             'guardian.children.deleted.list',
@@ -59,6 +60,9 @@ describe('Admin user filter', () => {
                             'guardian.children.read',
                             'guardian.children.restore',
                             'guardian.children.update',
+                            'guardian.consent.declare',
+                            'guardian.consent.read',
+                            'guardian.consent.withdraw',
                             'learning.access',
                             'profile.read.self',
                             'profile.update.self',

@@ -51,6 +51,22 @@ export const IDENTITY_PERMISSION_CATALOG = [
     name: 'List deleted authorized child profiles',
   },
   {
+    code: IDENTITY_PERMISSION.GUARDIAN_CONSENT_READ,
+    name: 'Read authorized child consent history',
+  },
+  {
+    code: IDENTITY_PERMISSION.GUARDIAN_CONSENT_DECLARE,
+    name: 'Declare consent for authorized child profiles',
+  },
+  {
+    code: IDENTITY_PERMISSION.GUARDIAN_CONSENT_WITHDRAW,
+    name: 'Withdraw consent for authorized child profiles',
+  },
+  {
+    code: IDENTITY_PERMISSION.GUARDIAN_AUDIT_READ,
+    name: 'Read authorized guardian-child audit history',
+  },
+  {
     code: IDENTITY_PERMISSION.USER_READ,
     name: 'Read user account',
   },

@@ -18,6 +18,10 @@ export const IDENTITY_PERMISSION = {
   GUARDIAN_CHILDREN_RESTORE: 'guardian.children.restore',
 
   GUARDIAN_CHILDREN_DELETED_LIST: 'guardian.children.deleted.list',
+  GUARDIAN_CONSENT_READ: 'guardian.consent.read',
+  GUARDIAN_CONSENT_DECLARE: 'guardian.consent.declare',
+  GUARDIAN_CONSENT_WITHDRAW: 'guardian.consent.withdraw',
+  GUARDIAN_AUDIT_READ: 'guardian.audit.read',
 
   USER_READ: 'identity.user.read',
 
