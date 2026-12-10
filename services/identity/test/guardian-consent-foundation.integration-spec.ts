@@ -313,6 +313,293 @@ describe('Guardian consent database foundation', () => {
     });
   });
 
+  it('rolls back consent when audit insertion fails', async () => {
+    let recordId: string | undefined;
+    let relationshipId: string | undefined;
+
+    const invalidRelationshipId = randomUUID();
+
+    await expect(
+      prisma.$transaction(async (transaction) => {
+        const fixture = await createFixture(transaction);
+
+        relationshipId = fixture.relationship.id;
+
+        const record = await transaction.guardianConsentRecord.create({
+          data: fixture.consentData,
+        });
+
+        recordId = record.id;
+
+        await transaction.guardianChildAuditEvent.create({
+          data: {
+            relationshipId: invalidRelationshipId,
+            actorUserId: fixture.guardian.id,
+            actorSessionId: randomUUID(),
+            action: GuardianChildAuditAction.CONSENT_DECLARED,
+            changed: true,
+          },
+        });
+      }),
+    ).rejects.toMatchObject({
+      code: 'P2003',
+    });
+
+    expect(recordId).toBeDefined();
+    expect(relationshipId).toBeDefined();
+
+    expect(
+      await prisma.guardianConsentRecord.findUnique({
+        where: {
+          id: recordId!,
+        },
+      }),
+    ).toBeNull();
+
+    expect(
+      await prisma.guardianChildRelationship.findUnique({
+        where: {
+          id: relationshipId!,
+        },
+      }),
+    ).toBeNull();
+  });
+
+  it('rolls back child creation when guardian audit insertion fails', async () => {
+    let childUserId: string | undefined;
+
+    await expect(
+      prisma.$transaction(async (transaction) => {
+        const fixture = await createFixture(transaction);
+
+        childUserId = fixture.child.id;
+
+        await transaction.guardianChildAuditEvent.create({
+          data: {
+            relationshipId: randomUUID(),
+            actorUserId: fixture.guardian.id,
+            actorSessionId: randomUUID(),
+            action: GuardianChildAuditAction.CHILD_CREATED,
+            changed: true,
+          },
+        });
+      }),
+    ).rejects.toMatchObject({
+      code: 'P2003',
+    });
+
+    expect(childUserId).toBeDefined();
+
+    expect(
+      await prisma.user.findUnique({
+        where: {
+          id: childUserId!,
+        },
+      }),
+    ).toBeNull();
+
+    expect(
+      await prisma.childProfile.findUnique({
+        where: {
+          userId: childUserId!,
+        },
+      }),
+    ).toBeNull();
+  });
+
+  it('prevents deletion of relationships with consent history', async () => {
+    let reachedDeletion = false;
+
+    await expect(
+      prisma.$transaction(async (transaction) => {
+        const fixture = await createFixture(transaction);
+
+        await transaction.guardianConsentRecord.create({
+          data: fixture.consentData,
+        });
+
+        reachedDeletion = true;
+
+        await transaction.guardianChildRelationship.delete({
+          where: {
+            id: fixture.relationship.id,
+          },
+        });
+      }),
+    ).rejects.toMatchObject({
+      code: 'P2003',
+    });
+
+    expect(reachedDeletion).toBe(true);
+  });
+
+  it('prevents deletion of relationships with audit history', async () => {
+    let reachedDeletion = false;
+
+    await expect(
+      prisma.$transaction(async (transaction) => {
+        const fixture = await createFixture(transaction);
+
+        await transaction.guardianChildAuditEvent.create({
+          data: {
+            relationshipId: fixture.relationship.id,
+            actorUserId: fixture.guardian.id,
+            actorSessionId: randomUUID(),
+            action: GuardianChildAuditAction.CHILD_CREATED,
+            changed: true,
+          },
+        });
+
+        reachedDeletion = true;
+
+        await transaction.guardianChildRelationship.delete({
+          where: {
+            id: fixture.relationship.id,
+          },
+        });
+      }),
+    ).rejects.toMatchObject({
+      code: 'P2003',
+    });
+
+    expect(reachedDeletion).toBe(true);
+  });
+
+  it('prevents deletion of referenced consent policy versions', async () => {
+    let reachedDeletion = false;
+
+    await expect(
+      prisma.$transaction(async (transaction) => {
+        const fixture = await createFixture(transaction);
+
+        await transaction.guardianConsentRecord.create({
+          data: fixture.consentData,
+        });
+
+        reachedDeletion = true;
+
+        await transaction.consentPolicyVersion.delete({
+          where: {
+            id: fixture.policy.id,
+          },
+        });
+      }),
+    ).rejects.toMatchObject({
+      code: 'P2003',
+    });
+
+    expect(reachedDeletion).toBe(true);
+  });
+
+  it('assigns deterministic consent event sequences', async () => {
+    await withRollback(async (transaction) => {
+      const fixture = await createFixture(transaction);
+
+      const recordedAt = new Date();
+
+      const declaration = await transaction.guardianConsentRecord.create({
+        data: {
+          ...fixture.consentData,
+          recordedAt,
+        },
+      });
+
+      const withdrawal = await transaction.guardianConsentRecord.create({
+        data: {
+          ...fixture.consentData,
+          recordedAt,
+          action: GuardianConsentAction.WITHDRAWN,
+        },
+      });
+
+      expect(withdrawal.eventSequence).toBeGreaterThan(
+        declaration.eventSequence,
+      );
+
+      const latest = await transaction.guardianConsentRecord.findFirst({
+        where: {
+          relationshipId: fixture.relationship.id,
+          policyVersionId: fixture.policy.id,
+        },
+        orderBy: {
+          eventSequence: 'desc',
+        },
+      });
+
+      expect(latest?.id).toBe(withdrawal.id);
+    });
+  });
+
+  describe('Consent policy database constraints', () => {
+    it.each([
+      {
+        policyCode: '',
+      },
+      {
+        policyCode: '   ',
+      },
+      {
+        version: '',
+      },
+      {
+        version: '   ',
+      },
+      {
+        documentHash: 'invalid-hash',
+      },
+      {
+        documentHash: 'a'.repeat(63),
+      },
+      {
+        documentHash: 'A'.repeat(64),
+      },
+      {
+        documentHash: 'g'.repeat(64),
+      },
+    ])('rejects invalid policy data: %j', async (overrides) => {
+      await expect(
+        prisma.$transaction(async (transaction) => {
+          await transaction.consentPolicyVersion.create({
+            data: {
+              policyCode: `test-policy-${randomUUID()}`,
+              version: '1.0',
+              documentHash: 'a'.repeat(64),
+              ...overrides,
+            },
+          });
+
+          throw rollback;
+        }),
+      ).rejects.toMatchObject({
+        code: expect.stringMatching(/^P[0-9]{4}$/),
+      });
+    });
+
+    it('rejects duplicate policy code and version', async () => {
+      let reachedDuplicate = false;
+
+      await expect(
+        prisma.$transaction(async (transaction) => {
+          const fixture = await createFixture(transaction);
+
+          reachedDuplicate = true;
+
+          await transaction.consentPolicyVersion.create({
+            data: {
+              policyCode: fixture.policy.policyCode,
+              version: fixture.policy.version,
+              documentHash: 'b'.repeat(64),
+            },
+          });
+        }),
+      ).rejects.toMatchObject({
+        code: 'P2002',
+      });
+
+      expect(reachedDuplicate).toBe(true);
+    });
+  });
+
   it('rolls back consent and audit fixtures', async () => {
     let recordId: string | undefined;
 

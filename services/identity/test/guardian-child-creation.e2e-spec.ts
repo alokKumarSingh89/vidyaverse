@@ -2184,6 +2184,687 @@ describe('Guardian child creation E2E', () => {
     });
   });
 
+  describe('Guardian consent and audit security', () => {
+    const consentPermissions = {
+      read: 'guardian.consent.read',
+      declare: 'guardian.consent.declare',
+      withdraw: 'guardian.consent.withdraw',
+      audit: 'guardian.audit.read',
+    } as const;
+
+    const policyIds = new Set<string>();
+
+    async function withConsentPermissions(
+      grants: {
+        read: boolean;
+        declare: boolean;
+        withdraw: boolean;
+        audit: boolean;
+      },
+      callback: () => Promise<void>,
+    ): Promise<void> {
+      const parentRole = await prisma.role.findUniqueOrThrow({
+        where: {
+          code: RoleCode.PARENT,
+        },
+      });
+
+      const permissions = await prisma.permission.findMany({
+        where: {
+          code: {
+            in: Object.values(consentPermissions),
+          },
+        },
+      });
+
+      expect(permissions).toHaveLength(4);
+
+      const permissionIds = permissions.map((permission) => permission.id);
+
+      const original = await prisma.rolePermission.findMany({
+        where: {
+          roleId: parentRole.id,
+          permissionId: {
+            in: permissionIds,
+          },
+        },
+        select: {
+          roleId: true,
+          permissionId: true,
+        },
+      });
+
+      try {
+        await prisma.$transaction(async (transaction) => {
+          await transaction.rolePermission.deleteMany({
+            where: {
+              roleId: parentRole.id,
+              permissionId: {
+                in: permissionIds,
+              },
+            },
+          });
+
+          for (const [key, enabled] of Object.entries(grants)) {
+            if (!enabled) {
+              continue;
+            }
+
+            const code =
+              consentPermissions[key as keyof typeof consentPermissions];
+
+            const permission = permissions.find((item) => item.code === code);
+
+            if (!permission) {
+              throw new Error('Consent test permission not found');
+            }
+
+            await transaction.rolePermission.create({
+              data: {
+                roleId: parentRole.id,
+                permissionId: permission.id,
+              },
+            });
+          }
+        });
+
+        await callback();
+      } finally {
+        await prisma.$transaction(async (transaction) => {
+          await transaction.rolePermission.deleteMany({
+            where: {
+              roleId: parentRole.id,
+              permissionId: {
+                in: permissionIds,
+              },
+            },
+          });
+
+          if (original.length > 0) {
+            await transaction.rolePermission.createMany({
+              data: original,
+              skipDuplicates: true,
+            });
+          }
+        });
+      }
+    }
+
+    const allPermissions = {
+      read: true,
+      declare: true,
+      withdraw: true,
+      audit: true,
+    };
+
+    async function createConsentFixture() {
+      const parent = await createActor(RoleCode.PARENT);
+
+      const child = await createChild(parent).expect(201);
+
+      const policy = await prisma.consentPolicyVersion.create({
+        data: {
+          policyCode: `guardian-test-${child.body.userId}`,
+          version: '1.0',
+          documentHash: 'a'.repeat(64),
+        },
+      });
+
+      policyIds.add(policy.id);
+
+      const relationship =
+        await prisma.guardianChildRelationship.findUniqueOrThrow({
+          where: {
+            id: child.body.relationshipId,
+          },
+        });
+
+      return {
+        parent,
+        childUserId: relationship.childUserId,
+        relationshipId: relationship.id,
+        policyVersionId: policy.id,
+      };
+    }
+
+    async function insertDeclaration(
+      fixture: Awaited<ReturnType<typeof createConsentFixture>>,
+    ) {
+      return prisma.guardianConsentRecord.create({
+        data: {
+          relationshipId: fixture.relationshipId,
+          policyVersionId: fixture.policyVersionId,
+          actorUserId: fixture.parent.userId,
+          actorSessionId: fixture.parent.sessionId,
+          action: 'DECLARED',
+        },
+      });
+    }
+
+    function getConsents(
+      actor: AuthenticatedTestUser,
+      childUserId: string,
+      query: {
+        limit?: number;
+        offset?: number;
+      } = {},
+    ) {
+      return request(app.getHttpServer())
+        .get(`${endpoint}/${childUserId}/consents`)
+        .set('Authorization', `Bearer ${actor.accessToken}`)
+        .query(query);
+    }
+
+    function getAudit(actor: AuthenticatedTestUser, childUserId: string) {
+      return request(app.getHttpServer())
+        .get(`${endpoint}/${childUserId}/audit`)
+        .set('Authorization', `Bearer ${actor.accessToken}`);
+    }
+
+    function withdrawConsent(
+      actor: AuthenticatedTestUser,
+      childUserId: string,
+      policyVersionId: string,
+    ) {
+      return request(app.getHttpServer())
+        .post(`${endpoint}/${childUserId}/consents/withdrawals`)
+        .set('Authorization', `Bearer ${actor.accessToken}`)
+        .send({
+          policyVersionId,
+        });
+    }
+
+    afterEach(async () => {
+      if (policyIds.size === 0) {
+        return;
+      }
+
+      const ids = [...policyIds];
+
+      await prisma.$transaction(async (transaction) => {
+        await transaction.guardianConsentRecord.deleteMany({
+          where: {
+            policyVersionId: {
+              in: ids,
+            },
+          },
+        });
+
+        await transaction.consentPolicyVersion.deleteMany({
+          where: {
+            id: {
+              in: ids,
+            },
+          },
+        });
+      });
+
+      policyIds.clear();
+    });
+
+    it('requires authentication for consent history', async () => {
+      const fixture = await createConsentFixture();
+
+      await request(app.getHttpServer())
+        .get(`${endpoint}/${fixture.childUserId}/consents`)
+        .expect(401);
+    });
+
+    it('requires authentication for audit history', async () => {
+      const fixture = await createConsentFixture();
+
+      await request(app.getHttpServer())
+        .get(`${endpoint}/${fixture.childUserId}/audit`)
+        .expect(401);
+    });
+
+    it('returns authorized consent history without internal metadata', async () => {
+      await withConsentPermissions(allPermissions, async () => {
+        const fixture = await createConsentFixture();
+
+        const declaration = await insertDeclaration(fixture);
+
+        const response = await getConsents(
+          fixture.parent,
+          fixture.childUserId,
+        ).expect(200);
+
+        expect(response.body.items).toHaveLength(1);
+
+        expect(response.body.items[0]).toEqual({
+          recordId: declaration.id,
+          policyVersionId: fixture.policyVersionId,
+          policyCode: `guardian-test-${fixture.childUserId}`,
+          policyVersion: '1.0',
+          documentHash: 'a'.repeat(64),
+          action: 'DECLARED',
+          recordedAt: declaration.recordedAt.toISOString(),
+        });
+
+        expect(response.headers['cache-control']).toContain('no-store');
+      });
+    });
+
+    it('returns child creation audit without actor metadata', async () => {
+      await withConsentPermissions(allPermissions, async () => {
+        const fixture = await createConsentFixture();
+
+        const response = await getAudit(
+          fixture.parent,
+          fixture.childUserId,
+        ).expect(200);
+
+        expect(response.body.items).toHaveLength(1);
+
+        expect(response.body.items[0]).toEqual({
+          eventId: expect.any(String),
+          action: 'CHILD_CREATED',
+          changed: true,
+          createdAt: expect.any(String),
+        });
+
+        expect(response.headers['cache-control']).toContain('no-store');
+      });
+    });
+
+    it('requires independent consent read permission', async () => {
+      await withConsentPermissions(
+        {
+          ...allPermissions,
+          read: false,
+        },
+        async () => {
+          const fixture = await createConsentFixture();
+
+          await getConsents(fixture.parent, fixture.childUserId).expect(403);
+
+          await getAudit(fixture.parent, fixture.childUserId).expect(200);
+        },
+      );
+    });
+
+    it('requires independent audit read permission', async () => {
+      await withConsentPermissions(
+        {
+          ...allPermissions,
+          audit: false,
+        },
+        async () => {
+          const fixture = await createConsentFixture();
+
+          await getAudit(fixture.parent, fixture.childUserId).expect(403);
+
+          await getConsents(fixture.parent, fixture.childUserId).expect(200);
+        },
+      );
+    });
+
+    it('requires independent withdrawal permission', async () => {
+      await withConsentPermissions(
+        {
+          ...allPermissions,
+          withdraw: false,
+        },
+        async () => {
+          const fixture = await createConsentFixture();
+
+          await insertDeclaration(fixture);
+
+          await withdrawConsent(
+            fixture.parent,
+            fixture.childUserId,
+            fixture.policyVersionId,
+          ).expect(403);
+
+          expect(
+            await prisma.guardianConsentRecord.count({
+              where: {
+                relationshipId: fixture.relationshipId,
+              },
+            }),
+          ).toBe(1);
+        },
+      );
+    });
+
+    it('rejects cross-guardian history and withdrawal requests', async () => {
+      await withConsentPermissions(allPermissions, async () => {
+        const fixture = await createConsentFixture();
+
+        await insertDeclaration(fixture);
+
+        const outsider = await createActor(RoleCode.PARENT);
+
+        await getConsents(outsider, fixture.childUserId).expect(404);
+
+        await getAudit(outsider, fixture.childUserId).expect(404);
+
+        await withdrawConsent(
+          outsider,
+          fixture.childUserId,
+          fixture.policyVersionId,
+        ).expect(404);
+      });
+    });
+
+    it('isolates consent history between guardians of the same child', async () => {
+      await withConsentPermissions(allPermissions, async () => {
+        const fixture = await createConsentFixture();
+
+        await insertDeclaration(fixture);
+
+        const secondGuardian = await createActor(RoleCode.PARENT);
+
+        await prisma.guardianChildRelationship.create({
+          data: {
+            guardianUserId: secondGuardian.userId,
+            childUserId: fixture.childUserId,
+            status: 'ACTIVE',
+          },
+        });
+
+        const response = await getConsents(
+          secondGuardian,
+          fixture.childUserId,
+        ).expect(200);
+
+        expect(response.body.items).toEqual([]);
+
+        const audit = await getAudit(
+          secondGuardian,
+          fixture.childUserId,
+        ).expect(200);
+
+        expect(audit.body.items).toEqual([]);
+
+        await withdrawConsent(
+          secondGuardian,
+          fixture.childUserId,
+          fixture.policyVersionId,
+        ).expect(409);
+      });
+    });
+
+    it('rejects Super Admin without guardian ownership', async () => {
+      const fixture = await createConsentFixture();
+
+      const administrator = await createActor(RoleCode.SUPER_ADMIN);
+
+      await getConsents(administrator, fixture.childUserId).expect(403);
+
+      await getAudit(administrator, fixture.childUserId).expect(403);
+
+      await withdrawConsent(
+        administrator,
+        fixture.childUserId,
+        fixture.policyVersionId,
+      ).expect(403);
+    });
+
+    it('records withdrawal and audit atomically', async () => {
+      await withConsentPermissions(allPermissions, async () => {
+        const fixture = await createConsentFixture();
+
+        await insertDeclaration(fixture);
+
+        const response = await withdrawConsent(
+          fixture.parent,
+          fixture.childUserId,
+          fixture.policyVersionId,
+        ).expect(200);
+
+        expect(response.body).toMatchObject({
+          policyVersionId: fixture.policyVersionId,
+          action: 'WITHDRAWN',
+          changed: true,
+        });
+
+        expect(
+          await prisma.guardianConsentRecord.count({
+            where: {
+              relationshipId: fixture.relationshipId,
+            },
+          }),
+        ).toBe(2);
+
+        expect(
+          await prisma.guardianChildAuditEvent.count({
+            where: {
+              relationshipId: fixture.relationshipId,
+              action: 'CONSENT_WITHDRAWN',
+            },
+          }),
+        ).toBe(1);
+      });
+    });
+
+    it('returns the original record for repeated withdrawal', async () => {
+      await withConsentPermissions(allPermissions, async () => {
+        const fixture = await createConsentFixture();
+
+        await insertDeclaration(fixture);
+
+        const first = await withdrawConsent(
+          fixture.parent,
+          fixture.childUserId,
+          fixture.policyVersionId,
+        ).expect(200);
+
+        const second = await withdrawConsent(
+          fixture.parent,
+          fixture.childUserId,
+          fixture.policyVersionId,
+        ).expect(200);
+
+        expect(second.body).toEqual({
+          ...first.body,
+          changed: false,
+        });
+
+        expect(
+          await prisma.guardianConsentRecord.count({
+            where: {
+              relationshipId: fixture.relationshipId,
+              action: 'WITHDRAWN',
+            },
+          }),
+        ).toBe(1);
+      });
+    });
+
+    it('prevents duplicate concurrent withdrawals', async () => {
+      await withConsentPermissions(allPermissions, async () => {
+        const fixture = await createConsentFixture();
+
+        await insertDeclaration(fixture);
+
+        const responses = await Promise.all([
+          withdrawConsent(
+            fixture.parent,
+            fixture.childUserId,
+            fixture.policyVersionId,
+          ).expect(200),
+
+          withdrawConsent(
+            fixture.parent,
+            fixture.childUserId,
+            fixture.policyVersionId,
+          ).expect(200),
+        ]);
+
+        expect(responses.map((response) => response.body.changed)).toEqual(
+          expect.arrayContaining([true, false]),
+        );
+
+        expect(responses[0]?.body.recordId).toBe(responses[1]?.body.recordId);
+
+        expect(
+          await prisma.guardianConsentRecord.count({
+            where: {
+              relationshipId: fixture.relationshipId,
+              action: 'WITHDRAWN',
+            },
+          }),
+        ).toBe(1);
+
+        expect(
+          await prisma.guardianChildAuditEvent.count({
+            where: {
+              relationshipId: fixture.relationshipId,
+              action: 'CONSENT_WITHDRAWN',
+            },
+          }),
+        ).toBe(1);
+      });
+    });
+
+    it('rejects withdrawal without a previous declaration', async () => {
+      await withConsentPermissions(allPermissions, async () => {
+        const fixture = await createConsentFixture();
+
+        await withdrawConsent(
+          fixture.parent,
+          fixture.childUserId,
+          fixture.policyVersionId,
+        ).expect(409);
+      });
+    });
+
+    it('rejects ended guardian relationships', async () => {
+      await withConsentPermissions(allPermissions, async () => {
+        const fixture = await createConsentFixture();
+
+        await insertDeclaration(fixture);
+
+        await prisma.guardianChildRelationship.update({
+          where: {
+            id: fixture.relationshipId,
+          },
+          data: {
+            status: 'ENDED',
+            endedAt: new Date(),
+          },
+        });
+
+        await getConsents(fixture.parent, fixture.childUserId).expect(404);
+
+        await getAudit(fixture.parent, fixture.childUserId).expect(404);
+
+        await withdrawConsent(
+          fixture.parent,
+          fixture.childUserId,
+          fixture.policyVersionId,
+        ).expect(404);
+      });
+    });
+
+    it('rejects unexpected withdrawal request properties', async () => {
+      await withConsentPermissions(allPermissions, async () => {
+        const fixture = await createConsentFixture();
+
+        await request(app.getHttpServer())
+          .post(`${endpoint}/${fixture.childUserId}/consents/withdrawals`)
+          .set('Authorization', `Bearer ${fixture.parent.accessToken}`)
+          .send({
+            policyVersionId: fixture.policyVersionId,
+            legallyVerified: true,
+            childActivated: true,
+          })
+          .expect(400);
+      });
+    });
+
+    it('does not expose the declaration endpoint before policy approval', async () => {
+      await withConsentPermissions(allPermissions, async () => {
+        const fixture = await createConsentFixture();
+
+        await request(app.getHttpServer())
+          .post(`${endpoint}/${fixture.childUserId}/consents/declarations`)
+          .set('Authorization', `Bearer ${fixture.parent.accessToken}`)
+          .send({
+            policyVersionId: fixture.policyVersionId,
+          })
+          .expect(404);
+      });
+    });
+
+    it('returns paginated consent history in event order', async () => {
+      await withConsentPermissions(allPermissions, async () => {
+        const fixture = await createConsentFixture();
+
+        const declaration = await insertDeclaration(fixture);
+
+        const withdrawal = await withdrawConsent(
+          fixture.parent,
+          fixture.childUserId,
+          fixture.policyVersionId,
+        ).expect(200);
+
+        const first = await getConsents(fixture.parent, fixture.childUserId, {
+          limit: 1,
+          offset: 0,
+        }).expect(200);
+
+        expect(first.body.items[0].recordId).toBe(withdrawal.body.recordId);
+
+        expect(first.body.pagination).toEqual({
+          limit: 1,
+          offset: 0,
+          total: 2,
+          hasMore: true,
+        });
+
+        const second = await getConsents(fixture.parent, fixture.childUserId, {
+          limit: 1,
+          offset: 1,
+        }).expect(200);
+
+        expect(second.body.items[0].recordId).toBe(declaration.id);
+
+        expect(second.body.pagination.hasMore).toBe(false);
+      });
+    });
+
+    it('preserves authorized history and withdrawal after child deletion', async () => {
+      await withConsentPermissions(allPermissions, async () => {
+        await withLifecyclePermissions(
+          {
+            delete: true,
+            restore: true,
+            deletedList: true,
+          },
+          async () => {
+            const fixture = await createConsentFixture();
+
+            await insertDeclaration(fixture);
+
+            await deleteChild(fixture.parent, fixture.childUserId).expect(200);
+
+            await getConsents(fixture.parent, fixture.childUserId).expect(200);
+
+            await getAudit(fixture.parent, fixture.childUserId).expect(200);
+
+            await withdrawConsent(
+              fixture.parent,
+              fixture.childUserId,
+              fixture.policyVersionId,
+            ).expect(200);
+
+            const child = await prisma.user.findUniqueOrThrow({
+              where: {
+                id: fixture.childUserId,
+              },
+            });
+
+            expect(child.deletedAt).not.toBeNull();
+
+            expect(child.status).toBe(UserStatus.DEACTIVATED);
+          },
+        );
+      });
+    });
+  });
+
   describe('Rate limiting', () => {
     it('rejects the sixth creation request within the rate limit window', async () => {
       const parent = await createActor(RoleCode.PARENT);
