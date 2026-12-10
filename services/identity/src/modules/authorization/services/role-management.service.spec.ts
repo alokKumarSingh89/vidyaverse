@@ -967,4 +967,72 @@ describe('RoleManagementService', () => {
       expect(consumeStepUpAuthorization).not.toHaveBeenCalled();
     });
   });
+
+  describe('child-account role privacy', () => {
+    it.each([
+      [RoleCode.ADMIN],
+      [RoleCode.SUPER_ADMIN],
+      [RoleCode.ADMIN, RoleCode.PARENT],
+      [RoleCode.SUPER_ADMIN, RoleCode.PARENT],
+    ])(
+      'protects child roles from administrative roles %j',
+      async (...roles) => {
+        useAuthorizations(
+          {
+            ...adminAuthorization,
+            roles,
+          },
+          studentAuthorization,
+        );
+
+        vi.mocked(transaction.childProfile.findUnique).mockResolvedValue({
+          userId: targetUserId,
+        } as Awaited<ReturnType<typeof transaction.childProfile.findUnique>>);
+
+        await expect(
+          service.listUserRoles({
+            actor,
+            targetUserId,
+          }),
+        ).rejects.toBeInstanceOf(NotFoundException);
+
+        expect(repository.listUserRoles).not.toHaveBeenCalled();
+      },
+    );
+
+    it('preserves ordinary account role reads', async () => {
+      useAuthorizations(superAdminAuthorization, studentAuthorization);
+
+      vi.mocked(transaction.childProfile.findUnique).mockResolvedValue(null);
+
+      repository.listUserRoles.mockResolvedValue([]);
+
+      await expect(
+        service.listUserRoles({
+          actor,
+          targetUserId,
+        }),
+      ).resolves.toEqual({
+        userId: targetUserId,
+        roles: [],
+      });
+    });
+
+    it('fails closed when child classification cannot be loaded', async () => {
+      useAuthorizations(superAdminAuthorization, studentAuthorization);
+
+      vi.mocked(transaction.childProfile.findUnique).mockRejectedValue(
+        new Error('Database unavailable'),
+      );
+
+      await expect(
+        service.listUserRoles({
+          actor,
+          targetUserId,
+        }),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+
+      expect(repository.listUserRoles).not.toHaveBeenCalled();
+    });
+  });
 });
