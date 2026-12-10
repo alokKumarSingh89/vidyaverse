@@ -1,8 +1,8 @@
 'use client';
 
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { useInView } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 
 interface SceneCanvasProps {
@@ -10,6 +10,36 @@ interface SceneCanvasProps {
   active: boolean;
   label: string;
   fallback: ReactNode;
+  onUnavailable?: () => void;
+}
+
+function ContextMonitor({
+  onUnavailable,
+}: Readonly<{
+  onUnavailable?: () => void;
+}>) {
+  const canvas = useThree((state) => state.gl.domElement);
+
+  useEffect(() => {
+    function handleLoss(event: Event) {
+      event.preventDefault();
+      onUnavailable?.();
+    }
+
+    canvas.addEventListener(
+      'webglcontextlost',
+      handleLoss,
+    );
+
+    return () => {
+      canvas.removeEventListener(
+        'webglcontextlost',
+        handleLoss,
+      );
+    };
+  }, [canvas, onUnavailable]);
+
+  return null;
 }
 
 export function SceneCanvas({
@@ -17,42 +47,17 @@ export function SceneCanvas({
   active,
   label,
   fallback,
+  onUnavailable,
 }: Readonly<SceneCanvasProps>) {
   const ref = useRef<HTMLDivElement>(null);
-
-  const visible = useInView(ref, {
-    amount: 0.05,
-  });
-
-  const [pageVisible, setPageVisible] = useState(true);
-
-  useEffect(() => {
-    const updateVisibility = () => {
-      setPageVisible(!document.hidden);
-    };
-
-    updateVisibility();
-
-    document.addEventListener(
-      'visibilitychange',
-      updateVisibility,
-    );
-
-    return () => {
-      document.removeEventListener(
-        'visibilitychange',
-        updateVisibility,
-      );
-    };
-  }, []);
-
-  const rendering = visible && pageVisible;
+  const visible = useInView(ref);
 
   return (
     <div
       ref={ref}
       role="group"
       aria-label={label}
+      className="vv-studio-canvas"
       style={{
         width: '100%',
         height: '100%',
@@ -61,14 +66,14 @@ export function SceneCanvas({
     >
       <Canvas
         camera={{
-          position: [0, 4, 9],
+          position: [0, 5, 11],
           fov: 45,
           near: 0.1,
           far: 200,
         }}
         dpr={[1, 1.5]}
         frameloop={
-          !rendering
+          !visible
             ? 'never'
             : active
               ? 'always'
@@ -81,7 +86,10 @@ export function SceneCanvas({
         }}
         fallback={fallback}
       >
-        <color attach="background" args={['#101b30']} />
+        <color
+          attach="background"
+          args={['#101b30']}
+        />
 
         <ambientLight intensity={0.9} />
 
@@ -94,6 +102,10 @@ export function SceneCanvas({
           position={[-5, 2, -5]}
           color="#818cf8"
           intensity={1.5}
+        />
+
+        <ContextMonitor
+          onUnavailable={onUnavailable}
         />
 
         {children}
