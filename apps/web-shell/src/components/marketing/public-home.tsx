@@ -20,10 +20,10 @@ import { AiLearningPreview } from './ai-learning/ai-learning-preview';
 import { LearningMethodology } from './learning-methodology';
 
 import type { PublicCatalog } from '@/lib/public/catalog';
-import type { Locale } from '@/lib/i18n/public-messages';
+import { usePublicLocale } from '@/hooks/use-public-locale';
 
 export function PublicHome({ catalog }: Readonly<{ catalog: PublicCatalog }>) {
-  const [locale, setLocale] = useState<Locale>('en');
+  const { locale, setLocale } = usePublicLocale();
   const [heroDemo, setHeroDemo] = useState<HeroDemo>(0);
   const hi = locale === 'hi';
 
