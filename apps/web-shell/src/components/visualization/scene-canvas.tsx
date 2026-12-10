@@ -2,7 +2,7 @@
 
 import { Canvas, useThree } from '@react-three/fiber';
 import { useInView } from 'motion/react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 
 interface SceneCanvasProps {
@@ -13,21 +13,38 @@ interface SceneCanvasProps {
   onUnavailable?: () => void;
 }
 
+function subscribeVisibility(onChange: () => void) {
+  document.addEventListener('visibilitychange', onChange);
+
+  return () => {
+    document.removeEventListener(
+      'visibilitychange',
+      onChange,
+    );
+  };
+}
+
+function getVisibility() {
+  return document.visibilityState === 'visible';
+}
+
+function getServerVisibility() {
+  return false;
+}
+
 function RenderLifecycle({
-  visible,
   active,
+  visible,
 }: Readonly<{
-  visible: boolean;
   active: boolean;
+  visible: boolean;
 }>) {
   const invalidate = useThree(
-    (state) => state.invalidate
+    (state) => state.invalidate,
   );
 
   useEffect(() => {
-    if (!visible) {
-      return;
-    }
+    if (!visible) return;
 
     invalidate();
 
@@ -38,7 +55,7 @@ function RenderLifecycle({
     return () => {
       window.cancelAnimationFrame(frame);
     };
-  }, [visible, active, invalidate]);
+  }, [active, visible, invalidate]);
 
   return null;
 }
@@ -48,11 +65,11 @@ function ContextMonitor({
 }: Readonly<{
   onUnavailable?: () => void;
 }>) {
-  const canvas = useThree(
-    (state) => state.gl.domElement
-  );
+  const gl = useThree((state) => state.gl);
 
   useEffect(() => {
+    const canvas = gl.domElement;
+
     function handleLoss(event: Event) {
       event.preventDefault();
 
@@ -69,13 +86,21 @@ function ContextMonitor({
       handleLoss,
     );
 
+    if (gl.getContext().isContextLost()) {
+      console.error(
+        '[VidyaVerse Studio] Context already lost.',
+      );
+
+      onUnavailable?.();
+    }
+
     return () => {
       canvas.removeEventListener(
         'webglcontextlost',
         handleLoss,
       );
     };
-  }, [canvas, onUnavailable]);
+  }, [gl, onUnavailable]);
 
   return null;
 }
@@ -89,9 +114,23 @@ export function SceneCanvas({
 }: Readonly<SceneCanvasProps>) {
   const ref = useRef<HTMLDivElement>(null);
 
+  const ready = useInView(ref, {
+    once: true,
+    margin: '200px',
+  });
+
   const visible = useInView(ref, {
     amount: 0.05,
   });
+
+  const documentVisible = useSyncExternalStore(
+    subscribeVisibility,
+    getVisibility,
+    getServerVisibility,
+  );
+
+  const running =
+    visible && documentVisible && active;
 
   return (
     <div
@@ -105,55 +144,53 @@ export function SceneCanvas({
         minHeight: 260,
       }}
     >
-      <Canvas
-        camera={{
-          position: [0, 5, 11],
-          fov: 45,
-          near: 0.1,
-          far: 200,
-        }}
-        dpr={[1, 1.5]}
-        frameloop={
-          visible && active
-            ? 'always'
-            : 'demand'
-        }
-        gl={{
-          antialias: true,
-          alpha: false,
-          powerPreference: 'default',
-        }}
-        fallback={fallback}
-      >
-        <color
-          attach="background"
-          args={['#101b30']}
-        />
+      {ready && (
+        <Canvas
+          camera={{
+            position: [0, 5, 11],
+            fov: 45,
+            near: 0.1,
+            far: 200,
+          }}
+          dpr={[1, 1.5]}
+          frameloop={running ? 'always' : 'demand'}
+          gl={{
+            antialias: true,
+            alpha: false,
+            powerPreference: 'default',
+          }}
+          fallback={fallback}
+        >
+          <color
+            attach="background"
+            args={['#101b30']}
+          />
 
-        <ambientLight intensity={0.9} />
+          <ambientLight intensity={0.9} />
 
-        <directionalLight
-          position={[5, 8, 5]}
-          intensity={2.5}
-        />
+          <directionalLight
+            position={[5, 8, 5]}
+            intensity={2.5}
+          />
 
-        <directionalLight
-          position={[-5, 2, -5]}
-          color="#818cf8"
-          intensity={1.5}
-        />
+          <directionalLight
+            position={[-5, 2, -5]}
+            color="#818cf8"
+            intensity={1.5}
+          />
 
-        <RenderLifecycle
-          visible={visible}
-          active={active}
-        />
+          <RenderLifecycle
+            active={running}
+            visible={visible && documentVisible}
+          />
 
-        <ContextMonitor
-          onUnavailable={onUnavailable}
-        />
+          <ContextMonitor
+            onUnavailable={onUnavailable}
+          />
 
-        {children}
-      </Canvas>
+          {children}
+        </Canvas>
+      )}
     </div>
   );
 }
