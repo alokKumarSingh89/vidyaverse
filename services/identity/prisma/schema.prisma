@@ -532,6 +532,8 @@ model ConsentPolicyVersion {
 }
 
 model GuardianConsentRecord {
+  eventSequence BigInt @unique @default(autoincrement()) @map("event_sequence")
+
   id String @id @default(uuid()) @db.Uuid
 
   relationshipId  String @map("relationship_id") @db.Uuid
@@ -548,7 +550,7 @@ model GuardianConsentRecord {
 
   policyVersion ConsentPolicyVersion @relation(fields: [policyVersionId], references: [id], onDelete: Restrict)
 
-  @@index([relationshipId, policyVersionId, recordedAt])
+  @@index([relationshipId, policyVersionId, eventSequence])
   @@index([policyVersionId])
   @@map("guardian_consent_records")
 }
