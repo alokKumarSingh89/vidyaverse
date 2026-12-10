@@ -1,5 +1,7 @@
 'use client';
 
+import { Reveal } from '@/components/motion/reveal';
+
 import { useState } from 'react';
 import Link from 'next/link';
 
@@ -50,13 +52,21 @@ export function PublicHome({ catalog }: Readonly<{ catalog: PublicCatalog }>) {
 
       <main id="main-content">
         <ProductHero locale={locale} slide={heroDemo} onSlideChange={setHeroDemo} />
-        <LearningJourney locale={locale} onLaunchDemo={setHeroDemo} />
+        <Reveal>
+<LearningJourney locale={locale} onLaunchDemo={setHeroDemo} />
+</Reveal>
 
-        <CatalogSection catalog={catalog} locale={locale} />
+        <Reveal>
+<CatalogSection catalog={catalog} locale={locale} />
+</Reveal>
 
-        <LearningMethodology locale={locale} />
+        <Reveal>
+<LearningMethodology locale={locale} />
+</Reveal>
 
-        <CapabilityPreview locale={locale} />
+        <Reveal>
+<CapabilityPreview locale={locale} />
+</Reveal>
 
         <section id="faq" className="vv-marketing-container pb-16">
           <div className="mx-auto max-w-3xl">
