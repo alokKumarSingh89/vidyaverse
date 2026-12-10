@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 
 import type { Prisma } from '../../../generated/prisma/client.js';
 
+import { buildAccountLifecycleAuditPrivacyFilter } from '../../authorization/utils/child-audit-privacy.util.js';
+
 import type { AccountLifecycleAuditPage } from '../types/account-lifecycle-audit-read.types.js';
 
 @Injectable()
@@ -12,12 +14,27 @@ export class AccountLifecycleAuditReadRepository {
     limit: number,
     offset: number,
   ): Promise<AccountLifecycleAuditPage> {
+    const protectedChildren = await transaction.childProfile.findMany({
+      select: {
+        userId: true,
+      },
+    });
+
+    const childUserIds = protectedChildren.map((child) => child.userId);
+
+    const effectiveWhere: Prisma.AccountLifecycleAuditEventWhereInput =
+      childUserIds.length === 0
+        ? where
+        : {
+            AND: [where, buildAccountLifecycleAuditPrivacyFilter(childUserIds)],
+          };
+
     const total = await transaction.accountLifecycleAuditEvent.count({
-      where,
+      where: effectiveWhere,
     });
 
     const items = await transaction.accountLifecycleAuditEvent.findMany({
-      where,
+      where: effectiveWhere,
 
       select: {
         id: true,

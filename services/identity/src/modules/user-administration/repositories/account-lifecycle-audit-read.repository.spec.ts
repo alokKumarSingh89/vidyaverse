@@ -10,6 +10,9 @@ describe('AccountLifecycleAuditReadRepository', () => {
   const where = { targetUserId };
 
   const transaction = {
+    childProfile: {
+      findMany: vi.fn(),
+    },
     accountLifecycleAuditEvent: {
       count: vi.fn(),
       findMany: vi.fn(),
@@ -22,6 +25,8 @@ describe('AccountLifecycleAuditReadRepository', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+
+    transaction.childProfile.findMany.mockResolvedValue([]);
 
     transaction.accountLifecycleAuditEvent.count.mockResolvedValue(3);
 
@@ -52,6 +57,76 @@ describe('AccountLifecycleAuditReadRepository', () => {
     expect(
       transaction.accountLifecycleAuditEvent.findMany,
     ).toHaveBeenCalledWith(expect.objectContaining({ where }));
+  });
+
+  it('loads all protected child identifiers without exposing profile data', async () => {
+    await repository.list(tx, where, 20, 0);
+
+    expect(transaction.childProfile.findMany).toHaveBeenCalledWith({
+      select: {
+        userId: true,
+      },
+    });
+  });
+
+  it('applies child privacy before counting and pagination', async () => {
+    const childUserId = '22222222-2222-4222-8222-222222222222';
+
+    transaction.childProfile.findMany.mockResolvedValue([
+      { userId: childUserId },
+    ]);
+
+    await repository.list(tx, where, 20, 0);
+
+    const effectiveWhere = {
+      AND: [
+        where,
+        {
+          AND: [
+            {
+              actorUserId: {
+                notIn: [childUserId],
+              },
+            },
+            {
+              targetUserId: {
+                notIn: [childUserId],
+              },
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(transaction.accountLifecycleAuditEvent.count).toHaveBeenCalledWith({
+      where: effectiveWhere,
+    });
+
+    expect(
+      transaction.accountLifecycleAuditEvent.findMany,
+    ).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: effectiveWhere,
+        skip: 0,
+        take: 20,
+      }),
+    );
+  });
+
+  it('fails closed when protected child lookup fails', async () => {
+    transaction.childProfile.findMany.mockRejectedValue(
+      new Error('Protected child lookup unavailable'),
+    );
+
+    await expect(repository.list(tx, where, 20, 0)).rejects.toThrow(
+      'Protected child lookup unavailable',
+    );
+
+    expect(transaction.accountLifecycleAuditEvent.count).not.toHaveBeenCalled();
+
+    expect(
+      transaction.accountLifecycleAuditEvent.findMany,
+    ).not.toHaveBeenCalled();
   });
 
   it('uses deterministic ordering', async () => {

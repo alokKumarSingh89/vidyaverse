@@ -47,6 +47,9 @@ describe('SecurityAuditReadService', () => {
   };
 
   const prisma = {
+    childProfile: {
+      findMany: vi.fn(),
+    },
     securityAuditEvent: {
       findMany: vi.fn(),
     },
@@ -56,6 +59,8 @@ describe('SecurityAuditReadService', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+
+    prisma.childProfile.findMany.mockResolvedValue([]);
 
     prisma.securityAuditEvent.findMany.mockResolvedValue([]);
 
@@ -82,6 +87,73 @@ describe('SecurityAuditReadService', () => {
         take: 11,
       }),
     );
+  });
+
+  it('loads only protected child identifiers', async () => {
+    await service.list({ limit: 20 });
+
+    expect(prisma.childProfile.findMany).toHaveBeenCalledWith({
+      select: {
+        userId: true,
+      },
+    });
+  });
+
+  it('combines explicit target filters with mandatory child exclusions', async () => {
+    const childUserId = '66666666-6666-4666-8666-666666666666';
+
+    prisma.childProfile.findMany.mockResolvedValue([{ userId: childUserId }]);
+
+    await service.list({
+      limit: 20,
+      targetUserId: childUserId,
+    });
+
+    expect(prisma.securityAuditEvent.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [
+            {
+              targetUserId: childUserId,
+            },
+            {
+              AND: [
+                {
+                  OR: [
+                    {
+                      actorUserId: null,
+                    },
+                    {
+                      actorUserId: {
+                        notIn: [childUserId],
+                      },
+                    },
+                  ],
+                },
+                {
+                  targetUserId: {
+                    notIn: [childUserId],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        take: 21,
+      }),
+    );
+  });
+
+  it('fails closed when protected child lookup fails', async () => {
+    prisma.childProfile.findMany.mockRejectedValue(
+      new Error('Protected child lookup unavailable'),
+    );
+
+    await expect(service.list({ limit: 20 })).rejects.toMatchObject({
+      status: 503,
+    });
+
+    expect(prisma.securityAuditEvent.findMany).not.toHaveBeenCalled();
   });
 
   it('uses deterministic ordering', async () => {
