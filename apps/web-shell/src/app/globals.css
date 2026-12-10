@@ -33,3 +33,16 @@
     scroll-behavior: auto;
   }
 }
+
+@layer base {
+  :lang(hi) {
+    font-family: var(--font-devanagari), sans-serif;
+    letter-spacing: normal;
+  }
+
+  :lang(hi).vv-display-heading,
+  :lang(hi).vv-display-section-heading {
+    line-height: 1.4;
+    letter-spacing: normal;
+  }
+}

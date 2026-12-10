@@ -19,7 +19,7 @@ const devanagari = Noto_Sans_Devanagari({
 
 export const metadata: Metadata = {
   title: {
-    default: 'VidyaVerse — Learn by Experience',
+    default: 'VidyaVerse — Discover. Explore. Understand.',
     template: '%s | VidyaVerse',
   },
   description: 'Learn through interactive visualizations, experiments and intelligent practice.',
